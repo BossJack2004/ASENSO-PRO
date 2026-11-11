@@ -1,0 +1,84 @@
+# Web dashboards (Next.js)
+
+`apps/web` holds the Business Owner dashboard, the Branch Manager dashboard, the Precodes Provider dashboard, and a web POS. They are one Next.js app. What each person sees depends on their permissions, which the API checks on every request.
+
+> Build status: written without network access to install Next.js or React, so `next build` and `tsc` have not run. Every file parses (esbuild syntax check) and every API call in the app matches an existing API route (checked by script). Expect some type fixes on the first `npm run typecheck`.
+
+## Running it
+
+```bash
+npm install                      # at the repo root
+cp apps/web/.env.example apps/web/.env.local   # set API_URL
+cd apps/api && npm run dev       # API on :8787
+cd apps/web && npm run dev       # dashboards on :3000
+```
+
+The API's `ALLOWED_ORIGINS` does not need the dashboard origin: the browser never calls the API directly (see Security).
+
+## Security model
+
+- Sign-in goes to `app/api/auth/login`, a Next.js route on the server. It calls the API and stores the access and refresh tokens in **httpOnly cookies**. Browser JavaScript never sees a token.
+- Every page calls `/api/proxy/<path>`, which forwards to `<API_URL>/api/v1/<path>` with the bearer token. On a 401 it refreshes once (refresh tokens are single-use, so the new pair is saved before retrying). The proxy only reaches `/api/v1` on the configured API host.
+- `middleware.ts` sends visitors without a session cookie to `/login`. It is a convenience. Real access control is the API's permission check.
+- Menu items are hidden when the user lacks the permission, but hiding is cosmetic; the API refuses the request either way.
+- Responses carry `X-Frame-Options: DENY`, `nosniff`, and `Referrer-Policy: same-origin`.
+
+## Who sees what
+
+| Area | Business Owner | Branch Manager | Cashier (web) | Precodes staff |
+|---|---|---|---|---|
+| Overview | all branches, profit | own branches | n/a | n/a |
+| Web POS | yes | yes | yes | n/a |
+| Sales, refunds, voids | all | own branches | own sales | n/a |
+| Delivery order inbox | yes | own branches | n/a | n/a |
+| Products, inventory, purchasing | yes | inventory + stock moves | n/a | n/a |
+| Reports | all, including financial and delivery | branch reports | n/a | n/a |
+| X/Z readings | yes | yes | X only | n/a |
+| Staff & roles | yes, custom roles | cashiers in own branches | n/a | n/a |
+| Branches, terminals, integrations, subscription, settings, audit | yes | n/a | n/a | n/a |
+| Businesses, licenses, plans, devices, monitoring, support, staff, app versions | n/a | n/a | n/a | by provider permission, 2FA required |
+
+A branch picker in the top bar scopes every page. Users assigned to one branch are fixed to it.
+
+## Pages
+
+Business (`app/(business)`):
+
+| Route | Purpose | API |
+|---|---|---|
+| `/` | Today's sales, net, estimated profit, plan usage; 7-day chart; branch comparison; new delivery orders; shifts waiting for approval | reports, licenses, integrations/orders, shifts |
+| `/pos` | Web POS: product grid, search/scan, SC/PWD with group share, split payments, change. Registers the browser as a terminal once. | devices, pos/doc-number, sales |
+| `/sales`, `/sales/[id]` | Sales by Manila date; detail with items, totals, VAT split, payments (manual vs confirmed), discounts; refund and void | sales |
+| `/orders` | Unified GrabFood/foodpanda inbox, refreshes every 20 s; accept, reject with reason, preparing, ready, dispatched, completed; test orders labelled | integrations/orders |
+| `/shifts` | Closed shifts with over/short; movement detail; approve | shifts |
+| `/customers` | Customers, SC/PWD IDs, purchase history | customers |
+| `/products` | Products with cost, price, GrabFood/foodpanda prices, SKU, barcode, unit, low-stock level, VAT-exempt, ingredient flag; categories; archive; edit conflicts reported | products, categories |
+| `/inventory` | On hand, availability, value at cost; stock in/out/damaged/expired/correction; physical count; transfers out and receiving; per-product history; 30-day CSV | inventory |
+| `/purchases` | Suppliers, purchase orders, partial receiving with supplier DR/invoice number | suppliers, purchases |
+| `/reports` | Date range, channel and grouping filters; gross, discounts, SC/PWD, refunds, net, VAT, COGS, gross and estimated profit; by product, payment method, cashier, delivery platform; CSV for each | reports |
+| `/readings` | X and Z readings per terminal, history with Z counter and grand total, journal integrity check | readings, journal |
+| `/expenses` | Add, edit, void (all audited) | expenses |
+| `/staff` | Staff with role, branches, terminal PIN; enable/disable; custom roles with a permission editor (owner-only permissions locked for others) | users, roles |
+| `/branches` | Branches with plan limits; terminals with last seen, version, revoke | branches, devices, licenses |
+| `/integrations` | Connect GrabFood/foodpanda (mock, sandbox, production), deduction timing, auto-accept, store and menu mapping, unmapped counts, test orders, jobs with retry, logs, disconnect | integrations |
+| `/subscription` | Plan, license status, expiry, grace periods, usage | licenses, subscriptions |
+| `/settings` | Business and receipt details, VAT and SC/PWD settings, deployment mode, industry modules | businesses |
+| `/audit` | Audit log with before/after | audit-logs |
+| `/downloads` | Latest versions, guides, release notes | app/versions |
+| `/support` | Tickets; time-limited diagnostics access for Precodes | support |
+| `/account` | Two-factor setup | auth/2fa |
+
+Provider (`app/provider`): overview, businesses (suspend/reactivate with reason), licenses (generate, suspend, reactivate, extend, change plan, set limits, revoke), plans, devices (revoke/reauthorize), integrations and sync monitoring, support tickets (diagnostics only during a granted window), staff and app versions, provider audit log.
+
+Public: `/login` (with authenticator code when needed), `/register` (business sign-up, trial or license key).
+
+## Web POS limits
+
+The web POS needs internet. It reserves a receipt number from the server and records the sale online. If the connection drops, the cashier sees that the sale was not recorded. A retry reuses the same idempotency key and receipt number, so a sale that did reach the server is not recorded twice and numbers have no gaps. For counters with unreliable internet, use the tablet or desktop app, which works offline.
+
+## Not in this version
+
+- Charts beyond the 7-day bar chart; PDF export of reports (CSV only; the browser can print any page).
+- Product images, variants and modifiers editing (the API supports them).
+- Kitchen display, tables, appointments and other industry screens.
+- Provider billing records and invoicing.

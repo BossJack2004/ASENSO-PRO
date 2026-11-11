@@ -6,16 +6,16 @@ Prices are in Philippine pesos and stored as integer centavos. Business dates fo
 
 ## What is in this repository today
 
-Phases 1 and 2 of the build are here: the shared business rules, the database, the cloud API, and the Flutter POS app for a standalone Android tablet. The Next.js dashboards come next.
+Phases 1 to 3 of the build are here: the shared business rules, the database, the cloud API, the Flutter POS app for a standalone Android tablet, and the Next.js dashboards with a web POS.
 
 | Part | Status | Location |
 |---|---|---|
 | Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules) | Done, 18 tests, shared fixtures | `packages/core` |
 | Database schema, 81 tables covering PRD section 29 | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, 123 endpoints | Done, 23 end-to-end tests | `apps/api` |
+| Cloud API on Cloudflare Workers + D1 + R2, 125 endpoints | Done, 26 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
 | Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
-| Next.js dashboards: Provider, Owner, Branch Manager, web POS | Not started | planned `apps/web` |
+| Next.js dashboards: Provider, Owner, Branch Manager, web POS | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked | `apps/web` |
 
 [docs/roadmap.md](docs/roadmap.md) maps every PRD section to what exists and what does not.
 
@@ -32,6 +32,7 @@ packages/core/            Business rules shared by every platform (TypeScript, n
   src/sync.ts             Ownership model, conflict rule, retry backoff
   src/orders.ts           Delivery order statuses and stock timing
   src/permissions.ts      Permission catalogue and system roles
+apps/web/                 Next.js dashboards and web POS
 apps/pos/                 Flutter POS app (Android, iOS, Windows, macOS, Linux)
 apps/api/                 Cloudflare Worker
   migrations/             D1 / SQLite schema and seed data
@@ -52,7 +53,7 @@ npm test            # core rules + API end-to-end tests
 npm run typecheck
 ```
 
-The POS app has its own build steps in [docs/pos-app.md](docs/pos-app.md).
+The POS app has its own build steps in [docs/pos-app.md](docs/pos-app.md). The dashboards are in [docs/web-dashboards.md](docs/web-dashboards.md).
 
 To run the API locally with Wrangler:
 
@@ -70,6 +71,7 @@ npm run dev                                   # http://localhost:8787
 
 | Document | What it covers |
 |---|---|
+| [docs/web-dashboards.md](docs/web-dashboards.md) | Next.js dashboards: running, security model, who sees what, every page |
 | [docs/pos-app.md](docs/pos-app.md) | Flutter POS: build steps, screens, offline behaviour, printing, upgrade to cloud |
 | [docs/architecture.md](docs/architecture.md) | Components, deployment modes A to E, data ownership per entity, D1 constraints |
 | [docs/api.md](docs/api.md) | Every endpoint, request and response fields, error codes |

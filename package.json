@@ -7,7 +7,8 @@
   "license": "UNLICENSED",
   "workspaces": [
     "packages/*",
-    "apps/api"
+    "apps/api",
+    "apps/web"
   ],
   "engines": {
     "node": ">=22.5"

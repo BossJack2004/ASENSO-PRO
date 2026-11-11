@@ -1,0 +1,73 @@
+"use client";
+
+import { useState } from "react";
+import { api, useApi } from "@/lib/api";
+import { manilaTime } from "@/lib/format";
+import { useMe } from "@/components/me";
+import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Table, statusTone, useToast } from "@/components/ui";
+
+export default function BranchesPage() {
+  const { branches, reloadBranches, can } = useMe();
+  const toast = useToast();
+  const devices = useApi<any[]>(can("devices.manage") ? "/devices" : null);
+  const lic = useApi("/licenses/current");
+  const [edit, setEdit] = useState<any | null>(null);
+  const [f, setF] = useState({ code: "", name: "", address: "", contactNumber: "" });
+  const [error, setError] = useState<string | null>(null);
+
+  const open = (b?: any) => {
+    setError(null);
+    setEdit(b ?? {});
+    setF({ code: b?.code ?? "", name: b?.name ?? "", address: b?.address ?? "", contactNumber: b?.contact_number ?? "" });
+  };
+  const save = async () => {
+    setError(null);
+    try {
+      if (edit.id) await api(`/branches/${edit.id}`, { method: "PATCH", body: { name: f.name, address: f.address } });
+      else await api("/branches", { body: f });
+      setEdit(null);
+      await reloadBranches();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const archive = async () => {
+    if (!confirm(`Archive ${edit.name}? Its sales history stays.`)) return;
+    await api(`/branches/${edit.id}`, { method: "DELETE" });
+    setEdit(null);
+    await reloadBranches();
+  };
+  const revoke = async (d: any) => {
+    if (!confirm(`Revoke ${d.name}? It will be signed out and cannot sync until registered again. Its unsynced sales stay on the device.`)) return;
+    await api(`/devices/${d.id}/revoke`, { method: "POST", body: {} });
+    toast("Device revoked");
+    devices.reload();
+  };
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Branches & terminals"
+        description={lic.data ? `Your plan allows ${lic.data.max_branches} branch(es) and ${lic.data.max_terminals} terminal(s). Using ${lic.data.usage.branches} and ${lic.data.usage.terminals}.` : undefined}
+        actions={can("branches.manage") ? <Button onClick={() => open()}>Add branch</Button> : undefined}
+      />
+      <Card title="Branches">
+        <Table rows={branches} onRowClick={can("branches.manage") ? open : undefined} columns={[{ key: "code", header: "Code" }, { key: "name", header: "Name" }, { key: "address", header: "Address" }]} />
+      </Card>
+      {devices.data && (
+        <Card title="Terminals">
+          <p className="mb-3 text-sm text-stone-600">Register a tablet or desktop from the POS app (Settings → Cloud & sync). Each terminal has its own receipt series.</p>
+          <Table rows={devices.data} columns={[{ key: "terminal_code", header: "Code" }, { key: "name", header: "Name" }, { key: "branch_id", header: "Branch", render: (r) => branchName(r.branch_id) }, { key: "platform", header: "Platform" }, { key: "app_version", header: "Version" }, { key: "last_seen_at", header: "Last seen", render: (r) => manilaTime(r.last_seen_at) }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "x", header: "", render: (r) => (r.status === "active" ? <Button variant="ghost" onClick={() => revoke(r)}>Revoke</Button> : null) }]} />
+        </Card>
+      )}
+      <Modal open={!!edit} title={edit?.id ? `Edit ${edit.name}` : "Add branch"} onClose={() => setEdit(null)} footer={<>{edit?.id && <Button variant="ghost" onClick={archive}>Archive</Button>}<Button onClick={save}>Save</Button></>}>
+        {!edit?.id && <Field label="Code" hint="Short, e.g. MKT or QC2"><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} maxLength={10} /></Field>}
+        <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Address"><Input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+        {!edit?.id && <Field label="Contact number"><Input value={f.contactNumber} onChange={(e) => setF({ ...f, contactNumber: e.target.value })} /></Field>}
+        <ErrorText>{error}</ErrorText>
+      </Modal>
+    </div>
+  );
+}

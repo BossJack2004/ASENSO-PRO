@@ -117,6 +117,22 @@ export function registerInventoryRoutes(r: Router<Ctx>) {
     return json({ id, status: "in_transit" }, 201);
   });
 
+  /** Transfers coming into or leaving a branch that have not been received yet. */
+  r.get("/api/v1/inventory/transfers", async (req, ctx) => {
+    const a = requireTenant(ctx, "inventory.view");
+    const branchId = new URL(req.url).searchParams.get("branchId");
+    if (!branchId) throw badRequest("branchId is required");
+    await assertBranch(ctx, a, branchId);
+    const rows = await all<{ items: string }>(
+      ctx.db,
+      "SELECT t.*, fb.name AS from_branch_name, tb.name AS to_branch_name FROM stock_transfers t JOIN branches fb ON fb.id = t.from_branch_id JOIN branches tb ON tb.id = t.to_branch_id WHERE t.tenant_id = ? AND (t.to_branch_id = ? OR t.from_branch_id = ?) AND t.status = 'in_transit' ORDER BY t.created_at DESC",
+      a.tenantId,
+      branchId,
+      branchId,
+    );
+    return json(rows.map((r) => ({ ...r, items: JSON.parse(r.items) })));
+  });
+
   r.post("/api/v1/inventory/transfers/:id/receive", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "inventory.transfer");
     const t = await first<{ to_branch_id: string; status: string; items: string }>(ctx.db, "SELECT to_branch_id, status, items FROM stock_transfers WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
@@ -173,6 +189,12 @@ export function registerInventoryRoutes(r: Router<Ctx>) {
   r.get("/api/v1/purchases", async (_req, ctx) => {
     const a = requireTenant(ctx, "purchases.manage");
     return json(await all(ctx.db, "SELECT po.*, s.name AS supplier_name FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id WHERE po.tenant_id = ? ORDER BY po.created_at DESC LIMIT 200", a.tenantId));
+  });
+
+  r.get("/api/v1/purchases/:id/items", async (_req, ctx, p) => {
+    const a = requireTenant(ctx, "purchases.manage");
+    if (!(await first(ctx.db, "SELECT id FROM purchase_orders WHERE id = ? AND tenant_id = ?", p.id, a.tenantId))) throw notFound("purchase order");
+    return json(await all(ctx.db, "SELECT i.*, pr.name AS product_name FROM purchase_order_items i JOIN products pr ON pr.id = i.product_id WHERE i.purchase_order_id = ? AND i.tenant_id = ?", p.id, a.tenantId));
   });
 
   /** Receive all or part of a purchase order. Stock goes into the ledger as purchase_receipt. */

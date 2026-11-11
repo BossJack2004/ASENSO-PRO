@@ -9,7 +9,7 @@ Status as of this commit. "API" means the server side exists and is tested unles
 | 2 | Platforms and deployment modes | Mode stored per business; same data model for all modes | Flutter app for Android/iOS/desktop written; not yet compiled |
 | 3 | Stack and architecture | Workers, D1, R2, cron. Queues not used yet; cron covers retries. | n/a |
 | 4 | Roles and permissions | Done: system roles, custom roles, backend enforcement, branch scoping | n/a |
-| 5 | Onboarding | Register creates everything through step 7; later steps are settings | Tablet setup screen done; dashboard wizard not started |
+| 5 | Onboarding | Register creates everything through step 7; later steps are settings | Tablet setup screen and web sign-up done |
 | 6 | Tenants and branches | Done | n/a |
 | 7 | Licensing | Done: keys, plans, limits, signed offline tokens, provider controls | Device-side check uses `core/license.ts` |
 | 8 | Standalone Android tablet | Data model and sync contract ready | Done in `apps/pos`: no hardware required, digital receipts, local data, backup, upgrade to cloud |
@@ -21,25 +21,25 @@ Status as of this commit. "API" means the server side exists and is tested unles
 | 14 | GrabFood / foodpanda | Integration layer, inbox, mapping, pricing column, stock, webhooks, retries, mock mode | Production connectors need official API access |
 | 15 | Industry modules | Module flags per business type; tables for restaurant tables and kitchen tickets | Kitchen display, tables, salon, hotel, pharmacy not started |
 | 16 | Customers | Done (loyalty points column, no earning rules yet) | n/a |
-| 17 | Reports | Sales, product, payment, financial, cashier, inventory, delivery; CSV | PDF export happens in the dashboard |
+| 17 | Reports | Sales, product, payment, financial, cashier, inventory, delivery; CSV | Dashboard report page with filters and CSV; PDF export not built |
 | 18 | Expenses | Done, audited | Receipt attachment upload not added |
 | 19 | Receipts and printing | Receipt data, reprint log | PDF receipt, share, OS printing (58/80 mm); direct Bluetooth ESC/POS not built |
 | 20–21 | BIR-ready, X/Z readings | Sequences, journal, readings, grand total | n/a |
 | 22 | Backup and restore | Device upload/download with checksum | Tablet backup to file/share and validated restore |
-| 23 | Provider dashboard | All endpoints | Not started |
-| 24–25 | Owner and manager dashboards | All endpoints | Not started |
+| 23 | Provider dashboard | All endpoints | Done in `apps/web/app/provider` |
+| 24–25 | Owner and manager dashboards | All endpoints | Done in `apps/web/app/(business)` |
 | 26 | Cashier POS mode | n/a | Done: cashier sees Sell, Sales, Shift, Reports only |
 | 27 | Support and diagnostics | Tickets, owner-granted access, audited views | n/a |
 | 28 | Security | See security.md | n/a |
 | 29–30 | Database and API | Done | n/a |
-| 32 | Download center | Version endpoints | Page not started |
+| 32 | Download center | Version endpoints | Done: `/downloads` |
 | 33 | Testing | See testing.md | n/a |
 
 ## Next phases
 
 **Phase 2: Flutter POS (done, needs first compile).** `apps/pos`. See [pos-app.md](pos-app.md) for what is in it and what is left: variants/modifiers on the sell screen, direct Bluetooth ESC/POS, camera scanning, customer screen, desktop installers, Shorebird OTA.
 
-**Phase 3: Next.js dashboards.** `apps/web`. Provider, Owner and Branch Manager dashboards on the existing endpoints, plus the web POS. Report PDF export, integration settings, download center.
+**Phase 3: Next.js dashboards (done, needs first build).** `apps/web`. See [web-dashboards.md](web-dashboards.md). Left: report PDF export, richer charts, product images/variants editing, industry screens, provider billing.
 
 **Phase 4: hardening.** Load tests, R2 backup test, server-side feature checks, PO and transfer tests, receipt and attachment uploads, Queues instead of cron for integration jobs, retention jobs.
 
