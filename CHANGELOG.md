@@ -2,6 +2,20 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.15.0 - 2026-11-11
+
+### Added
+- Site: "Download" section (`#devices`) with CSS 3D mockups of a laptop, an Android tablet and a phone running AsensoPro screens.
+- The devices start tilted and stacked, then spread out and flatten as the visitor scrolls. They also tilt with the pointer.
+- Platform tabs for Windows, Mac, Android, and iPhone and iPad. Choosing one brings its device forward, switches the laptop title bar between Windows and macOS, and shows that platform's requirements and download button.
+- The page guesses the visitor's platform from the browser and opens that tab first.
+- Dashboard numbers count up, the chart bars grow, and a "Sale synced" note appears once the section comes into view.
+- Download buttons point to `https://app.asensopro.com/downloads#<platform>`.
+
+### Notes
+- Reduced motion turns off the scroll tilt, pointer tilt and counters. The devices show in their final layout.
+- Tabs follow the ARIA tab pattern and work with the left and right arrow keys.
+
 ## 0.14.0, 2026-11-11: Staff access board for owners (PR #14)
 
 ### Added
