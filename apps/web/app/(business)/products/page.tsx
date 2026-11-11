@@ -4,6 +4,10 @@ import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { peso, toCentavos } from "@/lib/format";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, useToast } from "@/components/ui";
+import { OptionsEditor, type Modifier, type Variant } from "@/components/options";
+import { imageUrl, uploadProductImage } from "@/lib/image";
+import { CSV_TEMPLATE, csvToRows, type ImportRow } from "@/lib/csv";
+import { useMe } from "@/components/me";
 
 type Product = Record<string, any>;
 const empty = { name: "", selling_price: "", cost_price: "", category_id: "", sku: "", barcode: "", unit: "pc", min_stock: "0", track_stock: true, vat_exempt: false, is_ingredient: false, grabfood: "", foodpanda: "" };
@@ -18,9 +22,33 @@ export default function ProductsPage() {
   const [form, setForm] = useState<typeof empty>(empty);
   const [catName, setCatName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const { branchId } = useMe();
+  const [detail, setDetail] = useState<any | null>(null);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [modifiers, setModifiers] = useState<Modifier[]>([]);
+  const [optionsDirty, setOptionsDirty] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState<ImportRow[] | null>(null);
+  const [importInfo, setImportInfo] = useState<{ columns: Record<string, string>; unknown: string[] } | null>(null);
+  const [importResult, setImportResult] = useState<any | null>(null);
+  const ingredients = (products.data?.items ?? []).filter((x) => x.is_ingredient);
+
+  const loadDetail = async (id: string) => {
+    const d = await api(`/products/${id}`);
+    setDetail(d);
+    setVariants(d.variants);
+    setModifiers(d.modifiers);
+    setOptionsDirty(false);
+  };
 
   const open = (p?: Product) => {
     setError(null);
+    setDetail(null);
+    setVariants([]);
+    setModifiers([]);
+    setOptionsDirty(false);
+    if (p?.id) void loadDetail(p.id);
     setEditing(p ?? {});
     const cp = p ? JSON.parse(p.channel_prices || "{}") : {};
     setForm(
@@ -53,8 +81,14 @@ export default function ProductsPage() {
       channel_prices,
     };
     try {
-      if (editing?.id) await api(`/products/${editing.id}`, { method: "PATCH", body: { ...body, version: editing.version } });
-      else await api("/products", { body });
+      let id = editing?.id as string | undefined;
+      if (id) await api(`/products/${id}`, { method: "PATCH", body: { ...body, version: editing!.version } });
+      else id = (await api("/products", { body })).id;
+      if (optionsDirty || (!editing?.id && (variants.length || modifiers.length))) {
+        const bad = modifiers.find((m) => !m.name.trim()) ?? variants.find((v) => !v.name.trim());
+        if (bad) return setError("Every size and option needs a name");
+        await api(`/products/${id}/options`, { method: "PUT", body: { variants, modifiers } });
+      }
       toast("Saved");
       setEditing(null);
       products.reload();
@@ -81,12 +115,55 @@ export default function ProductsPage() {
     }
   };
 
+  const addPhoto = async (file: File | undefined) => {
+    if (!file || !editing?.id) return;
+    setUploading(true);
+    try {
+      await uploadProductImage(editing.id, file);
+      await loadDetail(editing.id);
+      products.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const removePhoto = async (imageId: string) => {
+    await api(`/products/${editing!.id}/images/${imageId}`, { method: "DELETE" });
+    await loadDetail(editing!.id);
+    products.reload();
+  };
+
+  const readCsv = async (file: File | undefined) => {
+    if (!file) return;
+    const r = csvToRows(await file.text());
+    setImportRows(r.rows);
+    setImportInfo({ columns: r.columns, unknown: r.unknown });
+    setImportResult(null);
+  };
+  const runImport = async () => {
+    try {
+      const r = await api("/products/import", { body: { rows: importRows, branchId: branchId ?? undefined } });
+      setImportResult(r);
+      products.reload();
+      cats.reload();
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+  const downloadTemplate = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: "text/csv" }));
+    a.download = "precodes-products-template.csv";
+    a.click();
+  };
+
   const catLabel = (id: string | null) => cats.data?.find((c) => c.id === id)?.name ?? "";
   const f = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Products" description="Changes reach every terminal at its next sync." actions={<Button onClick={() => open()}>Add product</Button>} />
+      <PageHeader title="Products" description="Changes reach every terminal at its next sync." actions={<><Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button><Button onClick={() => open()}>Add product</Button></>} />
       <div className="grid gap-6 lg:grid-cols-4">
         <Card className="lg:col-span-3">
           <div className="mb-4 flex flex-wrap gap-3">
@@ -97,7 +174,8 @@ export default function ProductsPage() {
             rows={products.data?.items}
             onRowClick={open}
             columns={[
-              { key: "name", header: "Name", render: (r) => <>{r.name} {r.is_ingredient ? <Badge>ingredient</Badge> : null} {r.archived_at ? <Badge tone="bad">archived</Badge> : null}</> },
+              { key: "image_id", header: "", render: (r) => (r.image_id ? <img src={imageUrl(r.id, r.image_id)} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" /> : <div className="h-10 w-10 rounded bg-stone-100" />) },
+              { key: "name", header: "Name", render: (r) => <>{r.name} {r.option_count > 0 ? <Badge>{r.option_count} options</Badge> : null} {r.is_ingredient ? <Badge>ingredient</Badge> : null} {r.archived_at ? <Badge tone="bad">archived</Badge> : null}</> },
               { key: "category_id", header: "Category", render: (r) => catLabel(r.category_id) },
               { key: "sku", header: "SKU" },
               { key: "cost_price", header: "Cost", align: "right", render: (r) => peso(r.cost_price) },
@@ -143,7 +221,60 @@ export default function ProductsPage() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.vat_exempt} onChange={f("vat_exempt")} /> VAT-exempt item</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_ingredient} onChange={f("is_ingredient")} /> Ingredient (hidden from POS, used in recipes)</label>
         </div>
+        <div className="border-t border-stone-200 pt-3">
+          <div className="mb-2 text-sm font-medium">Photos</div>
+          {!editing?.id ? (
+            <p className="text-sm text-stone-500">Save the product first, then add photos.</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {detail?.images?.map((im: any) => (
+                <div key={im.id} className="relative">
+                  <img src={imageUrl(editing.id, im.id)} alt="" className="h-20 w-20 rounded object-cover" />
+                  <button className="absolute right-0 top-0 rounded bg-white/90 px-1 text-xs" onClick={() => removePhoto(im.id)} aria-label="Remove photo">✕</button>
+                </div>
+              ))}
+              <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded border border-dashed border-stone-300 text-xs text-stone-500">
+                {uploading ? "Uploading…" : "+ Photo"}
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => addPhoto(e.target.files?.[0])} />
+              </label>
+            </div>
+          )}
+        </div>
+        <div className="border-t border-stone-200 pt-3">
+          <div className="mb-2 text-sm font-medium">Sizes, sugar level, add-ons</div>
+          <p className="mb-2 text-xs text-stone-500">The cashier picks these when ringing up the item. Prices here are added to the selling price.</p>
+          <OptionsEditor variants={variants} modifiers={modifiers} ingredients={ingredients} onChange={(v, m) => (setVariants(v), setModifiers(m), setOptionsDirty(true))} />
+        </div>
         <ErrorText>{error}</ErrorText>
+      </Modal>
+
+      <Modal open={importOpen} title="Import products" onClose={() => setImportOpen(false)} footer={importRows && !importResult ? <Button onClick={runImport} disabled={!importRows.length}>Import {importRows.length} rows</Button> : undefined}>
+        {!importRows && (
+          <>
+            <p className="text-sm">Save your list from Excel or Google Sheets as CSV, then choose it here. Products with a matching SKU or barcode are updated; the rest are added. Columns are matched by name (Product, SKU, Barcode, Category, Price/SRP, Cost/Puhunan, Unit, Stock/Qty).</p>
+            <Button variant="secondary" onClick={downloadTemplate}>Download a sample file</Button>
+            <input type="file" accept=".csv,text/csv" onChange={(e) => readCsv(e.target.files?.[0])} />
+            {!branchId && <p className="text-xs text-amber-800">To also load opening stock, pick a branch in the top bar first.</p>}
+          </>
+        )}
+        {importRows && !importResult && importInfo && (
+          <>
+            <p className="text-sm">Columns found: {Object.entries(importInfo.columns).map(([f, h]) => `${h} → ${f}`).join(", ")}{importInfo.unknown.length > 0 && <> · Ignored: {importInfo.unknown.join(", ")}</>}</p>
+            <Table rows={importRows.slice(0, 10).map((r, i) => ({ id: String(i), ...r }))} columns={[{ key: "name", header: "Name" }, { key: "sku", header: "SKU" }, { key: "category", header: "Category" }, { key: "selling_price", header: "Price", align: "right", render: (r) => peso(r.selling_price) }, { key: "opening_stock", header: "Stock", align: "right" }]} />
+            {importRows.length > 10 && <p className="text-xs text-stone-500">…and {importRows.length - 10} more</p>}
+          </>
+        )}
+        {importResult && (
+          <>
+            <p className="text-sm">Added {importResult.created}, updated {importResult.updated}, stock loaded for {importResult.stocked}.</p>
+            {importResult.errors.length > 0 && (
+              <div className="text-sm text-red-800">
+                {importResult.errors.length} row(s) skipped:
+                <ul className="list-disc pl-5">{importResult.errors.slice(0, 20).map((e: any) => <li key={e.row}>Row {e.row + 1}: {e.message}</li>)}</ul>
+              </div>
+            )}
+          </>
+        )}
       </Modal>
     </div>
   );

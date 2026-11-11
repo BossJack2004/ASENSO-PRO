@@ -12,7 +12,7 @@ The API suite runs the real Worker (`src/index.ts`) against an in-memory SQLite 
 
 Money allocation and formatting; VAT split; SC full and shared portions; promo not stacking on SC; non-VAT business; weighed quantities; split payments and change; GCash reference and card rules; shift expected cash; ledger sign rules; recipe deduction; license signing, tampering and every evaluation mode; sync decisions and retry limit; external order status ordering and stock timing; document number format; shared fixtures in `packages/core/fixtures/cart-cases.json` still match the engine.
 
-## API suite: `apps/api/test/api.test.ts` (26 tests)
+## API suite: `apps/api/test/api.test.ts` (29 tests)
 
 Mapped to PRD section 33:
 
@@ -20,7 +20,7 @@ Mapped to PRD section 33:
 |---|---|
 | 33.1 registration, login, license activation, onboarding | onboarding; duplicate email; provider license generation and single activation |
 | 33.1 branch and employee management | staff roles test (plan user limit, cashier blocked from branches and financial reports) |
-| 33.1 product management | products/recipes; optimistic versioning |
+| 33.1 product management | products/recipes; optimistic versioning; photos (type checked by content bytes, a disguised script refused, served only to the owner, listed in sync); sizes and add-ons (archived on removal, add-on ingredient deducted, sent in delta pull); CSV import (create, update by SKU, categories, opening stock, bad rows reported) |
 | 33.1 checkout, payments, discounts | SC sale with GCash + cash change; total mismatch; card rule |
 | 33.1 refunds | manager PIN approval, wrong PIN, over-refund refused |
 | 33.1 shifts | expected cash and discrepancy, approval |
@@ -39,4 +39,4 @@ Mapped to PRD section 33:
 
 ## Web dashboards
 
-No browser tests yet. Two scripted checks ran on `apps/web`: every `.ts`/`.tsx` file parses with esbuild, and every API path the pages call matches a route in `apps/api/src/routes`. Playwright tests against a running API are the next step.
+`apps/web/test/csv.test.ts` checks the CSV reader against an Excel-style export (BOM, quoted commas, peso signs, Filipino headers). No browser tests yet. Two scripted checks ran on `apps/web`: every `.ts`/`.tsx` file parses with esbuild, and every API path the pages call matches a route in `apps/api/src/routes`. Playwright tests against a running API are the next step.

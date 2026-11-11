@@ -3,7 +3,7 @@
 /// one business, so tenant_id is omitted locally and added by the server.
 library;
 
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 const schemaV1 = <String>[
   '''CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)''',
@@ -133,4 +133,23 @@ const schemaV1 = <String>[
     last_error TEXT, next_attempt_at TEXT
   )''',
   '''CREATE INDEX idx_pending ON pending_ops(status, created_at)''',
+];
+
+/// Version 2: product photos, sizes (variants), option groups with limits.
+const schemaV2 = <String>[
+  '''CREATE TABLE product_variants (
+    id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id),
+    name TEXT NOT NULL, price_delta INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0
+  )''',
+  'ALTER TABLE product_modifiers ADD COLUMN min_select INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE product_modifiers ADD COLUMN max_select INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE product_modifiers ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0',
+  // Photos live as files in the app folder. uploaded = 0 until the cloud has a copy.
+  '''CREATE TABLE product_images (
+    id TEXT PRIMARY KEY, product_id TEXT NOT NULL, local_path TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0, uploaded INTEGER NOT NULL DEFAULT 0,
+    -- 1 = removed here, waiting to be removed from the cloud too
+    deleted INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+  )''',
+  'CREATE INDEX idx_images_product ON product_images(product_id)',
 ];

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../data/models.dart';
 import '../widgets/common.dart';
+import 'receive_screen.dart';
 
 const movementLabels = {
   'stock_in': 'Stock in (delivery)',
@@ -84,6 +85,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
         title: const Text('Stock on hand'),
         subtitle: Text(cloudTime == null ? 'From this device\'s records' : 'Cloud figure as of $cloudTime, plus this device\'s unsynced changes. Other terminals may have sold since.'),
         trailing: FilterChip(label: const Text('Low stock'), selected: lowOnly, onSelected: (v) => setState(() => lowOnly = v)),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            icon: const Icon(Icons.local_shipping_outlined),
+            label: const Text('Receive delivery (scan items)'),
+            onPressed: () async {
+              final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ReceiveScreen()));
+              if (changed == true) _load();
+            },
+          ),
+        ),
       ),
       Expanded(
         child: ListView.separated(

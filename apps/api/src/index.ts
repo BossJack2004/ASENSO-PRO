@@ -13,6 +13,7 @@ import { registerReportRoutes } from "./routes/reports.js";
 import { registerSyncRoutes } from "./routes/sync.js";
 import { registerIntegrationRoutes } from "./routes/integrations.js";
 import { registerSystemRoutes } from "./routes/system.js";
+import { registerMediaRoutes } from "./routes/media.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -26,6 +27,7 @@ registerSalesRoutes(router);
 registerReportRoutes(router);
 registerIntegrationRoutes(router);
 registerSystemRoutes(router);
+registerMediaRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 
 /** Per-IP limits for unauthenticated endpoints. Counts live in D1 (fixed one-minute windows). */

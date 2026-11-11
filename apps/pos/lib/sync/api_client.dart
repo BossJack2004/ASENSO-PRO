@@ -51,6 +51,27 @@ class ApiClient {
     return data;
   }
 
+  /// Raw upload (photos). Returns the decoded JSON body.
+  Future<Map<String, dynamic>> upload(String path, List<int> bytes, String contentType, {bool retried = false}) async {
+    final base = await baseUrl;
+    final token = await store.getSetting('access_token');
+    final res = await _http.post(Uri.parse('$base$path'), headers: {'content-type': contentType, if (token != null) 'authorization': 'Bearer $token'}, body: bytes).timeout(const Duration(seconds: 60));
+    if (res.statusCode == 401 && !retried && await _refresh()) return upload(path, bytes, contentType, retried: true);
+    final data = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, (data['error'] as Map?)?['code'] as String? ?? 'error', (data['error'] as Map?)?['message'] as String? ?? 'HTTP ${res.statusCode}');
+    return data;
+  }
+
+  /// Raw download (photos).
+  Future<List<int>> download(String path, {bool retried = false}) async {
+    final base = await baseUrl;
+    final token = await store.getSetting('access_token');
+    final res = await _http.get(Uri.parse('$base$path'), headers: {if (token != null) 'authorization': 'Bearer $token'}).timeout(const Duration(seconds: 60));
+    if (res.statusCode == 401 && !retried && await _refresh()) return download(path, retried: true);
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, 'download_failed', 'HTTP ${res.statusCode}');
+    return res.bodyBytes;
+  }
+
   Future<bool> _refresh() async {
     final refresh = await store.getSetting('refresh_token');
     if (refresh == null) return false;

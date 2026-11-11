@@ -61,6 +61,10 @@ Movement types and their required sign are in `packages/core/src/inventory.ts`. 
 
 Not yet automated. Proposed defaults until a tax professional confirms: keep sales, journal, readings and audit logs for 10 years; keep `integration_webhooks.body` for 180 days, then null it and keep the row; delete `rate_limits` and expired `sessions` in the cron job (already done).
 
+## Migration 0003
+
+Adds `content_type`, `size_bytes`, `created_at` to `product_images`; `archived_at` and `sort_order` to `product_modifiers`; `sort_order` to `product_variants`. Photo files are stored in the `MEDIA` R2 bucket under `tenants/<tenant>/products/<product>/<image>` and are served only through the API.
+
 ## Migrations
 
 New changes go in a new numbered file (`0003_….sql`). Never edit an applied migration. Apply with `npm run db:migrate:local` or `db:migrate:remote` in `apps/api`.

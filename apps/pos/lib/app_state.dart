@@ -70,12 +70,13 @@ class AppState extends ChangeNotifier {
 
   // Cart ----------------------------------------------------------------------
 
-  void add(Product p, {double quantity = 1}) {
-    final existing = cart.where((c) => c.product.id == p.id && c.discount == null);
+  /// Adds a product, or one more of the same size and add-ons if already in the cart.
+  void add(Product p, {double quantity = 1, ProductVariant? variant, List<ProductModifier> modifiers = const []}) {
+    final existing = cart.where((c) => c.sameChoice(p, variant, modifiers));
     if (existing.isNotEmpty) {
       existing.first.quantity += quantity;
     } else {
-      cart.add(CartItem(lineId: '${++_line}', product: p, quantity: quantity));
+      cart.add(CartItem(lineId: '${++_line}', product: p, variant: variant, modifiers: modifiers, quantity: quantity));
     }
     notifyListeners();
   }
@@ -157,7 +158,7 @@ class AppState extends ChangeNotifier {
     final items = await store.resumeOrder(heldId);
     clearCart();
     for (final i in items) {
-      cart.add(CartItem(lineId: '${++_line}', product: i.product, quantity: i.quantity, discount: i.discount));
+      cart.add(CartItem(lineId: '${++_line}', product: i.product, variant: i.variant, modifiers: i.modifiers, quantity: i.quantity, discount: i.discount));
     }
     notifyListeners();
   }

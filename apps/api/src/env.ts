@@ -12,6 +12,8 @@ export interface QueueLike {
 export interface Env {
   DB: D1Database;
   BACKUPS?: R2BucketLike;
+  /** Product photos. Falls back to BACKUPS when not bound. */
+  MEDIA?: R2BucketLike;
   JOBS?: QueueLike;
   /** HMAC key for access tokens. 32+ random bytes, base64. */
   JWT_SECRET: string;

@@ -14,7 +14,7 @@
     "node": ">=22.5"
   },
   "scripts": {
-    "test": "npm run test -w @precodes/core && npm run test -w @precodes/api",
+    "test": "npm run test -w @precodes/core && npm run test -w @precodes/api && npm run test -w @precodes/web",
     "typecheck": "tsc -p packages/core && tsc -p apps/api",
     "seed:generate": "tsx scripts/gen-seed.ts",
     "keys:generate": "tsx scripts/gen-keys.ts"

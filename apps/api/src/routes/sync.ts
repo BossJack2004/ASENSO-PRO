@@ -6,7 +6,7 @@ import { requireTenant, type Ctx } from "../context.js";
 
 export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
 
-const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product"];
+const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options"];
 
 /** Which API call replays each offline operation. All validation lives in those routes. */
 function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
@@ -31,6 +31,8 @@ function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string
       return { method: "POST", path: "/api/v1/expenses", body: { ...p, id: op.entityId } };
     case "customer":
       return { method: "POST", path: "/api/v1/customers", body: { ...p, id: op.entityId } };
+    case "product_options":
+      return { method: "PUT", path: `/api/v1/products/${op.entityId}/options`, body: p };
     case "product":
       return op.baseVersion
         ? { method: "PATCH", path: `/api/v1/products/${op.entityId}`, body: { ...p, version: op.baseVersion } }
@@ -159,10 +161,20 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
     };
     if (since === 0 || u.get("includeReference") === "1") {
       out.business = await first(ctx.db, "SELECT name, address, tin, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt, receipt_header, receipt_footer, timezone, enabled_modules FROM businesses WHERE tenant_id = ?", a.tenantId);
-      out.variants = await all(ctx.db, "SELECT * FROM product_variants WHERE tenant_id = ?", a.tenantId);
-      out.modifiers = await all(ctx.db, "SELECT * FROM product_modifiers WHERE tenant_id = ?", a.tenantId);
-      out.recipes = await all(ctx.db, "SELECT * FROM product_recipes WHERE tenant_id = ?", a.tenantId);
     }
+    // Options, recipes and photos travel with their product. On a full pull
+    // that is every product; otherwise only the products that changed.
+    const optionIds = since === 0 ? null : (changed.find((c) => c.entity === "product")?.ids ?? []);
+    const forProducts = async (table: string, extra = "") => {
+      if (optionIds === null) return all(ctx.db, `SELECT * FROM ${table} WHERE tenant_id = ? ${extra}`, a.tenantId);
+      if (!optionIds.length) return [];
+      return all(ctx.db, `SELECT * FROM ${table} WHERE tenant_id = ? AND product_id IN (${optionIds.map(() => "?").join(",")}) ${extra}`, a.tenantId, ...optionIds);
+    };
+    out.optionProductIds = optionIds; // null = full replace; otherwise replace options for these products
+    out.variants = await forProducts("product_variants", "AND archived_at IS NULL");
+    out.modifiers = await forProducts("product_modifiers", "AND archived_at IS NULL");
+    out.recipes = await forProducts("product_recipes");
+    out.images = (await forProducts("product_images")).map((i) => ({ id: (i as { id: string }).id, product_id: (i as { product_id: string }).product_id, sort_order: (i as { sort_order: number }).sort_order }));
     if (branchId) {
       // Last-synced stock for display. Devices do not treat this as authoritative while offline.
       out.inventory = await all(ctx.db, "SELECT product_id, on_hand, manually_unavailable, hidden_channels, updated_at FROM inventory WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);

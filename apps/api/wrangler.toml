@@ -14,6 +14,10 @@ migrations_dir = "migrations"
 binding = "BACKUPS"
 bucket_name = "precodes-pos-backups"
 
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "precodes-pos-media"
+
 [triggers]
 # Every 5 minutes: retry integration jobs and failed webhooks, expire licenses.
 crons = ["*/5 * * * *"]

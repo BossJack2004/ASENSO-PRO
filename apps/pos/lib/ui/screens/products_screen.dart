@@ -1,10 +1,16 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
+import '../../data/csv.dart';
+import '../../sync/sync_service.dart';
 import '../widgets/common.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -41,6 +47,22 @@ class _ProductsScreenState extends State<ProductsScreen> {
     _load();
   }
 
+  Future<void> _importCsv() async {
+    final app = context.read<AppState>();
+    final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv'], withData: true);
+    final bytes = picked?.files.single.bytes;
+    if (bytes == null || !mounted) return;
+    final parsed = csvToRows(String.fromCharCodes(bytes));
+    if (parsed.rows.isEmpty) return toast(context, 'No rows found. The first line must be the column names.', error: true);
+    final ok = await confirm(context, 'Import ${parsed.rows.length} products?', 'Columns found: ${parsed.columns.entries.map((e) => '${e.value} → ${e.key}').join(', ')}.${parsed.unknown.isNotEmpty ? ' Ignored: ${parsed.unknown.join(', ')}.' : ''}\n\nProducts with the same SKU or barcode are updated. Stock in the file is added as a delivery.', action: 'Import');
+    if (!ok || !mounted) return;
+    final r = await app.store.importProducts(parsed.rows, app.staff!);
+    app.sync.run();
+    if (!mounted) return;
+    await showDialog(context: context, builder: (c) => AlertDialog(title: const Text('Import finished'), content: Text('Added ${r.created}, updated ${r.updated}.${r.errors.isEmpty ? '' : '\n\nSkipped:\n${r.errors.take(15).join('\n')}'}'), actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]));
+    _load();
+  }
+
   Future<void> _addCategory() async {
     final ctrl = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('New category'), content: TextField(controller: ctrl, autofocus: true), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add'))]));
@@ -66,6 +88,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             Expanded(child: TextField(controller: search, decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search)), onChanged: (_) => _load())),
             const SizedBox(width: 8),
             OutlinedButton.icon(onPressed: _addCategory, icon: const Icon(Icons.label_outline), label: const Text('Category')),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(onPressed: _importCsv, icon: const Icon(Icons.upload_file), label: const Text('Import CSV')),
           ]),
         ),
         Expanded(
@@ -75,8 +99,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
             itemBuilder: (_, i) {
               final p = items[i];
               return ListTile(
+                leading: p.imagePath == null ? const CircleAvatar(child: Icon(Icons.image_outlined)) : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(File(p.imagePath!), width: 44, height: 44, fit: BoxFit.cover, cacheWidth: 120)),
                 title: Text(p.name),
-                subtitle: Text([if (p.categoryId != null) catName[p.categoryId], if (p.sku != null) 'SKU ${p.sku}', if (p.isIngredient) 'ingredient', if (p.recipe.isNotEmpty) 'recipe'].whereType<String>().join(' · ')),
+                subtitle: Text([if (p.categoryId != null) catName[p.categoryId], if (p.sku != null) 'SKU ${p.sku}', if (p.isIngredient) 'ingredient', if (p.recipe.isNotEmpty) 'recipe', if (p.hasOptions) '${p.variants.length + p.modifiers.length} options'].whereType<String>().join(' · ')),
                 trailing: Text(formatPHP(p.sellingPrice)),
                 onTap: () => _edit(p),
               );
@@ -111,13 +136,24 @@ class _ProductFormState extends State<ProductForm> {
   late bool isIngredient = widget.product?.isIngredient ?? false;
   late List<({String ingredientId, double quantity})> recipe = List.of(widget.product?.recipe ?? const []);
   List<Product> ingredients = [];
+  late List<ProductVariant> variants = List.of(widget.product?.variants ?? const []);
+  late List<ProductModifier> modifiers = List.of(widget.product?.modifiers ?? const []);
+  bool optionsChanged = false;
+  List<Map<String, Object?>> photos = [];
+  final newPhotos = <File>[];
 
   @override
   void initState() {
     super.initState();
-    context.read<AppState>().store.products(includeIngredients: true).then((all) {
+    final store = context.read<AppState>().store;
+    store.products(includeIngredients: true).then((all) {
       if (mounted) setState(() => ingredients = all.where((p) => p.isIngredient).toList());
     });
+    if (widget.product != null) {
+      store.imagesFor(widget.product!.id).then((r) {
+        if (mounted) setState(() => photos = r);
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -141,8 +177,79 @@ class _ProductFormState extends State<ProductForm> {
       recipe: recipe,
     );
     await app.store.saveProduct(p, isNew: isNew);
+    if (optionsChanged) await app.store.saveOptions(p.id, variants, modifiers);
+    final dir = await imagesDirectory();
+    for (final f in newPhotos) {
+      await app.store.addImage(p.id, f, dir);
+    }
     app.sync.run();
     if (mounted) Navigator.pop(context);
+  }
+
+  /// Camera or gallery; the picker resizes to 800 px so uploads stay small.
+  Future<void> _addPhoto(ImageSource source) async {
+    final x = await ImagePicker().pickImage(source: source, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+    if (x != null) setState(() => newPhotos.add(File(x.path)));
+  }
+
+  static final _presets = <String, ({List<ProductVariant> v, List<ProductModifier> m})>{
+    'Sizes: Regular / Large': (v: [ProductVariant(newId(), 'Regular', 0), ProductVariant(newId(), 'Large', 2000)], m: const []),
+    'Sugar level': (v: const [], m: [for (final n in ['0%', '25%', '50%', '75%', '100%']) ProductModifier(id: newId(), group: 'Sugar', name: n, minSelect: 1, maxSelect: 1)]),
+    'Ice level': (v: const [], m: [for (final n in ['No ice', 'Less ice', 'Regular ice']) ProductModifier(id: newId(), group: 'Ice', name: n, minSelect: 1, maxSelect: 1)]),
+    'Add-ons (up to 3)': (v: const [], m: [for (final e in {'Pearls': 1500, 'Nata': 1500, 'Cream cheese': 2500}.entries) ProductModifier(id: newId(), group: 'Add-ons', name: e.key, priceDelta: e.value, maxSelect: 3)]),
+    'Rice choice': (v: const [], m: [for (final e in {'Plain rice': 0, 'Garlic rice': 1000, 'Extra rice': 2000}.entries) ProductModifier(id: newId(), group: 'Rice', name: e.key, priceDelta: e.value, minSelect: 1, maxSelect: 1)]),
+  };
+
+  void _applyPreset(({List<ProductVariant> v, List<ProductModifier> m}) preset) => setState(() {
+        // Fresh ids each time so the same preset can be used on many products.
+        variants = [...variants, for (final x in preset.v) if (!variants.any((y) => y.name == x.name)) ProductVariant(newId(), x.name, x.priceDelta)];
+        modifiers = [
+          ...modifiers,
+          for (final x in preset.m)
+            if (!modifiers.any((y) => y.group == x.group && y.name == x.name)) ProductModifier(id: newId(), group: x.group, name: x.name, priceDelta: x.priceDelta, minSelect: x.minSelect, maxSelect: x.maxSelect),
+        ];
+        optionsChanged = true;
+      });
+
+  Future<void> _addOption({required bool size}) async {
+    final name = TextEditingController();
+    final group = TextEditingController(text: modifiers.isEmpty ? '' : modifiers.last.group);
+    final price = TextEditingController(text: '0');
+    var max = 1;
+    var required = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(size ? 'Add size' : 'Add option'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (!size) TextField(controller: group, decoration: const InputDecoration(labelText: 'Group (e.g. Sugar, Add-ons, Sauce)')),
+            const SizedBox(height: 8),
+            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: size ? 'Size name (e.g. Large)' : 'Option name')),
+            const SizedBox(height: 8),
+            PesoField(controller: price, label: 'Extra price'),
+            if (!size) ...[
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Customer must choose one'), value: required, onChanged: (v) => set(() => required = v)),
+              Row(children: [const Expanded(child: Text('Can pick up to')), IconButton(onPressed: max > 1 ? () => set(() => max--) : null, icon: const Icon(Icons.remove)), Text('$max'), IconButton(onPressed: () => set(() => max++), icon: const Icon(Icons.add))]),
+            ],
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add'))],
+        ),
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty) return;
+    final delta = parsePesos(price.text) ?? 0;
+    setState(() {
+      if (size) {
+        variants = [...variants, ProductVariant(newId(), name.text.trim(), delta)];
+      } else {
+        final g = group.text.trim().isEmpty ? 'Options' : group.text.trim();
+        // Group limits are shared; adding to an existing group keeps its limits.
+        final existing = modifiers.where((m) => m.group == g).firstOrNull;
+        modifiers = [...modifiers, ProductModifier(id: newId(), group: g, name: name.text.trim(), priceDelta: delta, minSelect: existing?.minSelect ?? (required ? 1 : 0), maxSelect: existing?.maxSelect ?? max)];
+      }
+      optionsChanged = true;
+    });
   }
 
   Future<void> _addIngredient() async {
@@ -211,7 +318,36 @@ class _ProductFormState extends State<ProductForm> {
           SwitchListTile(title: const Text('Track stock'), subtitle: const Text('Off for services or items you do not count. Products with a recipe deduct their ingredients instead.'), value: trackStock && recipe.isEmpty, onChanged: recipe.isEmpty ? (v) => setState(() => trackStock = v) : null),
           SwitchListTile(title: const Text('VAT-exempt item'), value: vatExempt, onChanged: (v) => setState(() => vatExempt = v)),
           SwitchListTile(title: const Text('This is an ingredient'), subtitle: const Text('Hidden from the POS grid; used in recipes (e.g. pearls, cups, milk).'), value: isIngredient, onChanged: (v) => setState(() => isIngredient = v)),
+          const SectionTitle('Photos'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final ph in photos)
+              Stack(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: (ph['local_path'] as String).isEmpty ? Container(width: 88, height: 88, color: Colors.black12, child: const Icon(Icons.cloud_download_outlined)) : Image.file(File(ph['local_path'] as String), width: 88, height: 88, fit: BoxFit.cover)),
+                Positioned(right: 0, top: 0, child: IconButton.filledTonal(iconSize: 16, onPressed: () async {
+                  await context.read<AppState>().store.removeImage(ph['id'] as String);
+                  setState(() => photos.remove(ph));
+                }, icon: const Icon(Icons.close))),
+              ]),
+            for (final f in newPhotos) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(f, width: 88, height: 88, fit: BoxFit.cover)),
+            OutlinedButton.icon(onPressed: () => _addPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Camera')),
+            OutlinedButton.icon(onPressed: () => _addPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Gallery')),
+          ]),
           if (!isIngredient) ...[
+            const SectionTitle('Sizes, sugar level, add-ons'),
+            const Text('The cashier picks these when selling. Extra prices are added to the selling price.', style: TextStyle(fontSize: 14)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [for (final e in _presets.entries) ActionChip(label: Text('+ ${e.key}'), onPressed: () => _applyPreset(e.value))]),
+            for (final v in variants)
+              ListTile(dense: true, leading: const Icon(Icons.straighten), title: Text(v.name), subtitle: v.priceDelta == 0 ? null : Text('+${formatPHP(v.priceDelta)}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => (variants = [...variants]..remove(v), optionsChanged = true)))),
+            for (final g in modifierGroups(modifiers)) ...[
+              Padding(padding: const EdgeInsets.only(top: 8), child: Text('${g.name} · ${g.min > 0 ? 'required' : 'optional'}, up to ${g.max}', style: const TextStyle(fontWeight: FontWeight.w600))),
+              for (final m in g.options)
+                ListTile(dense: true, title: Text(m.name), subtitle: m.priceDelta == 0 ? null : Text('+${formatPHP(m.priceDelta)}'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => (modifiers = [...modifiers]..remove(m), optionsChanged = true)))),
+            ],
+            Wrap(spacing: 8, children: [
+              OutlinedButton.icon(onPressed: () => _addOption(size: true), icon: const Icon(Icons.add), label: const Text('Size')),
+              OutlinedButton.icon(onPressed: () => _addOption(size: false), icon: const Icon(Icons.add), label: const Text('Option')),
+            ]),
             const SectionTitle('Recipe'),
             for (final r in recipe)
               ListTile(title: Text(ingName[r.ingredientId]?.name ?? r.ingredientId), subtitle: Text('${r.quantity} ${ingName[r.ingredientId]?.unit ?? ''} per item'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => recipe.remove(r)))),

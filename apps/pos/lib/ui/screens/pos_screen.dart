@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import '../../core/rules.dart';
 import '../../data/models.dart';
 import '../../sync/sync_service.dart';
 import '../widgets/common.dart';
+import '../widgets/option_sheet.dart';
 import 'payment_screen.dart';
 
 const channels = {'dine_in': 'Dine-in', 'takeout': 'Takeout', 'delivery': 'Delivery', 'pickup': 'Pickup'};
@@ -99,7 +102,7 @@ class _PosScreenState extends State<PosScreen> {
             ? const Center(child: Text('No products yet. Add them under Products.'))
             : GridView.builder(
                 padding: const EdgeInsets.all(12),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisExtent: 110, crossAxisSpacing: 8, mainAxisSpacing: 8),
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisExtent: products.any((p) => p.imagePath != null) ? 190 : 110, crossAxisSpacing: 8, mainAxisSpacing: 8),
                 itemCount: products.length,
                 itemBuilder: (_, i) => _ProductTile(product: products[i], onHand: stock[products[i].id]),
               ),
@@ -126,11 +129,21 @@ class _ProductTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.read<AppState>().add(product),
+        onTap: () async {
+          final app = context.read<AppState>();
+          if (!product.hasOptions) {
+            app.add(product);
+            return;
+          }
+          final pick = await pickOptions(context, product);
+          if (pick != null) app.add(product, variant: pick.variant, modifiers: pick.modifiers);
+        },
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+            if (product.imagePath != null)
+              Expanded(flex: 3, child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(File(product.imagePath!), width: double.infinity, fit: BoxFit.cover, cacheWidth: 300))),
+            Expanded(flex: 2, child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
             Text(formatPHP(product.sellingPrice)),
             if (product.trackStock && onHand != null) Text('${_fmt(onHand!)} ${product.unit}', style: TextStyle(fontSize: 13, color: low ? Theme.of(context).colorScheme.error : null)),
           ]),
@@ -283,8 +296,8 @@ class CartPanel extends StatelessWidget {
                     final it = app.cart[i];
                     final line = tot?.lines[i];
                     return ListTile(
-                      title: Text(it.product.name),
-                      subtitle: Text([formatPHP(it.product.sellingPrice), if (line != null && line.lineDiscount > 0) 'less ${formatPHP(line.lineDiscount)}'].join(' · ')),
+                      title: Text(it.displayName),
+                      subtitle: Text([formatPHP(it.unitPrice + it.modifierTotal), if (line != null && line.lineDiscount > 0) 'less ${formatPHP(line.lineDiscount)}'].join(' · ')),
                       onLongPress: app.can('pos.discount.apply') ? () => _discount(context, app, line: it) : null,
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => app.setQuantity(it, it.quantity - 1)),

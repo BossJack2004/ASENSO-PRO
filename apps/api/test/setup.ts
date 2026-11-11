@@ -72,11 +72,23 @@ export async function makeEnv(): Promise<{ env: Env; d1: SqliteD1; publicKey: Cr
   const pub = await crypto.subtle.exportKey("jwk", kp.publicKey);
   const d1 = new SqliteD1();
   const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  const objects = new Map<string, ArrayBuffer>();
+  const bucket = {
+    async put(k: string, v: ArrayBuffer | string) {
+      objects.set(k, typeof v === "string" ? new TextEncoder().encode(v).buffer as ArrayBuffer : v);
+    },
+    async get(k: string) {
+      const v = objects.get(k);
+      return v ? { arrayBuffer: async () => v } : null;
+    },
+  };
   return {
     d1,
     publicKey: kp.publicKey,
     env: {
       DB: d1,
+      MEDIA: bucket,
+      BACKUPS: bucket,
       JWT_SECRET: "test-jwt-secret-0123456789abcdef",
       LICENSE_PRIVATE_JWK: JSON.stringify(priv),
       LICENSE_PUBLIC_JWK: JSON.stringify(pub),
@@ -93,6 +105,9 @@ export function client(env: Env) {
     const headers: Record<string, string> = { "content-type": "application/json", "cf-connecting-ip": `10.0.0.${(ip++ % 250) + 1}`, ...extraHeaders };
     if (token) headers.authorization = `Bearer ${token}`;
     const res = await worker.fetch(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) }), env);
+    if (!(res.headers.get("content-type") ?? "").includes("json") && !(res.headers.get("content-type") ?? "").startsWith("text")) {
+      return { status: res.status, data: new Uint8Array(await res.arrayBuffer()) as any };
+    }
     const text = await res.text();
     let data: any;
     try {

@@ -13,10 +13,10 @@ Status as of this commit. "API" means the server side exists and is tested unles
 | 6 | Tenants and branches | Done | n/a |
 | 7 | Licensing | Done: keys, plans, limits, signed offline tokens, provider controls | Device-side check uses `core/license.ts` |
 | 8 | Standalone Android tablet | Data model and sync contract ready | Done in `apps/pos`: no hardware required, digital receipts, local data, backup, upgrade to cloud |
-| 9 | Core POS | Sales, channels, split payments, discounts, SC/PWD, held orders | Tablet: all of these except variants/modifier picking |
+| 9 | Core POS | Sales, channels, split payments, discounts, SC/PWD, held orders, sizes and add-ons | Tablet and web POS: all of these |
 | 10 | Shifts and cash | Done | n/a |
 | 11 | Returns, refunds, voids | Done, with manager PIN approval | n/a |
-| 12 | Products and inventory | Products, variants, modifiers, recipes, ledger, adjustments, counts, transfers, suppliers, POs, receiving | Images upload endpoint not added |
+| 12 | Products and inventory | Products, photos, variants, modifiers, recipes, ledger, adjustments, counts, transfers, suppliers, POs, receiving, CSV import | Tablet and dashboard: photos, options, scan-to-receive, CSV import |
 | 13 | Offline and sync | Server protocol done | Device push/pull/heartbeat, restart recovery, retry limit |
 | 14 | GrabFood / foodpanda | Integration layer, inbox, mapping, pricing column, stock, webhooks, retries, mock mode | Production connectors need official API access |
 | 15 | Industry modules | Module flags per business type; tables for restaurant tables and kitchen tickets | Kitchen display, tables, salon, hotel, pharmacy not started |

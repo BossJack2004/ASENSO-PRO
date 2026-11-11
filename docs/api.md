@@ -98,7 +98,7 @@ Provider staff log in without a tenant and must enable 2FA. Until they do, login
 | GET | `/licenses/current` | any | Plan, limits, features, expiry, and current usage. |
 | GET | `/subscriptions/current` | subscriptions.manage | |
 | POST | `/devices` | devices.manage | Register a terminal. Returns `deviceId`, `terminalCode`, `licenseToken`. Same fingerprint returns the existing device. |
-| GET | `/devices` | devices.manage | |
+| GET | `/devices` | devices.manage or readings.x | Staff with only `readings.x` see their branches' terminals. |
 | POST | `/devices/:id/heartbeat` | any | Returns a fresh `licenseToken` and `serverTime`. Call whenever online. |
 | POST | `/devices/:id/revoke` | devices.manage | Also ends sessions bound to the device. |
 
@@ -115,6 +115,12 @@ Device registration body: `{ branchId, name, platform, hardwareFingerprint, term
 | POST | `/products` | products.manage | See below. Optional client `id`. |
 | PATCH | `/products/:id` | products.manage | Must include `version`. Stale version: 409 with `details.current`. |
 | DELETE | `/products/:id` | products.manage | Archives. `?hard=1` deletes only if the product has no sales, ledger or purchase history. |
+| PUT | `/products/:id/options` | products.manage | Full list of sizes and add-on groups. See below. |
+| POST | `/products/import` | products.manage | Bulk create/update from spreadsheet rows. See below. |
+| POST | `/products/:id/images` | products.manage | Raw JPEG/PNG/WebP body, up to 2 MB, 5 per product. Optional `?id=` from the device. |
+| GET | `/products/:id/images` | products.view | Photo list. |
+| GET | `/products/:id/images/:imageId` | products.view | Photo bytes. Cacheable; ids never change content. |
+| DELETE | `/products/:id/images/:imageId` | products.manage | |
 | GET | `/customers` | customers.manage | `q` searches name and phone. |
 | POST | `/customers` | customers.manage | `sc_pwd_type` (`SC`/`PWD`) needs `sc_pwd_id`. |
 | GET | `/customers/:id/history` | customers.manage | Last 100 sales. |
@@ -122,6 +128,22 @@ Device registration body: `{ branchId, name, platform, hardwareFingerprint, term
 | POST | `/suppliers` | suppliers.manage | |
 
 Product body fields: `name`, `selling_price`, `cost_price`, `discount_price`, `category_id`, `sku`, `barcode`, `unit`, `track_stock`, `min_stock`, `vat_exempt`, `is_ingredient`, `channel_prices` (e.g. `{"grabfood": 13900}`), `variants[]` (`name`, `sku`, `barcode`, `price_delta`), `modifiers[]` (`group_name`, `name`, `price_delta`, `ingredient_id`, `ingredient_qty`, `min_select`, `max_select`), `recipe[]` (`ingredient_id`, `quantity`).
+
+`PUT /products/:id/options`:
+
+```json
+{
+  "variants": [{ "id": "optional", "name": "Large", "price_delta": 2000 }],
+  "modifiers": [
+    { "group_name": "Sugar", "name": "50%", "min_select": 1, "max_select": 1 },
+    { "group_name": "Add-ons", "name": "Extra pearls", "price_delta": 1500, "ingredient_id": "…", "ingredient_qty": 30, "max_select": 3 }
+  ]
+}
+```
+
+Rows with a known `id` are updated; rows left out are archived, not deleted, because past sales and delivery mappings refer to them. Every option in a group shares the group's `min_select`/`max_select`. An option with `ingredient_id` deducts `ingredient_qty` of that ingredient per item sold.
+
+`POST /products/import`: `{ branchId?, rows: [{ name, selling_price, sku?, barcode?, category?, cost_price?, unit?, min_stock?, track_stock?, vat_exempt?, opening_stock? }] }`, up to 1000 rows. Matches existing products by SKU, then barcode, and updates them; others are created. Unknown categories are created. `opening_stock` needs `branchId` and becomes a `stock_in` movement. Response: `{ importId, created, updated, stocked, errors: [{ row, message }] }`. Bad rows are skipped and listed; good rows still import.
 
 ## Inventory and purchasing
 
@@ -132,10 +154,12 @@ Product body fields: `name`, `selling_price`, `cost_price`, `discount_price`, `c
 | POST | `/inventory/movements` | inventory.adjust | `{ branchId, type, reason, items: [{ productId, quantity }] }`. `type`: `stock_in`, `stock_out`, `adjustment`, `damaged`, `expired`. Sign must match the type. |
 | POST | `/inventory/counts` | inventory.adjust | `{ branchId, items: [{ productId, counted }] }`. Records the difference. |
 | POST | `/inventory/transfers` | inventory.transfer | Stock leaves the source branch now. |
+| GET | `/inventory/transfers?branchId=` | inventory.view | Transfers in transit to or from the branch. |
 | POST | `/inventory/transfers/:id/receive` | inventory.transfer | Stock arrives at the destination. |
 | POST | `/inventory/availability` | inventory.adjust | `{ branchId, productId, unavailable, hiddenChannels[] }` |
 | POST | `/purchases` | purchases.manage | `{ branchId, supplierId, items: [{ productId, quantity, unitCost }], submit? }` |
 | GET | `/purchases` | purchases.manage | |
+| GET | `/purchases/:id/items` | purchases.manage | Ordered and received quantities per line. |
 | POST | `/purchases/:id/receive` | purchases.manage | `{ items: [{ itemId, quantity }], supplierInvoiceRef? }`. Partial receiving allowed. Updates product cost. |
 
 ## POS and sales
@@ -232,7 +256,7 @@ All report routes accept `from`, `to` (required), `branchId`, `cashierId`, `chan
 | GET | `/sync/pull?since=&branchId=` | Changes since the cursor; `since=0` for a full snapshot. |
 | GET | `/sync/logs?deviceId=` | Rejected and conflicting operations (devices.manage). |
 
-`entity`: `sale`, `refund`, `void`, `shift`, `cash_movement`, `inventory_movement`, `expense`, `customer`, `product`. For `shift`, put `"action": "open"` or `"close"` in the payload. Details in [offline-sync.md](offline-sync.md).
+`entity`: `category`, `sale`, `refund`, `void`, `shift`, `cash_movement`, `inventory_movement`, `expense`, `customer`, `product`, `product_options`. For `shift`, put `"action": "open"` or `"close"` in the payload. Details in [offline-sync.md](offline-sync.md).
 
 ## Delivery integrations
 

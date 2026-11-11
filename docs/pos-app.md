@@ -60,13 +60,13 @@ test/
 |---|---|
 | Setup | Business name, address, type, VAT status, TIN, receipt message, owner name and PIN. No hardware questions. |
 | PIN | Staff sign in with a 4 to 6 digit PIN. Works offline. |
-| Sell | Product grid with categories and search; barcode scanners that type into the search box work (USB or Bluetooth HID); cart with quantity buttons; long-press a line for a line discount; order discount; Senior/PWD with ID number and group-meal share; order type; hold and resume orders. |
+| Sell | Product grid with photos, categories and search; tapping an item with sizes or add-ons opens a picker that enforces each group's limits; barcode scanners that type into the search box work (USB or Bluetooth HID); cart with quantity buttons; long-press a line for a line discount; order discount; Senior/PWD with ID number and group-meal share; order type; hold and resume orders. |
 | Payment | Cash with quick bills and change, GCash, Maya, bank transfer (reference required), debit/credit card (last 4 digits only), split payments. |
 | Receipt | Shown after every sale. Share as PDF (Messenger, Viber, email, Files) or print to any printer the OS knows. Never blocks the sale. |
 | Sales | Day's sales, sale detail, reprint (marked as reprint #n), refund with manager PIN, void with manager PIN. Cashiers see only their own sales. |
 | Shift | Open with starting cash, cash in/out with reason, close with counted cash, shows over/short. No cash drawer needed. |
-| Products | Add, edit, archive; categories; SKU, barcode, unit, cost, low-stock level; VAT-exempt flag; ingredients and recipes (a milk tea deducts pearls and a cup). |
-| Stock | On-hand list with low-stock filter; stock in, stock out, damaged, expired, corrections. |
+| Products | Add, edit, archive; photos from camera or gallery; sizes and add-on groups with one-tap presets (Regular/Large, sugar, ice, add-ons, rice); categories; SKU, barcode, unit, cost, low-stock level; VAT-exempt flag; ingredients and recipes (a milk tea deducts pearls and a cup; an extra-pearls add-on deducts more); import from a CSV file. |
+| Stock | On-hand list with low-stock filter; Receive delivery (scan each item with a barcode scanner, quantities add up, save once); stock in, stock out, damaged, expired, corrections. |
 | Reports | Daily totals, payment breakdown, top products, expenses, X-reading, Z-reading (once per day, running grand total). |
 | Settings | Business details, staff with roles and PINs, cloud connection and sync status, backup and restore. |
 
@@ -108,14 +108,14 @@ Backup copies the SQLite file after a WAL checkpoint, writes a SHA-256 next to i
 | File | What it proves |
 |---|---|
 | `test/core_test.dart` | The Dart cart engine produces the same totals, VAT, SC/PWD amounts and per-line splits as the TypeScript engine for every case in `packages/core/fixtures/cart-cases.json`. Payment, shift and license rules match. |
-| `test/store_test.dart` | A sale writes totals, stock, cash, numbering and its pending op together; numbers never repeat; refunds need an approver and cannot exceed what was sold; voids reverse stock and keep the original amounts; held orders and pending ops survive closing the database; the retry limit moves an op to requires-attention without deleting it; Z-reading once per day; backups validate. |
+| `test/csv_test.dart` | The Dart CSV reader gives the same result as the web one for an Excel-style export. |
+| `test/store_test.dart` | A sale writes totals, stock, cash, numbering and its pending op together; numbers never repeat; refunds need an approver and cannot exceed what was sold; voids reverse stock and keep the original amounts; held orders and pending ops survive closing the database; the retry limit moves an op to requires-attention without deleting it; Z-reading once per day; backups validate; a sale with a size and add-ons prices correctly, deducts the add-on's ingredient, and sends the fields the API expects; CSV import creates, updates by SKU and loads opening stock. |
 
 The TypeScript suite also checks the fixture file (`packages/core/test/core.test.ts`), so a change to the TS engine that is not mirrored in Dart shows up as a failing Dart test after regenerating fixtures with `npx tsx scripts/gen-cart-fixtures.ts`.
 
 ## Not in this version
 
 - iOS-specific polish and App Store packaging; desktop installers; Shorebird OTA updates.
-- Product images, variants and modifier picking on the sell screen (the server supports them; the tablet sells base products and recipes).
 - Camera barcode scanning.
 - Customer list screen (customers can be created through sync; SC/PWD details are typed at checkout).
 - Kitchen tickets, tables and other industry modules.

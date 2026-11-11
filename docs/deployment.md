@@ -15,6 +15,7 @@ cd apps/api
 npx wrangler login
 npx wrangler d1 create precodes-pos            # copy database_id into wrangler.toml
 npx wrangler r2 bucket create precodes-pos-backups
+npx wrangler r2 bucket create precodes-pos-media     # product photos
 ```
 
 ## 2. Secrets
