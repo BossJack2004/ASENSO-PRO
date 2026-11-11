@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Business rules shared by every Precodes POS platform: money, tax, cart, payments, inventory ledger, shifts, licenses, sync",
+  "description": "Business rules shared by every AsensoPro platform: money, tax, cart, payments, inventory ledger, shifts, licenses, sync",
   "exports": {
     ".": "./src/index.ts"
   },

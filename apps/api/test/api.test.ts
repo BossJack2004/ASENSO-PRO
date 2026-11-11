@@ -525,9 +525,9 @@ test("login lockout after repeated failures", async () => {
 });
 
 test("provider admin must enrol 2FA, sees no sales data, and controls licenses", async () => {
-  const boot = await call("POST", "/api/v1/auth/provider-bootstrap", { email: "admin@precodes.ph", fullName: "Precodes Admin", password: "provider-password-123" });
+  const boot = await call("POST", "/api/v1/auth/provider-bootstrap", { email: "admin@asensopro.com", fullName: "Precodes Admin", password: "provider-password-123" });
   assert.equal(boot.status, 201);
-  const l1 = await call("POST", "/api/v1/auth/login", { email: "admin@precodes.ph", password: "provider-password-123" });
+  const l1 = await call("POST", "/api/v1/auth/login", { email: "admin@asensopro.com", password: "provider-password-123" });
   assert.equal(l1.data.mustEnroll2fa, true);
   const blocked = await call("GET", "/api/v1/provider/overview", undefined, l1.data.accessToken);
   assert.equal(blocked.status, 403);
@@ -535,7 +535,7 @@ test("provider admin must enrol 2FA, sees no sales data, and controls licenses",
   const setup = await call("POST", "/api/v1/auth/2fa/setup", {}, l1.data.accessToken);
   const code = await totpAt(setup.data.secret, Date.now());
   assert.equal((await call("POST", "/api/v1/auth/2fa/enable", { pending: setup.data.pending, code }, l1.data.accessToken)).status, 200);
-  const l2 = await call("POST", "/api/v1/auth/login", { email: "admin@precodes.ph", password: "provider-password-123", totpCode: await totpAt(setup.data.secret, Date.now()) });
+  const l2 = await call("POST", "/api/v1/auth/login", { email: "admin@asensopro.com", password: "provider-password-123", totpCode: await totpAt(setup.data.secret, Date.now()) });
   assert.equal(l2.status, 200);
   const P = l2.data.accessToken;
 

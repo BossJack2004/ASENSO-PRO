@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Precodes POS: offline-first, multi-tenant point of sale for Philippine businesses",
+  "description": "AsensoPro: offline-first, multi-tenant point of sale for Philippine businesses",
   "license": "UNLICENSED",
   "workspaces": [
     "packages/*",

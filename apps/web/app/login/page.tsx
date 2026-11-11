@@ -52,7 +52,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
       <div className="w-full max-w-sm rounded-lg border border-stone-200 bg-white p-6">
-        <h1 className="mb-1 text-xl font-semibold text-emerald-900">Precodes POS</h1>
+        <h1 className="mb-1 text-xl font-semibold text-emerald-900">AsensoPro</h1>
+        <p className="mb-3 text-xs text-stone-500">by Precodes IT Solutions</p>
         <p className="mb-6 text-sm text-stone-600">Sign in to your business or Precodes account.</p>
         <Suspense>
           <LoginForm />

@@ -918,12 +918,12 @@ class LocalStore {
     return (file: out, sha256: digest);
   }
 
-  /// Checks that a file is a Precodes POS database before it replaces the current one.
+  /// Checks that a file is a AsensoPro database before it replaces the current one.
   static Future<void> validateBackup(String file) async {
     final probe = await openReadOnlyDatabase(file);
     try {
       final t = await probe.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sales','pending_ops','settings')");
-      if (t.length != 3) throw const FormatException('this file is not a Precodes POS backup');
+      if (t.length != 3) throw const FormatException('this file is not a AsensoPro backup');
       final ok = await probe.rawQuery('PRAGMA integrity_check');
       if (ok.first.values.first != 'ok') throw const FormatException('backup file is damaged');
     } finally {

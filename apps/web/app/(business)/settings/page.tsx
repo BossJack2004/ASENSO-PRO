@@ -43,7 +43,7 @@ export default function SettingsPage() {
         </div>
       </Card>
       <Card title="Tax">
-        <p className="mb-3 text-sm text-stone-600">Confirm these with your accountant. Precodes POS is not BIR-accredited; the settings control how receipts and reports compute VAT and Senior/PWD discounts.</p>
+        <p className="mb-3 text-sm text-stone-600">Confirm these with your accountant. AsensoPro is not BIR-accredited; the settings control how receipts and reports compute VAT and Senior/PWD discounts.</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.vat_registered} onChange={set("vat_registered")} /> VAT-registered ({f.vat_rate_bps / 100}% included in prices)</label>
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.sc_pwd_vat_exempt} onChange={set("sc_pwd_vat_exempt")} /> Senior/PWD purchases are VAT-exempt ({f.sc_pwd_discount_bps / 100}% discount after removing VAT)</label>
       </Card>

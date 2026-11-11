@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Precodes POS dashboards (Provider, Owner, Branch Manager) and web POS",
+  "description": "AsensoPro dashboards (Provider, Owner, Branch Manager) and web POS",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

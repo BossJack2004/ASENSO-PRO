@@ -5,7 +5,7 @@ import { allocate, assertCentavos, roundCentavos, type Centavos } from "./money.
  *
  * The defaults below follow the common reading of RA 9994 (Senior Citizens) and
  * RA 10754 (PWD): a 20% discount plus VAT exemption on the qualifying portion of
- * the sale. Precodes POS does not hold BIR accreditation, and these rules must be
+ * the sale. AsensoPro does not hold BIR accreditation, and these rules must be
  * confirmed by a Philippine tax professional before production use. Every rate
  * is a field on TaxConfig so a business can change it without a code change.
  */
