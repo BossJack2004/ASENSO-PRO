@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AsensoPro by Precodes IT Solutions</title>
-<meta name="description" content="Point of sale for Philippine stores, carinderias, cafes, salons, pharmacies and hotels. Sells offline, computes SC and PWD discounts correctly, and syncs when the internet is back. Built by Precodes IT Solutions.">
+<meta name="description" content="AsensoPro runs a Philippine business from one account: point of sale, stock, bookings, staff schedules and payroll, expenses and BIR tax estimates. Works offline. Built by Precodes IT Solutions.">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="assets/mark-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -31,7 +31,8 @@ a{color:inherit}
 .wrap{max-width:1120px;margin:0 auto;padding:0 28px}
 p{max-width:62ch}
 
-header{padding:22px 0}
+header{padding:14px 0;position:sticky;top:0;z-index:40;background:rgba(242,244,248,.86);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid transparent;transition:border-color .2s}
+header.stuck{border-color:var(--line)}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{text-decoration:none;line-height:1.1;display:flex;align-items:center;gap:12px}
 .brand img{width:48px;height:48px}
@@ -48,32 +49,59 @@ header{padding:22px 0}
 .btn-line{color:var(--green);background:transparent}
 .btn-line:hover{background:#fff}
 @media(max-width:820px){.bar nav .hide-sm{display:none}.bar nav{gap:16px}}
-@media(max-width:420px){.brand span{display:none}.btn{padding:10px 14px;font-size:15px}}
+@media(max-width:420px){.brand span span{display:none}.brand img{width:40px;height:40px}.brand b{font-size:20px}.btn{padding:10px 14px;font-size:15px}.bar nav{gap:12px;font-size:15px}.wrap{padding:0 20px}.fx-tabs{margin:0 -20px!important;padding:0 20px 6px!important}}
 
-.hero{display:grid;grid-template-columns:1fr 380px;gap:64px;padding:48px 0 96px;align-items:start}
-@media(max-width:920px){.hero{grid-template-columns:1fr;gap:40px}}
-h1{font-size:clamp(40px,6vw,76px);line-height:.98;letter-spacing:-.04em;font-weight:800;font-variation-settings:"opsz" 96}
-.hero p.lead{font-size:21px;color:var(--slate);margin:26px 0 32px}
+.hero{display:grid;grid-template-columns:1fr 360px;gap:72px;padding-top:56px;padding-bottom:96px;align-items:start}
+@media(max-width:960px){.hero{grid-template-columns:1fr;gap:48px;padding-top:32px}}
+h1{font-size:clamp(40px,6.2vw,80px);line-height:.96;letter-spacing:-.045em;font-weight:800;font-variation-settings:"opsz" 96;max-width:11ch}
+.hero p.lead{font-size:21px;color:var(--slate);margin:26px 0 32px;max-width:52ch}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
 .fine{font-size:15px;color:var(--slate);margin-top:16px}
+.covers{list-style:none;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:10px 34px;margin-top:44px;padding-top:28px;border-top:1px solid var(--line);font-size:16px}
+.covers li{display:flex;align-items:center;gap:10px;font-weight:600}
+.covers svg{width:20px;height:20px;flex:none;color:var(--mango)}
+@media(max-width:560px){.covers{grid-template-columns:repeat(2,auto);gap:10px 22px;font-size:15px}}
 
-.receipt-wrap{position:relative;max-width:380px}
-.receipt{font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.55;background:var(--paper);color:#1d1d1d;padding:26px 24px 34px;box-shadow:0 30px 60px -30px rgba(20,35,60,.45);position:relative;
-  -webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - 10px) no-repeat,radial-gradient(circle at 6px 0,transparent 6px,#000 6.5px) bottom left/12px 10px repeat-x;
-  mask:linear-gradient(#000,#000) top/100% calc(100% - 10px) no-repeat,radial-gradient(circle at 6px 0,transparent 6px,#000 6.5px) bottom left/12px 10px repeat-x}
+/* Receipt printer. The body is real CSS 3D; the paper only moves with
+   transform, so the animation stays on the compositor and does not lag. */
+.rig{position:relative;width:100%;max-width:360px;margin:0 auto}
+.printer{position:relative;z-index:2;perspective:640px;perspective-origin:50% 0}
+.p-top{height:84px;margin-top:-34px;border-radius:18px 18px 0 0;transform:rotateX(56deg);transform-origin:50% 100%;background:linear-gradient(180deg,#22386f,#12244f);position:relative}
+.p-top:before{content:"";position:absolute;left:9%;right:9%;top:16%;bottom:20%;border-radius:10px;background:linear-gradient(180deg,#0b1838,#152a5c);box-shadow:inset 0 2px 6px rgba(0,0,0,.5)}
+.p-top:after{content:"";position:absolute;left:38%;right:38%;bottom:7%;height:7px;border-radius:4px;background:#0a1532}
+.p-front{height:60px;border-radius:0 0 16px 16px;background:linear-gradient(180deg,#14275a,#0a1637);position:relative;box-shadow:0 26px 40px -22px rgba(2,32,95,.75),inset 0 1px 0 rgba(255,255,255,.14)}
+.p-front:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--mango)}
+.p-slot{position:absolute;left:22px;right:22px;bottom:9px;height:7px;border-radius:4px;background:#020714;box-shadow:inset 0 2px 3px #000}
+.p-name{position:absolute;left:22px;top:17px;font-size:13px;font-weight:800;letter-spacing:-.01em;color:#fff}
+.p-name em{font-style:normal;color:var(--mango)}
+.p-led{position:absolute;right:24px;top:21px;width:9px;height:9px;border-radius:50%;background:#35d07f;box-shadow:0 0 0 3px rgba(53,208,127,.2)}
+.p-btn{position:absolute;right:46px;top:18px;width:26px;height:14px;border-radius:7px;background:#22386f;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.feed{position:relative;z-index:3;margin:-13px 30px 0;overflow:hidden;padding-bottom:26px}
+.feed:before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:22px;background:linear-gradient(rgba(2,7,20,.38),transparent);pointer-events:none}
+.receipt{font-family:"IBM Plex Mono",monospace;font-size:11.5px;line-height:1.5;background:linear-gradient(180deg,#f3f1ea 0,#fffefb 46px);color:#1d1d1d;padding:22px 16px 30px;position:relative;
+  -webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 0,transparent 5px,#000 5.5px) bottom left/10px 8px repeat-x;
+  mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 0,transparent 5px,#000 5.5px) bottom left/10px 8px repeat-x}
+.sheet{will-change:transform;filter:drop-shadow(0 14px 12px rgba(20,35,60,.2))}
 .receipt .c{text-align:center}
-.receipt .r{display:flex;justify-content:space-between;gap:10px}
-.receipt hr{border:0;border-top:1px dashed #9aa0a6;margin:10px 0}
-.receipt .big{font-size:17px;font-weight:600}
-.receipt mark{background:#FFD8C0;padding:0 3px}
-.printer{height:14px;background:var(--mango);border-radius:7px;margin:0 -10px -7px;position:relative;z-index:2}
+.receipt .r{display:flex;justify-content:space-between;gap:8px}
+.receipt .r span:last-child{text-align:right;white-space:nowrap}
+.receipt .sub{padding-left:1.6em;color:#555}
+.receipt hr{border:0;border-top:1px dashed #9aa0a6;margin:8px 0}
+.receipt .big{font-size:14.5px;font-weight:600}
+.receipt b{font-weight:600}
+.receipt .fill{flex:1;border-bottom:1px solid #9aa0a6;margin:0 0 3px 6px}
+.receipt .sm{font-size:10.5px;color:#444}
 @media (prefers-reduced-motion:no-preference){
-  .receipt{animation:print 2.4s steps(24,end) .3s both}
-  @keyframes print{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+  .rig.printing .sheet{animation:feed 5.2s steps(70,end) both}
+  .rig.printing .p-led{animation:led .45s steps(2,end) infinite}
+  @keyframes feed{from{transform:translateY(-101%)}to{transform:none}}
+  @keyframes led{50%{background:#fc5e00;box-shadow:0 0 0 3px rgba(252,94,0,.25)}}
 }
-.note{font-size:15px;color:var(--slate);margin-top:18px}
+.again{display:block;margin:6px auto 0;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 18px;cursor:pointer}
+.again:hover{border-color:var(--ink)}
+.note{font-size:14px;color:var(--slate);margin:14px auto 0;max-width:360px;text-align:center}
 
-section{padding:88px 0;border-top:1px solid var(--line)}
+section{scroll-margin-top:72px;padding:88px 0;border-top:1px solid var(--line)}
 h2{font-size:clamp(32px,4vw,48px);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin-bottom:18px;max-width:20ch}
 .intro{color:var(--slate);font-size:19px;margin-bottom:44px}
 
@@ -133,6 +161,51 @@ input::placeholder{color:#8291A8}
 
 footer{padding:32px 0;font-size:15px;color:var(--slate)}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* Everything in one account: pick an area, see what it does */
+#features{background:#fff}
+.fx{display:grid;grid-template-columns:290px 1fr;gap:48px;align-items:start}
+.fx>*{min-width:0}
+.fx-tabs{display:grid;gap:4px}
+.fx-tab{font:inherit;text-align:left;background:none;border:0;border-left:3px solid var(--line);padding:12px 18px;cursor:pointer;color:var(--slate);transition:border-color .2s,background .2s,color .2s}
+.fx-tab b{display:block;font-size:20px;color:var(--ink);letter-spacing:-.01em}
+.fx-tab span{font-size:15px}
+.fx-tab:hover{border-color:#9aa7c0}
+.fx-tab[aria-selected="true"]{border-color:var(--mango);background:var(--page)}
+.fx-panel[hidden]{display:none}
+.fx-panel{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start;animation:dlIn .35s ease both}
+.fx-panel h3{font-size:30px;line-height:1.1;letter-spacing:-.02em;margin-bottom:12px}
+.fx-panel>div>p{color:var(--slate);font-size:18px;margin-bottom:18px}
+.fx-panel ul{list-style:none;display:grid;gap:10px;font-size:17px}
+.fx-panel li{padding-left:22px;position:relative}
+.fx-panel li:before{content:"";position:absolute;left:0;top:.62em;width:10px;height:3px;border-radius:2px;background:var(--mango)}
+.fx-panel .soon{margin-top:18px;font-size:15px;color:var(--slate);border-left:3px solid var(--line);padding-left:14px}
+.mk{background:var(--page);border:1px solid var(--line);border-radius:20px;padding:18px;font-size:14px;color:var(--ink)}
+.mk-h{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px;margin-bottom:12px}
+.mk-c{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.mk-c+.mk-c{margin-top:8px}
+.mk-r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #EDF0F5}
+.mk-r:last-child{border:0;padding-bottom:0}.mk-r:first-child{padding-top:0}
+.mk-r span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.mk small{color:var(--slate);font-size:12px;display:block;font-weight:400}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:#DCE4F5;color:var(--ink)}
+.pill.o{background:#FFE6D6;color:#9a3a00}.pill.g{background:#DDF3E6;color:#16643a}
+.mk-k{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.mk-k .mk-c+.mk-c{margin-top:0}
+.mk-k b{display:block;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mk-bars{display:flex;align-items:flex-end;gap:6px;height:74px;margin-top:8px}
+.mk-bars i{flex:1;background:var(--ink);border-radius:4px 4px 0 0}.mk-bars i:last-child{background:var(--mango)}
+.mk-url{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+@media(max-width:980px){
+  .fx{grid-template-columns:1fr;gap:24px}
+  .fx-tabs{display:flex;overflow-x:auto;gap:8px;margin:0 -28px;padding:0 28px 6px;scrollbar-width:none}
+  .fx-tabs::-webkit-scrollbar{display:none}
+  .fx-tab{flex:none;border:1.5px solid var(--line);border-radius:999px;padding:9px 16px}
+  .fx-tab b{font-size:16px}.fx-tab span{display:none}
+  .fx-tab[aria-selected="true"]{border-color:var(--ink);background:var(--ink)}
+  .fx-tab[aria-selected="true"] b{color:#fff}
+}
+@media(max-width:720px){.fx-panel{grid-template-columns:1fr;gap:24px}.fx-panel h3{font-size:26px}}
 
 /* Devices and downloads: a 3D stage that opens up as you scroll */
 #devices{background:var(--ink);color:#fff;border:0;overflow:hidden;padding:96px 0 110px}
@@ -210,9 +283,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <header><div class="wrap bar">
   <a class="brand" href="#top"><img src="assets/mark-192.png" alt=""><span style="display:block"><b>Asenso<em>Pro</em></b><span>by Precodes IT Solutions</span></span></a>
   <nav>
+    <a class="hide-sm" href="#features">Features</a>
     <a class="hide-sm" href="#devices">Download</a>
     <a class="hide-sm" href="#businesses">Businesses</a>
-    <a class="hide-sm" href="#offline">Offline</a>
     <a class="hide-sm" href="#faq">Questions</a>
     <a href="https://app.asensopro.com/login">Log in</a>
     <a class="btn btn-go" href="https://app.asensopro.com/register">Start free trial</a>
@@ -222,47 +295,110 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <main id="top">
 <div class="wrap hero">
   <div>
-    <h1>Sell, count stock and close the day on one tablet, even during a brownout.</h1>
-    <p class="lead">AsensoPro is a point of sale for Philippine businesses. It prints the receipt, applies the senior citizen discount the way the law computes it, and uploads every sale once the internet comes back.</p>
+    <h1>Run your whole business from one app.</h1>
+    <p class="lead">Sell at the counter, take bookings, schedule and pay your staff, track expenses and see what you owe the BIR. AsensoPro keeps all of it in one account, and it keeps selling during a brownout.</p>
     <div class="actions">
       <a class="btn btn-go" href="https://app.asensopro.com/register">Start 14-day free trial</a>
       <a class="btn btn-line" href="#contact">Book a demo</a>
     </div>
-    <p class="fine">No credit card. Owners, managers and cashiers sign in at the same page and see only what their role allows.</p>
+    <p class="fine">No credit card. Set up for your kind of business in one afternoon.</p>
+    <ul class="covers" aria-label="What AsensoPro covers"><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Point of sale</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Stock and suppliers</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Bookings and rooms</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Staff and payroll</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Expenses and profit</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>BIR tax estimates</li></ul>
   </div>
 
-  <div class="receipt-wrap" role="img" aria-label="Sample AsensoPro receipt from a carinderia with a senior citizen discount">
-    <div class="printer"></div>
-    <div class="receipt">
-      <div class="c"><span class="big">ALING NENA'S CARINDERIA</span><br>Brgy. Malanday, Marikina City<br>VAT REG TIN 123-456-789-000</div>
+  <div>
+    <div class="rig" id="rig" role="img" aria-label="A receipt printer printing a sample AsensoPro invoice in the BIR format, with a senior citizen discount and the POS provider details at the bottom">
+      <div class="printer"><div class="p-top"></div><div class="p-front"><span class="p-name">Asenso<em>Pro</em></span><span class="p-btn"></span><span class="p-led"></span><span class="p-slot"></span></div></div>
+      <div class="feed"><div class="sheet"><div class="receipt" id="receipt">
+      <div class="c"><span class="big">ALING NENA'S CARINDERIA</span><br>Nena R. Santos, Prop.<br>12 Malaya St., Brgy. Malanday<br>Marikina City 1805<br>VAT REG TIN 123-456-789-00000<br>MIN 00000000000000000<br>S/N AP-T01-SAMPLE</div>
       <hr>
-      <div class="r"><span>SI-T01-00000427</span><span>Table 4</span></div>
-      <div class="r"><span>Cashier: Joy</span><span>3 guests</span></div>
+      <div class="c big">INVOICE</div>
+      <div class="r"><span>Invoice No.</span><span><b>0000000427</b></span></div>
+      <div class="r"><span>Date</span><span>11/11/2026 06:31 PM</span></div>
+      <div class="r"><span>Cashier: Joy</span><span>Terminal T01</span></div>
       <hr>
+      <div class="r"><span><b>Qty Item</b></span><span><b>Amount</b></span></div>
       <div class="r"><span>2 Sinigang na baboy</span><span>360.00</span></div>
+      <div class="sub">@ 180.00</div>
       <div class="r"><span>3 Rice</span><span>75.00</span></div>
+      <div class="sub">@ 25.00</div>
       <div class="r"><span>3 Iced tea</span><span>135.00</span></div>
+      <div class="sub">@ 45.00</div>
       <hr>
-      <div class="r"><span>Subtotal</span><span>570.00</span></div>
-      <div class="r"><span>SC share (1 of 3)</span><span>190.00</span></div>
-      <div class="r"><span>&nbsp;Less 12% VAT</span><span>-20.36</span></div>
-      <div class="r"><span>&nbsp;Less 20% SC</span><span>-33.93</span></div>
-      <hr>
-      <div class="r big"><span>TOTAL DUE</span><span>515.71</span></div>
+      <div class="r"><span>Total Sales (VAT incl.)</span><span>570.00</span></div>
+      <div class="r"><span>Less: VAT, senior (1 of 3)</span><span>-20.36</span></div>
+      <div class="r"><span>Less: 20% SC discount</span><span>-33.93</span></div>
+      <div class="r big"><span>TOTAL AMOUNT DUE</span><span>515.71</span></div>
       <div class="r"><span>Cash</span><span>600.00</span></div>
       <div class="r"><span>Change</span><span>84.29</span></div>
       <hr>
-      <div class="r"><span>VATable sales</span><span>339.29</span></div>
-      <div class="r"><span>VAT amount</span><span>40.71</span></div>
-      <div class="r"><span>VAT-exempt sales</span><span>169.64</span></div>
-      <div class="r"><span>SC ID</span><span>MKN-0021553</span></div>
+      <div class="r"><span>VATable Sales</span><span>339.29</span></div>
+      <div class="r"><span>VAT Amount (12%)</span><span>40.71</span></div>
+      <div class="r"><span>VAT-Exempt Sales</span><span>169.64</span></div>
+      <div class="r"><span>Zero-Rated Sales</span><span>0.00</span></div>
       <hr>
-      <div class="c"><mark>Printed offline at 6:31 PM</mark><br>Synced 6:42 PM<br><br>Salamat po!</div>
+      <div class="r"><span>SC/PWD Name</span><span>Remedios Cruz</span></div>
+      <div class="r"><span>OSCA/PWD ID No.</span><span>MKN-0021553</span></div>
+      <div class="r"><span>Signature</span><i class="fill"></i></div>
+      <hr>
+      <div class="r"><span>Sold to</span><i class="fill"></i></div>
+      <div class="r"><span>TIN</span><i class="fill"></i></div>
+      <div class="r"><span>Address</span><i class="fill"></i></div>
+      <hr>
+      <div class="sm"><b>POS Provider: AsensoPro</b><br>by Precodes IT Solutions<br>TIN 000-000-000-00000<br>Accred. No. 000-000000000-000000<br>Date Issued 00/00/0000<br>Valid Until 00/00/0000<br>PTU No. FP000000-000-0000000-00000<br>Date Issued 00/00/0000</div>
+      <hr>
+      <div class="c">Salamat po!<br><span class="sm">asensopro.com</span></div>
+      </div></div></div>
     </div>
-    <p class="note">The senior's share drops the VAT first, then takes 20% off. The other two guests pay full price.</p>
+    <button class="again" id="again" type="button">Print it again</button>
+    <p class="note">Sample invoice in the BIR layout. The provider TIN, accreditation and permit numbers shown are placeholders until the BIR issues them.</p>
   </div>
 </div>
 
+<section id="features" aria-labelledby="features-title"><div class="wrap">
+  <h2 id="features-title">Seven jobs you now do in one place</h2>
+  <p class="intro">Most shops run on a cash register, a notebook for utang, a group chat for schedules and a folder of receipts for the accountant. AsensoPro replaces those with one account that every branch and every staff member shares.</p>
+  <div class="fx">
+    <div class="fx-tabs" role="tablist" aria-label="What AsensoPro does">
+      <button class="fx-tab" role="tab" id="fxt-sell" aria-controls="fx-sell" aria-selected="true"><b>Sell</b><span>Counter, tables and kitchen</span></button>
+      <button class="fx-tab" role="tab" id="fxt-stock" aria-controls="fx-stock" aria-selected="false" tabindex="-1"><b>Stock</b><span>Products, suppliers, expiry</span></button>
+      <button class="fx-tab" role="tab" id="fxt-book" aria-controls="fx-book" aria-selected="false" tabindex="-1"><b>Bookings</b><span>Appointments and rooms</span></button>
+      <button class="fx-tab" role="tab" id="fxt-staff" aria-controls="fx-staff" aria-selected="false" tabindex="-1"><b>Staff and payroll</b><span>Schedules, DTR, leave, payslips</span></button>
+      <button class="fx-tab" role="tab" id="fxt-money" aria-controls="fx-money" aria-selected="false" tabindex="-1"><b>Money</b><span>Live sales, expenses, pricing</span></button>
+      <button class="fx-tab" role="tab" id="fxt-tax" aria-controls="fx-tax" aria-selected="false" tabindex="-1"><b>Taxes</b><span>What you owe and when</span></button>
+      <button class="fx-tab" role="tab" id="fxt-brand" aria-controls="fx-brand" aria-selected="false" tabindex="-1"><b>Your own brand</b><span>Your logo and login link</span></button>
+    </div>
+    <div>
+      <div class="fx-panel" role="tabpanel" id="fx-sell" aria-labelledby="fxt-sell">
+        <div><h3>A counter that never stops for the internet</h3><p>Ring up sales on a tablet, a phone or a computer. Each sale saves on the device first and uploads when the connection is back.</p><ul><li>Senior and PWD discounts computed per guest, the way the law requires</li><li>Cash, GCash, Maya and cards, or one bill split across them</li><li>Table map, kitchen tickets, pickup numbers and split bills</li><li>Shift open and close with over and short per cashier</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-h"><span>Table 4, 3 guests</span><span class="pill o">Offline</span></div><div class="mk-c"><div class="mk-r"><span>2 Sinigang na baboy</span><span>360.00</span></div><div class="mk-r"><span>3 Rice</span><span>75.00</span></div><div class="mk-r"><span>3 Iced tea</span><span>135.00</span></div><div class="mk-r"><span>Senior discount, 1 guest</span><span>&minus;54.29</span></div></div><div class="mk-c"><div class="mk-r"><span><b>Total</b></span><span>&#8369;515.71</span></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-stock" aria-labelledby="fxt-stock" hidden>
+        <div><h3>Know what is on the shelf in every branch</h3><p>Stock goes down with each sale and up with each delivery, and every change has a name and a time beside it.</p><ul><li>Low-stock alerts and purchase orders to suppliers</li><li>Batches and expiry dates for pharmacies and food</li><li>Transfers between branches and recounts</li><li>Barcode scanning with the phone camera</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-h"><span>Stock, Main Branch</span><span class="pill o">4 low</span></div><div class="mk-c"><div class="mk-r"><span>Portland cement, 40 kg</span><span>212 bags</span></div><div class="mk-r"><span>Rebar 10 mm</span><span><span class="pill o">18 left</span></span></div><div class="mk-r"><span>Plywood 1/4</span><span>96 sheets</span></div><div class="mk-r"><span>Amoxicillin 500 mg<small>Batch B-2291, expires Jan 2027</small></span><span>340</span></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-book" aria-labelledby="fxt-book" hidden>
+        <div><h3>Appointments and rooms without double booking</h3><p>Salons, clinics and spas book by staff member and time slot. Hotels and resorts run a room board with check-in and checkout.</p><ul><li>The system refuses two bookings in the same slot</li><li>Commission per stylist or therapist added up for you</li><li>Minibar and laundry charged to the room, paid at checkout</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-h"><span>Thursday</span><span class="pill">6 booked</span></div><div class="mk-c"><div class="mk-r"><span>10:00 Hair color<small>Liza, with Marie</small></span><span><span class="pill g">Arrived</span></span></div><div class="mk-r"><span>11:30 Haircut<small>Paolo, with Jun</small></span><span><span class="pill">Booked</span></span></div><div class="mk-r"><span>1:00 Manicure<small>Tess, with Marie</small></span><span><span class="pill">Booked</span></span></div></div><div class="mk-c"><div class="mk-r"><span>Room 204, Deluxe</span><span>Checkout today</span></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-staff" aria-labelledby="fxt-staff" hidden>
+        <div><h3>Schedules, time records and payroll that agree with each other</h3><p>Staff clock in on the tablet or their phone. Payroll reads those hours, so nobody retypes a time card.</p><ul><li>Pay per hour, per day or per month, with overtime, late and holiday pay</li><li>SSS, PhilHealth, Pag-IBIG and withholding tax worked out per payslip</li><li>Leave requests filed by staff and approved by a manager</li><li>Every staff member sees their own schedule, DTR and payslips</li><li>You choose what each person can open, by dragging features on or off</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-h"><span>Payslip, Nov 1 to 15</span><span class="pill g">Released</span></div><div class="mk-c"><div class="mk-r"><span>Basic pay, 88 h at &#8369;80</span><span>7,040.00</span></div><div class="mk-r"><span>Overtime, 2 h</span><span>200.00</span></div><div class="mk-r"><span>SSS, PhilHealth, Pag-IBIG</span><span>&minus;612.50</span></div><div class="mk-r"><span>Cash advance</span><span>&minus;500.00</span></div></div><div class="mk-c"><div class="mk-r"><span><b>Take-home pay</b></span><span>&#8369;6,127.50</span></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-money" aria-labelledby="fxt-money" hidden>
+        <div><h3>See today&rsquo;s profit while the store is still open</h3><p>The owner dashboard updates on its own through the day and compares each number with the period before.</p><ul><li>Sales, expenses and profit on one chart</li><li>Best sellers, busiest hours and how customers pay</li><li>Expense tracker by day and by kind, with VAT receipts</li><li>Price calculator that includes VAT and delivery app commission</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-k"><div class="mk-c"><small>Net sales today</small><b>&#8369;15,420</b></div><div class="mk-c"><small>Profit</small><b>&#8369;4,310</b></div></div><div class="mk-c"><small>Last 7 days</small><div class="mk-bars"><i style="height:52%"></i><i style="height:58%"></i><i style="height:96%"></i><i style="height:84%"></i><i style="height:63%"></i><i style="height:61%"></i><i style="height:66%"></i></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-tax" aria-labelledby="fxt-tax" hidden>
+        <div><h3>Know what you owe the BIR before the deadline</h3><p>AsensoPro reads your sales, expenses and payroll and estimates each return, so the 25th is never a surprise.</p><ul><li>Percentage tax or VAT per quarter</li><li>Income tax estimate for the year so far</li><li>Tax withheld from salaries per month</li><li>A countdown to each BIR deadline</li></ul><p class="soon">These are estimates to plan with. We are preparing BIR registration of the POS and a filing service with a CPA partner.</p></div>
+        <div class="mk" aria-hidden="true"><div class="mk-h"><span>Next deadline</span><span class="pill o">in 75 days</span></div><div class="mk-c"><div class="mk-r"><span>2551Q, Q4<small>Due Jan 25</small></span><span>&#8369;12,360.00</span></div><div class="mk-r"><span>1601-C, November<small>Due Dec 10</small></span><span>&#8369;1,000.00</span></div></div><div class="mk-c"><small>VAT threshold, &#8369;3M a year</small><div style="height:8px;border-radius:4px;background:#EDF0F5;margin-top:6px"><div style="width:69%;height:8px;border-radius:4px;background:#02205F"></div></div></div></div>
+      </div>
+      <div class="fx-panel" role="tabpanel" id="fx-brand" aria-labelledby="fxt-brand" hidden>
+        <div><h3>Your name on the screen, with your own login page</h3><p>Each business gets a link for its staff, with its own logo and colors on the login page, the dashboard and the tablet.</p><ul><li>Staff sign in only on your page</li><li>New staff get an email with their role, branch and a temporary password</li><li>Change the logo and colors yourself in Settings</li></ul></div>
+        <div class="mk" aria-hidden="true"><div class="mk-url">app.asensopro.com/<b>lola-itangs</b>/login</div><div class="mk-c" style="padding:0;overflow:hidden"><div style="background:#7A1F2B;color:#fff;padding:12px 14px;font-weight:800;display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:8px;background:#E8A33D;color:#7A1F2B;display:grid;place-items:center;font-size:12px">LI</span>Lola Itang&rsquo;s Lugawan</div><div style="padding:14px"><b>Staff sign in</b><div style="height:30px;border:1px solid #D5DBE6;border-radius:8px;margin:8px 0"></div><div style="height:30px;border-radius:8px;background:#7A1F2B"></div><small style="text-align:center;margin-top:10px">Powered by AsensoPro</small></div></div></div>
+      </div>
+    </div>
+  </div>
+</div></section>
 
 <section id="devices" aria-labelledby="devices-title"><div class="wrap">
   <h2 id="devices-title">One account on every screen you already own</h2>
@@ -344,17 +480,19 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </div></section>
 
 <section id="businesses"><div class="wrap">
-  <h2>Pick your business type and the right screens turn on</h2>
+  <h2>Tell us your business and the right screens turn on</h2>
   <p class="intro">You answer this once when you sign up. You can turn any feature on or off later in Settings.</p>
   <table class="biz">
-    <thead><tr><th scope="col">Business</th><th scope="col">What you get on top of selling and stock</th></tr></thead>
+    <thead><tr><th scope="col">Business</th><th scope="col">What you get on top of selling, stock, staff and reports</th></tr></thead>
     <tbody>
       <tr><td>Sari-sari, grocery, retail</td><td>Barcode scanning, sizes and variants, low-stock alerts per branch, and receiving deliveries by scanning each box.</td></tr>
       <tr><td>Carinderia and restaurant</td><td>A table map, kitchen tickets that send only the new items, and split bills so each guest can pay for their own order.</td></tr>
       <tr><td>Fast food and cafe</td><td>Pickup numbers that reset every morning, a kitchen screen, and add-ons like an extra shot or less sugar.</td></tr>
       <tr><td>Salon, spa, barbershop</td><td>Appointments by stylist and time slot. The system refuses a double booking and totals each stylist's commission.</td></tr>
       <tr><td>Pharmacy</td><td>Stock by batch and expiry date. Sales take from the batch that expires first, and prescription medicine needs an Rx reference.</td></tr>
+      <tr><td>Construction supply and hardware</td><td>Bulk and per-piece pricing, purchase orders to suppliers, deliveries, and stock transfers between branches.</td></tr>
       <tr><td>Hotel and resort</td><td>A room board, check-in, minibar and laundry charges on the folio, and checkout paid at the front desk.</td></tr>
+      <tr><td>Something else</td><td>Choose Other, type what you do, and switch on only the features you need. There are 24 business types to start from.</td></tr>
     </tbody>
   </table>
 </div></section>
@@ -386,7 +524,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <p class="intro">Most owners finish this in an afternoon.</p>
   <ol class="steps">
     <li><h3>Answer four questions</h3><p>Your role, your type of business, your address and whether you have a website. AsensoPro sets up the screens for that business.</p></li>
-    <li><h3>Follow the checklist</h3><p>Add products from a spreadsheet, create cashier logins, then draw your tables or add your rooms if you have them.</p></li>
+    <li><h3>Follow the checklist</h3><p>Add products from a spreadsheet, add your staff with their roles, upload your logo, then draw your tables or add your rooms if you have them.</p></li>
     <li><h3>Sell free for 14 days</h3><p>Every feature works during the trial. To continue, enter a license key from Precodes IT Solutions in Subscription.</p></li>
   </ol>
 </div></section>
@@ -395,7 +533,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <h2>Questions</h2>
   <details><summary>What happens after the 14 days?</summary><p>Selling pauses until you enter a license key. Your products, sales and reports stay saved and you can still open them. Once the key is active, every device sells again.</p></details>
   <details><summary>What do I need to buy?</summary><p>An Android tablet or phone is enough. AsensoPro also runs on iPad and in a web browser, and works with common Bluetooth and USB receipt printers, barcode scanners and cash drawers.</p></details>
-  <details><summary>Is AsensoPro BIR-accredited?</summary><p>Not yet. It records what the BIR usually asks for: receipt numbers in sequence, the electronic journal, X and Z readings, and SC and PWD details. Ask your accountant about registering your POS, and we will help with the technical requirements.</p></details>
+  <details><summary>Is AsensoPro BIR-accredited?</summary><p>Not yet. The invoice already follows the BIR layout, with the seller details, the VAT breakdown, senior and PWD fields and the provider block at the bottom, and the system keeps invoice numbers in sequence, the electronic journal and X and Z readings. The accreditation and permit numbers print once the BIR issues them. Until then, ask your accountant how to register your POS, and we will help with the technical requirements.</p></details>
+  <details><summary>Does it replace my accountant?</summary><p>No. AsensoPro keeps the records and estimates what each return will come to, so your accountant spends less time collecting numbers. A licensed CPA still reviews and files.</p></details>
+  <details><summary>Can my staff see their own schedule and payslip?</summary><p>Yes. Every staff member, cashiers included, has a My work page for clocking in and out, their schedule, time record, leave and payslips. They cannot see anyone else's pay.</p></details>
   <details><summary>Can I bring my products from another system?</summary><p>Yes. Save your item list as a CSV or Excel file and import it in one step. We can do the import for you during setup.</p></details>
   <details><summary>Who makes AsensoPro?</summary><p>Precodes IT Solutions, a software company in the Philippines. We do the setup, training and support ourselves.</p></details>
 </div></section>
@@ -406,7 +546,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <form id="f">
     <label>Your name<input required name="name" autocomplete="name" placeholder="Juan Dela Cruz"></label>
     <label>Business name<input required name="biz" placeholder="Dela Cruz Bakeshop"></label>
-    <label>Type of business<select name="type"><option>Sari-sari, grocery or retail</option><option>Carinderia or restaurant</option><option>Fast food or cafe</option><option>Salon, spa or barbershop</option><option>Pharmacy</option><option>Hotel or resort</option><option>Other</option></select></label>
+    <label>Type of business<select name="type"><option>Sari-sari, grocery or retail</option><option>Carinderia or restaurant</option><option>Fast food or cafe</option><option>Salon, spa or barbershop</option><option>Pharmacy</option><option>Construction supply or hardware</option><option>Hotel or resort</option><option>Other</option></select></label>
     <label>Mobile number or email<input required name="contact" placeholder="0917 123 4567"></label>
     <div class="full"><button class="btn btn-go" type="submit">Request a demo</button><span class="sent" id="sent" role="status">Request received. We will call or email you within one business day.</span></div>
   </form>
@@ -426,6 +566,38 @@ document.getElementById('f').addEventListener('submit', function (e) {
   document.getElementById('sent').style.display = 'inline';
   e.target.querySelector('button').disabled = true;
 });
+
+// Sticky header gets a line once the page scrolls.
+(function () {
+  var h = document.querySelector('header');
+  var on = function () { h.classList.toggle('stuck', window.scrollY > 8); };
+  window.addEventListener('scroll', on, { passive: true }); on();
+})();
+
+// Receipt printer: prints once on load, and again on the button.
+(function () {
+  var rig = document.getElementById('rig'), paper = document.getElementById('receipt');
+  var print = function () { rig.classList.remove('printing'); void paper.offsetWidth; rig.classList.add('printing'); };
+  rig.addEventListener('animationend', function (e) { if (e.animationName === 'feed') rig.classList.remove('printing'); });
+  document.getElementById('again').addEventListener('click', print);
+  if (document.readyState === 'complete') print(); else window.addEventListener('load', print);
+})();
+
+// Feature explorer tabs.
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.fx-tab'));
+  function select(btn, focus) {
+    tabs.forEach(function (t) { var on = t === btn; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute('aria-controls')).hidden = !on; });
+    if (focus) btn.focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { select(t); });
+    t.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return; e.preventDefault(); select(tabs[(i + d + tabs.length) % tabs.length], true);
+    });
+  });
+})();
 
 // Devices: 3D stage tied to scroll, tilt that follows the pointer, and the download tabs.
 (function () {
