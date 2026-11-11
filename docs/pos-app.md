@@ -140,10 +140,20 @@ The tablet, phone and desktop app share the web app's palette and shapes. `lib/u
 | Receipt | Navy banner with a check mark that pops in, the sale number and the change |
 | Tables | Free and busy counts, white tiles for free tables, orange tiles for tables with an open order |
 | Orders (kitchen) | Ticket cards with a large number, minutes waiting (red after 15), dashed divider, quantities in orange, green Ready state. The pickup display is navy with orange numbers. |
+| Setup | Navy header with the logo; cards for business, kind of business (a grouped list of 24 choices plus Something else) and owner PIN |
+| Products | Header with Category and Import CSV, search, one card list with photo or initials, pills for Service, Ingredient, Recipe, options and Rx. The form offers the units for the kind of business as chips. |
+| Stock and Receive | Low-stock count filter, large quantities in a card list, low and negative pills; Receive delivery with scan field and a fixed bottom bar |
+| Sales and sale detail | Day picker with total for the day, status pills (Paid, Voided, Refunded); detail with a large total and receipt-style items and payments |
+| Shift | Open-shift card; open shift shows Expected in drawer large, then cash lines, Cash in, Cash out and Close |
+| Settings | White tab bar with an orange indicator; business card with logo, kind of business and VAT |
+| Size and add-ons | Photo or initials, price from, grouped choices, Add to order with the price |
+| Bookings, Expiry, Rooms | See [guides/industry-modules.md](guides/industry-modules.md). Shown only when the module is on. |
 | Daily report | Two number tiles, then Summary, payment methods, top products and expenses in cards. Skeleton while it loads. |
+
+On phones with more than five tabs, the bar shows the first four and More, which lists the rest.
 
 Motion is short and stops when the device asks for reduced motion.
 
-`docs/brand/app-design-preview.png` is an HTML drawing of the sell screen, phone view and PIN screen made to check the layout. It is not a screenshot of the running app; compare it with real screenshots in Phase 4.
+`docs/brand/app-design-preview.png` and `docs/brand/app-screens-preview.png` are HTML drawings of the screens made to check the layout. They are not screenshots of the running app; compare it with real screenshots in Phase 4.
 
 Bricolage Grotesque, the web font, is not bundled yet; add the font files to `assets/fonts/` in Phase 4 and register them in `pubspec.yaml`.

@@ -6,6 +6,8 @@ import '../../core/money.dart';
 import '../../core/rules.dart';
 import '../../data/store.dart';
 import '../../receipts/receipt_pdf.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'receipt_screen.dart';
 
@@ -43,21 +45,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final total = sales.where((s) => s['status'] != 'voided').fold<int>(0, (n, s) => n + (s['total'] as int));
     return Column(children: [
-      ListTile(title: Text('Sales on $day'), trailing: IconButton(icon: const Icon(Icons.calendar_month), onPressed: _pickDay)),
+      ScreenHeader('Sales', subtitle: '${sales.length} sale(s), ${formatPHP(total)}', actions: [
+        OutlinedButton.icon(onPressed: _pickDay, icon: const Icon(Icons.calendar_month, size: 18), label: Text(day, style: const TextStyle(fontFeatures: tabular))),
+      ]),
       Expanded(
         child: sales.isEmpty
-            ? const Center(child: Text('No sales'))
-            : ListView.separated(
+            ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'No sales on this day', body: 'Pick another date, or ring up a sale on the Sell tab.')
+            : CardList(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 itemCount: sales.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (_, i) {
                   final s = sales[i];
                   final status = s['status'] as String;
+                  final (pillText, pillFg, pillBg) = switch (status) {
+                    'voided' => ('Voided', const Color(0xFFB42318), const Color(0xFFFDE4E1)),
+                    'refunded' => ('Refunded', const Color(0xFFB54708), softOrange),
+                    'partially_refunded' => ('Part refunded', const Color(0xFFB54708), softOrange),
+                    _ => ('Paid', const Color(0xFF1E7B48), const Color(0xFFE3F1E8)),
+                  };
                   return ListTile(
-                    title: Text(s['doc_number'] as String),
-                    subtitle: Text('${receiptTime(DateTime.parse(s['local_created_at'] as String))} · ${status.replaceAll('_', ' ')}'),
-                    trailing: Text(formatPHP(s['total'] as int), style: TextStyle(decoration: status == 'voided' ? TextDecoration.lineThrough : null)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    title: Text(s['doc_number'] as String, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy, fontFeatures: tabular)),
+                    subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [Text(receiptTime(DateTime.parse(s['local_created_at'] as String)), style: const TextStyle(color: muted)), const SizedBox(width: 8), Pill(pillText, color: pillFg, background: pillBg)])),
+                    trailing: Text(formatPHP(s['total'] as int), style: numStyle(16).copyWith(decoration: status == 'voided' ? TextDecoration.lineThrough : null)),
                     onTap: () async {
                       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SaleDetailScreen(saleId: s['id'] as String)));
                       _load();
@@ -168,19 +180,46 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(s?['doc_number'] as String? ?? '')),
       body: s == null
-          ? const Center(child: CircularProgressIndicator())
+          ? ListView(padding: const EdgeInsets.all(16), children: const [Skeleton(height: 96, radius: 18), SizedBox(height: 12), Skeleton(height: 220, radius: 18)])
           : ListView(padding: const EdgeInsets.all(16), children: [
-              Text('Status: ${(s['status'] as String).replaceAll('_', ' ')}'),
-              Text('Total: ${formatPHP(s['total'] as int)}'),
-              const SectionTitle('Items'),
-              for (final i in (s['items'] as List).cast<Map<String, Object?>>())
-                ListTile(contentPadding: EdgeInsets.zero, title: Text(i['name'] as String), subtitle: Text('${i['quantity']} × ${formatPHP(i['unit_price'] as int)}${(i['refunded_qty'] as num) > 0 ? ' · refunded ${i['refunded_qty']}' : ''}'), trailing: Text(formatPHP(i['net'] as int))),
-              const SectionTitle('Payments'),
-              for (final p in (s['payments'] as List).cast<Map<String, Object?>>()) Text('${paymentLabels[p['method']]} ${formatPHP(p['amount'] as int)}${p['reference'] != null ? ' · ref ${p['reference']}' : ''}'),
-              if ((s['refunds'] as List).isNotEmpty) ...[
-                const SectionTitle('Refunds'),
-                for (final r in (s['refunds'] as List).cast<Map<String, Object?>>()) Text('${r['doc_number']} · ${formatPHP(r['amount'] as int)} · ${r['reason']}'),
-              ],
+              Panel(
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Total', style: TextStyle(color: muted)),
+                    Text(formatPHP(s['total'] as int), style: numStyle(30, weight: FontWeight.w800)),
+                  ])),
+                  Pill((s['status'] as String).replaceAll('_', ' '), color: s['status'] == 'completed' ? const Color(0xFF1E7B48) : const Color(0xFFB54708), background: s['status'] == 'completed' ? const Color(0xFFE3F1E8) : softOrange),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Items', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                  for (final i in (s['items'] as List).cast<Map<String, Object?>>())
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(i['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text('${i['quantity']} × ${formatPHP(i['unit_price'] as int)}${(i['refunded_qty'] as num) > 0 ? ', refunded ${i['refunded_qty']}' : ''}', style: const TextStyle(color: muted, fontFeatures: tabular)),
+                        ])),
+                        Text(formatPHP(i['net'] as int), style: numStyle(15)),
+                      ]),
+                    ),
+                  const DashedRule(),
+                  const Text('Payments', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                  for (final p in (s['payments'] as List).cast<Map<String, Object?>>())
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(children: [Expanded(child: Text('${paymentLabels[p['method']]}${p['reference'] != null ? ', ref ${p['reference']}' : ''}')), Text(formatPHP(p['amount'] as int), style: numStyle(15))]),
+                    ),
+                  if ((s['refunds'] as List).isNotEmpty) ...[
+                    const DashedRule(),
+                    const Text('Refunds', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                    for (final r in (s['refunds'] as List).cast<Map<String, Object?>>()) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${r['doc_number']}, ${formatPHP(r['amount'] as int)}, ${r['reason']}')),
+                  ],
+                ]),
+              ),
               const SizedBox(height: 24),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../data/models.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'receive_screen.dart';
 
@@ -80,16 +82,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
   @override
   Widget build(BuildContext context) {
     final shown = lowOnly ? items.where((p) => (stock[p.id] ?? 0) <= p.minStock).toList() : items;
+    final lowCount = items.where((p) => (stock[p.id] ?? 0) <= p.minStock).length;
     return Column(children: [
-      ListTile(
-        title: const Text('Stock on hand'),
-        subtitle: Text(cloudTime == null ? 'From this device\'s records' : 'Cloud figure as of $cloudTime, plus this device\'s unsynced changes. Other terminals may have sold since.'),
-        trailing: FilterChip(label: const Text('Low stock'), selected: lowOnly, onSelected: (v) => setState(() => lowOnly = v)),
-      ),
+      ScreenHeader('Stock on hand', subtitle: cloudTime == null ? 'From this device\'s records.' : 'Cloud figure as of $cloudTime, plus this device\'s unsynced changes.', actions: [
+        FilterChip(label: Text('Low stock ($lowCount)'), selected: lowOnly, selectedColor: softOrange, onSelected: (v) => setState(() => lowOnly = v)),
+      ]),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: SizedBox(
           width: double.infinity,
+          height: 56,
           child: FilledButton.icon(
             icon: const Icon(Icons.local_shipping_outlined),
             label: const Text('Receive delivery (scan items)'),
@@ -101,21 +103,31 @@ class _InventoryScreenState extends State<InventoryScreen> {
         ),
       ),
       Expanded(
-        child: ListView.separated(
-          itemCount: shown.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (_, i) {
-            final p = shown[i];
-            final q = stock[p.id] ?? 0;
-            final low = q <= p.minStock;
-            return ListTile(
-              title: Text(p.name),
-              subtitle: low ? Text(q < 0 ? 'Negative: count this item' : 'Low stock', style: TextStyle(color: Theme.of(context).colorScheme.error)) : null,
-              trailing: Text('${q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(3)} ${p.unit}', style: const TextStyle(fontSize: 18)),
-              onTap: () => _move(p),
-            );
-          },
-        ),
+        child: shown.isEmpty
+            ? EmptyState(icon: lowOnly ? Icons.check_circle_outline : Icons.inventory_outlined, title: lowOnly ? 'Nothing is low' : 'No stock items yet', body: lowOnly ? 'Every item is above its reorder level.' : 'Products with stock tracking on appear here.')
+            : CardList(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                itemCount: shown.length,
+                itemBuilder: (_, i) {
+                  final p = shown[i];
+                  final q = stock[p.id] ?? 0;
+                  final low = q <= p.minStock;
+                  final qty = q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(3);
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy)),
+                    subtitle: low ? Padding(padding: const EdgeInsets.only(top: 4), child: Align(alignment: Alignment.centerLeft, child: q < 0 ? const Pill('Negative: count this item', color: Color(0xFFB42318), background: Color(0xFFFDE4E1)) : Pill('Low, reorder at ${p.minStock.toStringAsFixed(0)}', color: const Color(0xFFB54708), background: softOrange))) : null,
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(qty, style: numStyle(20, weight: FontWeight.w800, color: low ? const Color(0xFFB54708) : brandNavy)),
+                      const SizedBox(width: 4),
+                      Text(p.unit, style: const TextStyle(color: muted)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right, color: muted),
+                    ]),
+                    onTap: () => _move(p),
+                  );
+                },
+              ),
       ),
     ]);
   }

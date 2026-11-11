@@ -56,3 +56,22 @@ test("after the trial ends selling stops until the owner activates a license key
   const ok = await sell();
   assert.equal(ok.status, 201, JSON.stringify(ok.data));
 });
+
+test("sign-up with a specific industry, a custom label, or a bad choice", async () => {
+  const hw = await call("POST", "/api/v1/auth/register", { ...base, email: "hw@buildmart.ph", businessName: "BuildMart", industry: "construction_supply" });
+  assert.equal(hw.status, 201, JSON.stringify(hw.data));
+  const b = (await call("GET", "/api/v1/businesses/me", undefined, hw.data.accessToken)).data;
+  assert.equal(b.business_type, "retail");
+  assert.equal(b.industry, "construction_supply");
+  assert.ok(JSON.parse(b.enabled_modules).includes("delivery"));
+
+  assert.equal((await call("POST", "/api/v1/auth/register", { ...base, email: "c1@x.ph", businessName: "X", industry: "custom" })).status, 400, "custom needs a label");
+  const c = await call("POST", "/api/v1/auth/register", { ...base, email: "c2@x.ph", businessName: "Lola's Ukay", industry: "custom", industryLabel: "Ukay-ukay" });
+  assert.equal(c.status, 201);
+  const cb = (await call("GET", "/api/v1/businesses/me", undefined, c.data.accessToken)).data;
+  assert.deepEqual([cb.business_type, cb.industry, cb.industry_label], ["other", "custom", "Ukay-ukay"]);
+
+  assert.equal((await call("POST", "/api/v1/auth/register", { ...base, email: "c3@x.ph", businessName: "X", industry: "spaceport" })).status, 400);
+  const old = await call("POST", "/api/v1/auth/register", { ...base, email: "c4@x.ph", businessName: "Old App", businessType: "cafe" });
+  assert.equal(old.status, 201, "older apps that send businessType still work");
+});

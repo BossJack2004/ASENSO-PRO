@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
+import '../theme.dart';
+import 'brand.dart';
 import '../../data/models.dart';
 
 /// Size and add-on picker shown when a product with options is tapped.
@@ -51,12 +53,15 @@ class _OptionSheetState extends State<_OptionSheet> {
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              if (p.imagePath != null) Padding(padding: const EdgeInsets.only(right: 12), child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(p.imagePath!), width: 64, height: 64, fit: BoxFit.cover))),
-              Expanded(child: Text(p.name, style: Theme.of(context).textTheme.titleLarge)),
+              Padding(padding: const EdgeInsets.only(right: 14), child: Thumb(name: p.name, size: 64, image: p.imagePath == null ? null : Image.file(File(p.imagePath!), fit: BoxFit.cover))),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: brandNavy)),
+                Text('from ${formatPHP(p.sellingPrice)}', style: const TextStyle(color: muted)),
+              ])),
             ]),
             if (p.variants.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('Size', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text('Size', style: TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final v in p.variants) ChoiceChip(label: Text('${v.name}${v.priceDelta != 0 ? ' +${formatPHP(v.priceDelta)}' : ''}'), selected: variant?.id == v.id, onSelected: (_) => setState(() => variant = v)),
@@ -64,7 +69,7 @@ class _OptionSheetState extends State<_OptionSheet> {
             ],
             for (final g in groups) ...[
               const SizedBox(height: 16),
-              Text('${g.name}  ${g.min > 0 ? 'pick ${g.min == g.max ? g.min : '${g.min}–${g.max}'}' : 'optional, up to ${g.max}'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('${g.name}  ${g.min > 0 ? 'pick ${g.min == g.max ? g.min : '${g.min}–${g.max}'}' : 'optional, up to ${g.max}'}', style: const TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final o in g.options) FilterChip(label: Text('${o.name}${o.priceDelta != 0 ? ' +${formatPHP(o.priceDelta)}' : ''}'), selected: chosen.contains(o.id), onSelected: (_) => toggle(g, o)),
@@ -74,7 +79,8 @@ class _OptionSheetState extends State<_OptionSheet> {
             if (missing.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Choose ${missing.join(', ')}', style: TextStyle(color: Theme.of(context).colorScheme.error))),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: missing.isEmpty ? () => Navigator.pop(context, (variant: variant, modifiers: mods)) : null, child: Text('Add ${formatPHP(price)}')),
+              height: 58,
+              child: FilledButton(onPressed: missing.isEmpty ? () => Navigator.pop(context, (variant: variant, modifiers: mods)) : null, child: Text('Add to order  ${formatPHP(price)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
             ),
           ]),
         ),

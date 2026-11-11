@@ -85,3 +85,8 @@ New changes go in a new numbered file (`0003_….sql`). Never edit an applied mi
 | `payments` | HitPay payments: plan, amount, HitPay request and payment IDs, status, and the license it created |
 
 It also adds the `provider.settings.manage` permission and grants it to existing provider admin roles.
+
+
+## Migration 0008
+
+Adds `businesses.industry` and `businesses.industry_label`, and copies `business_type` into `industry` for existing businesses. `business_type` keeps its CHECK list of nine base types, so no table rebuild is needed.

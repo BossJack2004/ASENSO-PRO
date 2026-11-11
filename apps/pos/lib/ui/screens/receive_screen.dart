@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../data/models.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 /// Receive a delivery in one go. A USB or Bluetooth barcode scanner types the
@@ -79,20 +81,20 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       appBar: AppBar(title: const Text('Receive delivery')),
       body: Column(children: [
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           child: TextField(controller: scan, focusNode: scanFocus, autofocus: true, decoration: const InputDecoration(prefixIcon: Icon(Icons.qr_code_scanner), hintText: 'Scan barcode, or type SKU or name and press Enter'), onSubmitted: _submitScan),
         ),
         Expanded(
           child: lines.isEmpty
-              ? const Center(child: Text('Scanned items appear here'))
-              : ListView.separated(
+              ? const EmptyState(icon: Icons.qr_code_scanner, title: 'Scan the first box', body: 'Each scan adds 1. Scan the same item again to add more, or type the count.')
+              : CardList(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   itemCount: lines.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final l = lines[i];
                     return ListTile(
-                      title: Text(l.product.name),
-                      subtitle: Text(l.product.unit),
+                      title: Text(l.product.name, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy)),
+                      subtitle: Text('Count in ${l.product.unit}', style: const TextStyle(color: muted)),
                       trailing: SizedBox(
                         width: 180,
                         child: Row(children: [
@@ -104,12 +106,13 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
                   },
                 ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: brandLine))),
           child: Column(children: [
             TextField(controller: reason, decoration: const InputDecoration(labelText: 'Supplier / delivery receipt no.')),
             const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: _save, child: Text('Add ${lines.length} item(s) to stock'))),
+            SizedBox(width: double.infinity, height: 56, child: FilledButton(onPressed: lines.isEmpty ? null : _save, child: Text('Add ${lines.length} item(s) to stock', style: const TextStyle(fontWeight: FontWeight.w700)))),
           ]),
         ),
       ]),

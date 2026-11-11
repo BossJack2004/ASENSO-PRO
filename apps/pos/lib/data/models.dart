@@ -1,12 +1,17 @@
 import 'dart:convert';
 
 import '../core/cart.dart';
+import '../core/industries.dart';
 
 class Business {
   final String name;
   final String address;
   final String? tin;
   final String businessType;
+  /// The specific kind of business from lib/core/industries.dart, such as construction_supply.
+  final String? industry;
+  /// The owner's own words when industry is custom.
+  final String? industryLabel;
   final bool vatRegistered;
   final int vatRateBps;
   final int scPwdDiscountBps;
@@ -19,11 +24,16 @@ class Business {
 
   bool has(String module) => modules.contains(module);
 
+  /// What to call this kind of business on screen.
+  String get kindLabel => industry == 'custom' && (industryLabel?.isNotEmpty ?? false) ? industryLabel! : industryById(industry)?.label ?? businessType.replaceAll('_', ' ');
+
   const Business({
     required this.name,
     required this.address,
     this.tin,
     required this.businessType,
+    this.industry,
+    this.industryLabel,
     this.vatRegistered = true,
     this.vatRateBps = 1200,
     this.scPwdDiscountBps = 2000,
@@ -51,6 +61,8 @@ class Business {
         'address': address,
         'tin': tin,
         'businessType': businessType,
+        'industry': industry,
+        'industryLabel': industryLabel,
         'vatRegistered': vatRegistered,
         'vatRateBps': vatRateBps,
         'scPwdDiscountBps': scPwdDiscountBps,
@@ -66,6 +78,8 @@ class Business {
         address: j['address'] as String,
         tin: j['tin'] as String?,
         businessType: j['businessType'] as String,
+        industry: j['industry'] as String?,
+        industryLabel: j['industryLabel'] as String?,
         vatRegistered: j['vatRegistered'] as bool? ?? true,
         vatRateBps: j['vatRateBps'] as int? ?? 1200,
         scPwdDiscountBps: j['scPwdDiscountBps'] as int? ?? 2000,
@@ -73,7 +87,7 @@ class Business {
         receiptHeader: j['receiptHeader'] as String?,
         receiptFooter: j['receiptFooter'] as String?,
         terminalCode: j['terminalCode'] as String? ?? 'T01',
-        modules: (j['modules'] as List?)?.cast<String>() ?? defaultModules(j['businessType'] as String),
+        modules: (j['modules'] as List?)?.cast<String>() ?? industryById(j['industry'] as String?)?.modules ?? defaultModules(j['businessType'] as String),
       );
 
   Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode, List<String>? modules}) => Business(
@@ -81,6 +95,8 @@ class Business {
         address: address ?? this.address,
         tin: tin ?? this.tin,
         businessType: businessType,
+        industry: industry,
+        industryLabel: industryLabel,
         vatRegistered: vatRegistered ?? this.vatRegistered,
         vatRateBps: vatRateBps,
         scPwdDiscountBps: scPwdDiscountBps,
@@ -96,8 +112,8 @@ class Business {
 /// packages/core/src/permissions.ts for the actions the tablet offers.
 const rolePermissions = <String, Set<String>>{
   'owner': {'*'},
-  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint', 'tables.serve', 'kitchen.view'},
-  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x', 'tables.serve', 'kitchen.view'},
+  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'batches.view'},
+  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'batches.view'},
 };
 
 class Staff {

@@ -40,7 +40,7 @@ export function registerProviderRoutes(r: Router<Ctx>) {
     // Trials that end in the next 7 days or ended in the last 7: the people to call this week.
     const trialsEnding = await all(
       ctx.db,
-      `SELECT b.tenant_id, b.name, b.owner_name, b.email, b.contact_number, b.business_type, l.id AS license_id, l.expires_at
+      `SELECT b.tenant_id, b.name, b.owner_name, b.email, b.contact_number, b.business_type, b.industry, b.industry_label, l.id AS license_id, l.expires_at
          FROM license_keys l JOIN subscription_plans p ON p.id = l.plan_id JOIN businesses b ON b.tenant_id = l.tenant_id
         WHERE p.code = 'trial' AND l.status IN ('active','expired') AND l.expires_at BETWEEN ?1 AND ?2
           AND NOT EXISTS (SELECT 1 FROM license_keys x JOIN subscription_plans xp ON xp.id = x.plan_id WHERE x.tenant_id = l.tenant_id AND xp.code <> 'trial' AND x.status = 'active')
@@ -48,8 +48,8 @@ export function registerProviderRoutes(r: Router<Ctx>) {
       new Date(Date.now() - 7 * 86_400_000).toISOString(),
       new Date(Date.now() + 7 * 86_400_000).toISOString(),
     );
-    const recent = await all(ctx.db, "SELECT tenant_id, name, owner_name, business_type, website, created_at FROM businesses ORDER BY created_at DESC LIMIT 8");
-    const byType = await all(ctx.db, "SELECT business_type, COUNT(*) AS n FROM businesses GROUP BY business_type ORDER BY n DESC");
+    const recent = await all(ctx.db, "SELECT tenant_id, name, owner_name, business_type, industry, industry_label, website, created_at FROM businesses ORDER BY created_at DESC LIMIT 8");
+    const byType = await all(ctx.db, "SELECT COALESCE(industry, business_type) AS business_type, MAX(industry_label) AS industry_label, COUNT(*) AS n FROM businesses GROUP BY COALESCE(industry, business_type) ORDER BY n DESC");
     return json({ ...row, trials_ending: trialsEnding, recent_signups: recent, by_type: byType });
   });
 
@@ -59,7 +59,7 @@ export function registerProviderRoutes(r: Router<Ctx>) {
     return json(
       await all(
         ctx.db,
-        `SELECT t.id AS tenant_id, t.status, b.name, b.owner_name, b.email, b.contact_number, b.website, b.address, b.business_type, b.deployment_mode, b.created_at,
+        `SELECT t.id AS tenant_id, t.status, b.name, b.owner_name, b.email, b.contact_number, b.website, b.address, b.business_type, b.industry, b.industry_label, b.deployment_mode, b.created_at,
                 (SELECT p.code FROM license_keys l JOIN subscription_plans p ON p.id = l.plan_id WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS plan_code,
                 (SELECT l.expires_at FROM license_keys l WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS license_expires_at,
                 (SELECT l.id FROM license_keys l WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS license_id,

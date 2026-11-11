@@ -35,6 +35,9 @@ ThemeData buildTheme() {
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: brandOrange, width: 2)),
     ),
     cardTheme: CardThemeData(margin: EdgeInsets.zero, color: Colors.white, surfaceTintColor: Colors.transparent, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: brandLine))),
+    tabBarTheme: const TabBarThemeData(labelColor: brandNavy, unselectedLabelColor: Color(0xFF6B7690), indicatorColor: brandOrange, indicatorSize: TabBarIndicatorSize.label, labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 15), dividerColor: brandLine),
+    listTileTheme: const ListTileThemeData(iconColor: brandNavy, titleTextStyle: TextStyle(fontSize: 16, color: Color(0xFF1A2238), fontWeight: FontWeight.w500)),
+    switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : null), trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? brandNavy : null)),
     chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)), side: const BorderSide(color: brandLine)),
     navigationRailTheme: const NavigationRailThemeData(
       backgroundColor: brandNavy,

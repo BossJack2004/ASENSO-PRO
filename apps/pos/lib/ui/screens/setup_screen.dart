@@ -2,22 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../core/industries.dart';
 import '../../data/models.dart';
-import '../widgets/common.dart';
-
-const businessTypes = {
-  'grocery': 'Grocery / sari-sari / minimart',
-  'cafe': 'Café / coffee / milk tea',
-  'restaurant': 'Restaurant',
-  'fast_food': 'Fast food',
-  'retail': 'Retail store',
-  'pharmacy': 'Pharmacy',
-  'salon': 'Salon / spa / barbershop',
-  'other': 'Other',
-};
+import '../theme.dart';
+import '../widgets/brand.dart';
 
 /// First run. Everything here works without internet; cloud is optional and
 /// can be connected later from Settings without losing what is recorded now.
+/// Navy header with the logo, then three short cards: business, kind of
+/// business, owner.
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
   @override
@@ -32,55 +25,162 @@ class _SetupScreenState extends State<SetupScreen> {
   final owner = TextEditingController();
   final pin = TextEditingController();
   final pin2 = TextEditingController();
+  final custom = TextEditingController();
   final header = TextEditingController(text: 'Salamat po!');
-  String type = 'grocery';
+  String? industry;
   bool vat = false;
   bool saving = false;
 
+  Future<void> _pickIndustry() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (_, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+          const Text('What kind of business is it?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: brandNavy)),
+          const SizedBox(height: 4),
+          const Text('This picks the screens you start with. You can change features later.', style: TextStyle(color: slate)),
+          for (final g in industryGroups) ...[
+            Padding(padding: const EdgeInsets.fromLTRB(4, 18, 0, 6), child: Text(g, style: const TextStyle(fontWeight: FontWeight.w700, color: muted))),
+            for (final i in industries.where((i) => i.group == g))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: industry == i.id ? softNavy : Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: industry == i.id ? brandNavy : brandLine)),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    title: Text(i.label, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy)),
+                    subtitle: Text(i.note),
+                    trailing: industry == i.id ? const Icon(Icons.check_circle, color: brandOrange) : null,
+                    onTap: () => Navigator.pop(c, i.id),
+                  ),
+                ),
+              ),
+          ],
+        ]),
+      ),
+    );
+    if (picked != null) setState(() => industry = picked);
+  }
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final ind = industryById(industry);
+    if (ind == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose the kind of business')));
+      return;
+    }
     setState(() => saving = true);
-    final b = Business(name: name.text.trim(), address: address.text.trim(), tin: tin.text.trim().isEmpty ? null : tin.text.trim(), businessType: type, vatRegistered: vat, receiptHeader: header.text.trim().isEmpty ? null : header.text.trim());
+    final b = Business(
+      name: name.text.trim(),
+      address: address.text.trim(),
+      tin: tin.text.trim().isEmpty ? null : tin.text.trim(),
+      businessType: ind.base,
+      industry: ind.id,
+      industryLabel: ind.id == 'custom' ? custom.text.trim() : null,
+      modules: ind.modules,
+      vatRegistered: vat,
+      receiptHeader: header.text.trim().isEmpty ? null : header.text.trim(),
+    );
     await context.read<AppState>().completeSetup(b, owner.text.trim(), pin.text);
   }
 
   @override
   Widget build(BuildContext context) {
     String? req(String? v) => (v == null || v.trim().isEmpty) ? 'Required' : null;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Set up AsensoPro'), bottom: const PreferredSize(preferredSize: Size.fromHeight(20), child: Padding(padding: EdgeInsets.only(bottom: 6), child: Text('by Precodes IT Solutions', style: TextStyle(fontSize: 12))))),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Form(
-            key: _form,
-            child: ListView(padding: const EdgeInsets.all(24), children: [
-              Center(child: Image.asset('assets/brand/logo.png', width: 140, height: 140, semanticLabel: 'AsensoPro, Sell Manage Grow')),
-              const SizedBox(height: 16),
-              const Text('This tablet is all you need. No printer, scanner or cash drawer is required. You can add them, more terminals, branches and cloud backup later.'),
-              const SectionTitle('Business'),
-              TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Business name'), validator: req),
+    final ind = industryById(industry);
+    Widget card(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Panel(
+            padding: const EdgeInsets.all(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brandNavy)),
               const SizedBox(height: 12),
-              TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address (printed on receipts)'), validator: req),
-              const SizedBox(height: 12),
-              DropdownButtonFormField(value: type, decoration: const InputDecoration(labelText: 'Type of business'), items: [for (final e in businessTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() => type = v!)),
-              const SizedBox(height: 12),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('VAT-registered'), subtitle: const Text('Turn on only if your BIR registration says VAT. Prices you enter include 12% VAT.'), value: vat, onChanged: (v) => setState(() => vat = v)),
-              TextFormField(controller: tin, decoration: const InputDecoration(labelText: 'TIN (optional)')),
-              const SizedBox(height: 12),
-              TextFormField(controller: header, decoration: const InputDecoration(labelText: 'Message on receipts (optional)')),
-              const SectionTitle('Owner'),
-              TextFormField(controller: owner, decoration: const InputDecoration(labelText: 'Your name'), validator: req),
-              const SizedBox(height: 12),
-              TextFormField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (4 to 6 digits)'), validator: (v) => RegExp(r'^\d{4,6}$').hasMatch(v ?? '') ? null : '4 to 6 digits'),
-              TextFormField(controller: pin2, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Repeat PIN'), validator: (v) => v == pin.text ? null : 'PINs do not match'),
-              const SizedBox(height: 8),
-              const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to AsensoPro cloud.', style: TextStyle(fontSize: 14)),
-              const SizedBox(height: 24),
-              FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving…' : 'Start selling')),
+              ...children,
             ]),
           ),
-        ),
+        );
+    return Scaffold(
+      body: Form(
+        key: _form,
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: Container(
+              color: brandNavy,
+              padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 24, 24, 28),
+              child: Column(children: [
+                Image.asset('assets/brand/logo.png', width: 110, height: 110, semanticLabel: 'AsensoPro, Sell Manage Grow'),
+                const SizedBox(height: 14),
+                const Text('Set up your business', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
+                const SizedBox(height: 6),
+                const Text('This tablet is all you need. Printer, scanner, more counters and cloud backup can come later.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xB3FFFFFF))),
+              ]),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    card('Business', [
+                      TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Business name'), validator: req),
+                      const SizedBox(height: 12),
+                      TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address (printed on receipts)'), validator: req),
+                      const SizedBox(height: 4),
+                      SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('VAT-registered'), subtitle: const Text('Only if your BIR registration says VAT. Prices you enter include 12% VAT.'), value: vat, onChanged: (v) => setState(() => vat = v)),
+                      if (vat) ...[TextFormField(controller: tin, decoration: const InputDecoration(labelText: 'TIN')), const SizedBox(height: 12)],
+                      TextFormField(controller: header, decoration: const InputDecoration(labelText: 'Message on receipts (optional)')),
+                    ]),
+                    card('Kind of business', [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: _pickIndustry,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ind == null ? brandLine : brandNavy)),
+                          child: Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(ind?.label ?? 'Choose one', style: TextStyle(fontWeight: FontWeight.w700, color: ind == null ? muted : brandNavy)),
+                                if (ind != null) Text(ind.note, style: const TextStyle(color: slate, fontSize: 13)),
+                              ]),
+                            ),
+                            const Icon(Icons.expand_more, color: brandNavy),
+                          ]),
+                        ),
+                      ),
+                      if (industry == 'custom') ...[
+                        const SizedBox(height: 12),
+                        TextFormField(controller: custom, decoration: const InputDecoration(labelText: 'What kind of business?', hintText: 'Ukay-ukay, rice dealer, gym…'), validator: (v) => industry == 'custom' && (v ?? '').trim().length < 2 ? 'Type the kind of business' : null),
+                      ],
+                    ]),
+                    card('Owner', [
+                      TextFormField(controller: owner, decoration: const InputDecoration(labelText: 'Your name'), validator: req),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: TextFormField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (4 to 6 digits)'), validator: (v) => RegExp(r'^\d{4,6}$').hasMatch(v ?? '') ? null : '4 to 6 digits')),
+                        const SizedBox(width: 12),
+                        Expanded(child: TextFormField(controller: pin2, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Repeat PIN'), validator: (v) => v == pin.text ? null : 'PINs do not match')),
+                      ]),
+                    ]),
+                    const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to AsensoPro cloud.', style: TextStyle(fontSize: 13, color: slate)),
+                    const SizedBox(height: 20),
+                    SizedBox(height: 58, child: FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving…' : 'Start selling', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)))),
+                    const SizedBox(height: 16),
+                    const Center(child: Text('AsensoPro by Precodes IT Solutions', style: TextStyle(fontSize: 12, color: muted))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
       ),
     );
   }

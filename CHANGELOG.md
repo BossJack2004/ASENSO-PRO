@@ -2,6 +2,22 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.12.0, 2026-11-11: More kinds of business, every tablet screen redesigned, salon, pharmacy and hotel on the tablet (PR #12)
+
+### Added
+- 24 kinds of business in `packages/core/src/industries.ts`, including hardware and construction supply, auto parts, electronics, agrivet, school supplies and printing, water refilling, carinderia, food kiosk, bakery, bar, spa, laundry, repair shop, clinic and resort, plus **Something else** with the owner's own label.
+- Migration 0008: `businesses.industry` and `industry_label`. Sign-up sends `industry`; the API maps it to a base type and starting modules.
+- Web sign-up groups the choices (Stores, Food and drinks, Services, Health, Stay, Other) and asks for a label for Something else. The product form suggests units for the kind of business. Settings has a Delivery module and edits the custom label.
+- Tablet setup with the same 24 choices (`scripts/gen-industries-dart.ts` writes `lib/core/industries.dart`).
+- Tablet **Bookings** (salons, spas, clinics, laundries, repair shops), **Expiry** (pharmacies, agrivet, clinics) and **Rooms** (hotels, resorts), reading and writing the cloud.
+- Sync entities `stay_checkout` and `appointment_status`, so a tablet closes a stay or booking after the sale even when it was offline. API test for both.
+- `docs/brand/app-screens-preview.png`.
+
+### Changed
+- Tablet Products, Stock, Receive, Sales, sale detail, Shift, Settings and the size and add-on sheet redesigned with the shared brand widgets.
+- Phones with more than five tabs show four and More.
+- Provider console shows the kind of business, including custom labels.
+
 ## 0.11.0, 2026-11-11: App redesign for tablet, phone and desktop (PR #11)
 
 ### Added

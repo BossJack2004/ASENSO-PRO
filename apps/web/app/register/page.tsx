@@ -3,20 +3,16 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { INDUSTRIES } from "@precodes/core";
 import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
-const TYPES: Record<string, { label: string; icon: string; note: string }> = {
-  grocery: { label: "Grocery, sari-sari or minimart", icon: "🛒", note: "Barcodes, stock alerts, quick checkout" },
-  retail: { label: "Retail shop", icon: "🛍️", note: "Sizes and variants, stock per branch" },
-  cafe: { label: "Cafe, coffee or milk tea", icon: "☕", note: "Add-ons, pickup numbers, kitchen tickets" },
-  restaurant: { label: "Restaurant", icon: "🍽️", note: "Tables, kitchen screen, split bills" },
-  fast_food: { label: "Fast food", icon: "🍔", note: "Order queue and pickup numbers" },
-  salon: { label: "Salon, spa or barbershop", icon: "✂️", note: "Appointments and staff commissions" },
-  pharmacy: { label: "Pharmacy", icon: "💊", note: "Batches, expiry dates, Rx capture" },
-  hotel: { label: "Hotel or resort", icon: "🏨", note: "Rooms, check-in, folio" },
-  other: { label: "Something else", icon: "✨", note: "Start with the basics and add modules later" },
+const ICONS: Record<string, string> = {
+  grocery: "🛒", retail: "🛍️", construction_supply: "🧱", auto_parts: "🔧", electronics: "📱", agrivet: "🌾", school_supplies: "✏️", water_refilling: "💧",
+  cafe: "☕", restaurant: "🍽️", carinderia: "🍲", fast_food: "🍔", food_kiosk: "🧋", bakery: "🥐", bar: "🍻",
+  salon: "✂️", spa: "💆", laundry: "🧺", repair_shop: "🛠️", pharmacy: "💊", clinic: "🩺", hotel: "🏨", resort: "🏝️", custom: "✨",
 };
+const GROUPS = ["Stores", "Food and drinks", "Services", "Health", "Stay", "Other"] as const;
 const MODES = { standalone_tablet: "One tablet or phone", tablet_with_printer: "Tablet with receipt printer", desktop: "Desktop or laptop", multi_terminal: "Several counters, one branch", multi_branch: "Several branches" };
 const STEPS = ["You", "Business", "Details", "Account"];
 
@@ -42,12 +38,12 @@ function RegisterForm() {
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
   const [hasSite, setHasSite] = useState<boolean | null>(null);
-  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", businessType: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
+  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
-  const canNext = [role === "owner", !!f.businessType, !!f.businessName && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
+  const canNext = [role === "owner", !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2), !!f.businessName && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +53,7 @@ function RegisterForm() {
     }
     setBusy(true);
     setError(null);
-    const body = { ...f, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
+    const body = { ...f, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -99,9 +95,22 @@ function RegisterForm() {
         {step === 1 && (
           <div className="space-y-3">
             <p className="font-medium">What kind of business do you have?</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {Object.entries(TYPES).map(([k, t]) => <Choice key={k} active={f.businessType === k} onClick={() => setF({ ...f, businessType: k })} icon={t.icon} title={t.label} note={t.note} />)}
+            <p className="text-sm text-stone-600">This picks the screens you start with. You can switch features on or off later in Settings.</p>
+            <div className="max-h-[52vh] space-y-4 overflow-y-auto pr-1">
+              {GROUPS.map((g) => (
+                <div key={g}>
+                  <p className="mb-2 text-sm font-semibold text-stone-500">{g}</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {INDUSTRIES.filter((i) => i.group === g).map((i) => <Choice key={i.id} active={f.industry === i.id} onClick={() => setF({ ...f, industry: i.id })} icon={ICONS[i.id] ?? "🏪"} title={i.label} note={i.note} />)}
+                  </div>
+                </div>
+              ))}
             </div>
+            {f.industry === "custom" && (
+              <div className="ap-fade">
+                <Field label="What kind of business is it?" hint="For example: ukay-ukay, rice dealer, gym, events supply"><Input value={f.industryLabel} onChange={set("industryLabel")} autoFocus maxLength={60} /></Field>
+              </div>
+            )}
             <Field label="How will you start?">
               <Select value={f.deploymentMode} onChange={set("deploymentMode")}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
             </Field>

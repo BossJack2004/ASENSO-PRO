@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { api, useApi } from "@/lib/api";
-import { label, peso } from "@/lib/format";
+import { industryLabel } from "@precodes/core";
+import { peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, PageHeader, Skeleton, Stat, StatSkeleton, Table, useToast } from "@/components/ui";
 
@@ -43,7 +44,7 @@ export default function ProviderOverview() {
               rows={d.trials_ending}
               empty="No trial ends in the next 7 days."
               columns={[
-                { key: "name", header: "Business", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-stone-500">{label(r.business_type)}</div></> },
+                { key: "name", header: "Business", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-stone-500">{industryLabel(r.industry, r.industry_label, r.business_type)}</div></> },
                 { key: "owner_name", header: "Owner", render: (r) => <><div>{r.owner_name}</div><div className="text-xs text-stone-500">{r.contact_number} {r.email}</div></> },
                 { key: "expires_at", header: "Trial ends", render: (r) => { const n = days(r.expires_at); return <Badge tone={n < 0 ? "bad" : n <= 2 ? "warn" : "neutral"}>{n < 0 ? `ended ${-n} day(s) ago` : n === 0 ? "today" : `in ${n} day(s)`}</Badge>; } },
                 { key: "act", header: "", align: "right", render: (r) => can("provider.licenses.manage") && <Button variant="secondary" onClick={() => extend(r)}>Extend 7 days</Button> },
@@ -55,7 +56,7 @@ export default function ProviderOverview() {
             <Card title="Latest sign-ups">
               <Table rows={d.recent_signups} empty="No businesses yet." columns={[
                 { key: "name", header: "Business", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-stone-500">{r.owner_name}{r.website ? `, ${r.website}` : ""}</div></> },
-                { key: "business_type", header: "Type", render: (r) => label(r.business_type) },
+                { key: "business_type", header: "Type", render: (r) => industryLabel(r.industry, r.industry_label, r.business_type) },
                 { key: "created_at", header: "Joined", render: (r) => <span className="whitespace-nowrap">{String(r.created_at).slice(0, 10)}</span> },
               ]} />
             </Card>
@@ -63,7 +64,7 @@ export default function ProviderOverview() {
               <ul className="space-y-3">
                 {d.by_type.map((t: any) => (
                   <li key={t.business_type} className="text-sm">
-                    <div className="mb-1 flex justify-between"><span className="capitalize">{label(t.business_type)}</span><span className="tabular-nums text-stone-500">{t.n}</span></div>
+                    <div className="mb-1 flex justify-between"><span>{industryLabel(t.business_type, t.industry_label, t.business_type)}</span><span className="tabular-nums text-stone-500">{t.n}</span></div>
                     <div className="h-2 rounded-full bg-stone-100"><div className="h-2 rounded-full bg-emerald-800" style={{ width: `${(t.n / maxType) * 100}%` }} /></div>
                   </li>
                 ))}

@@ -17,7 +17,7 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const b = await readJson(req);
     const before = await first(ctx.db, "SELECT * FROM businesses WHERE tenant_id = ?", a.tenantId);
     const fields: Record<string, unknown> = {};
-    for (const k of ["name", "contact_number", "address", "tin", "receipt_header", "receipt_footer", "timezone", "website"]) if (k in b) fields[k] = v.str(b, k, { optional: true });
+    for (const k of ["name", "contact_number", "address", "tin", "receipt_header", "receipt_footer", "timezone", "website", "industry_label"]) if (k in b) fields[k] = v.str(b, k, { optional: true });
     for (const k of ["vat_rate_bps", "sc_pwd_discount_bps", "onboarding_step"]) if (k in b) fields[k] = v.int(b, k, { min: 0, max: 10000 });
     for (const k of ["vat_registered", "sc_pwd_vat_exempt"]) if (k in b) fields[k] = v.bool(b, k) ? 1 : 0;
     if ("deployment_mode" in b) fields.deployment_mode = v.oneOf(b, "deployment_mode", ["standalone_tablet", "tablet_with_printer", "desktop", "multi_terminal", "multi_branch"] as const);

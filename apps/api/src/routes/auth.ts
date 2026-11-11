@@ -1,4 +1,4 @@
-import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey } from "@precodes/core";
+import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey, INDUSTRY_BY_ID } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { verifySigned, type GoogleSignup } from "./account.js";
@@ -79,7 +79,12 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (b.googleToken && !google) throw badRequest("Google sign-up expired; choose Continue with Google again");
     const email = google ? google.email : v.email(b, "email");
     const password = google ? (v.str(b, "password", { optional: true, min: 8, max: 200 }) ?? randomToken(24)) : v.str(b, "password", { min: 8, max: 200 });
-    const businessType = v.oneOf(b, "businessType", BUSINESS_TYPES);
+    // New sign-ups send industry (one of INDUSTRIES); older clients send businessType only.
+    const industryId = v.str(b, "industry", { optional: true, max: 40 });
+    const industry = industryId ? INDUSTRY_BY_ID[industryId] : undefined;
+    if (industryId && !industry) throw badRequest("industry is not one of the listed kinds of business");
+    const industryLabel = industry?.id === "custom" ? v.str(b, "industryLabel", { min: 2, max: 60 }) : null;
+    const businessType = industry ? industry.base : v.oneOf(b, "businessType", BUSINESS_TYPES);
     const deploymentMode = v.oneOf(b, "deploymentMode", DEPLOYMENT_MODES, { optional: true }) ?? "standalone_tablet";
     const licenseKey = v.str(b, "licenseKey", { optional: true });
     const vatRegistered = v.bool(b, "vatRegistered", true);
@@ -114,8 +119,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       stmt(
         ctx.db,
         `INSERT INTO businesses (id, tenant_id, name, owner_name, email, contact_number, address, business_type, timezone, tin,
-           vat_registered, receipt_header, receipt_footer, deployment_mode, enabled_modules, onboarding_step, website, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           vat_registered, receipt_header, receipt_footer, deployment_mode, enabled_modules, onboarding_step, website, industry, industry_label, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         uuid(),
         tenantId,
         v.str(b, "businessName", { max: 120 }),
@@ -130,9 +135,11 @@ export function registerAuthRoutes(r: Router<Ctx>) {
         v.str(b, "receiptHeader", { optional: true }),
         v.str(b, "receiptFooter", { optional: true }),
         deploymentMode,
-        JSON.stringify(DEFAULT_MODULES[businessType] ?? []),
+        JSON.stringify(industry?.modules ?? DEFAULT_MODULES[businessType] ?? []),
         8,
         website ?? null,
+        industry?.id ?? (businessType === "other" ? null : businessType),
+        industryLabel,
         now,
         now,
       ),
