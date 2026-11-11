@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
 const TYPES: Record<string, { label: string; icon: string; note: string }> = {
@@ -20,7 +22,7 @@ const STEPS = ["You", "Business", "Details", "Account"];
 
 function Choice({ active, onClick, icon, title, note }: { active: boolean; onClick: () => void; icon: string; title: string; note?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition ${active ? "border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700" : "border-stone-200 hover:border-emerald-400"}`}>
+    <button type="button" onClick={onClick} className={`flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.99] ${active ? "border-navy bg-emerald-50 ring-1 ring-navy" : "border-stone-200 hover:border-navy/40"}`}>
       <span className="text-2xl">{icon}</span>
       <span>
         <span className="block font-medium">{title}</span>
@@ -30,11 +32,17 @@ function Choice({ active, onClick, icon, title, note }: { active: boolean; onCli
   );
 }
 
-export default function RegisterPage() {
+function RegisterForm() {
+  const params = useSearchParams();
+  const googleToken = params.get("google");
+  const [googleOn, setGoogleOn] = useState(false);
+  useEffect(() => {
+    fetch("/api/auth/options").then((r) => r.json()).then((d) => setGoogleOn(!!d.google)).catch(() => undefined);
+  }, []);
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
   const [hasSite, setHasSite] = useState<boolean | null>(null);
-  const [f, setF] = useState({ businessName: "", ownerName: "", email: "", password: "", contactNumber: "", address: "", businessType: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
+  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", businessType: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
@@ -49,7 +57,7 @@ export default function RegisterPage() {
     }
     setBusy(true);
     setError(null);
-    const body = { ...f, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined };
+    const body = { ...f, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -58,18 +66,20 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
-      <form onSubmit={submit} className="w-full max-w-xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-3">
-          <img src="/mark-192.png" alt="" width={48} height={48} className="h-12 w-12" />
-          <div>
-          <p className="text-xs font-medium text-stone-500">AsensoPro by Precodes IT Solutions</p>
-          <h1 className="text-xl font-semibold text-emerald-900">Start your 14-day free trial</h1>
-          </div>
+      <form onSubmit={submit} className="w-full space-y-5">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-navy">Start your 14-day free trial</h1>
+          <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Four short steps. No credit card."}</p>
         </div>
-        <ol className="flex gap-2 text-xs">
+        {step === 0 && !googleToken && googleOn && (
+          <>
+            <GoogleButton next="/" label="Sign up with Google" />
+            <OrDivider text="or answer the questions below" />
+          </>
+        )}
+        <ol className="flex gap-1.5 text-xs">
           {STEPS.map((s, i) => (
-            <li key={s} className={`flex-1 rounded-full py-1 text-center ${i <= step ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-500"}`}>{i + 1}. {s}</li>
+            <li key={s} className="flex-1"><div className={`h-1.5 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-stone-200"}`} /><div className={`mt-1.5 ${i === step ? "font-semibold text-navy" : "text-stone-500"}`}>{s}</div></li>
           ))}
         </ol>
 
@@ -122,8 +132,14 @@ export default function RegisterPage() {
         {step === 3 && (
           <div className="space-y-4">
             <Field label="Your full name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
-            <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
-            <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
+            {googleToken ? (
+              <p className="rounded-xl bg-emerald-50 p-3 text-sm text-navy">You will sign in with Google ({f.email}). You can add a password later in My account.</p>
+            ) : (
+              <>
+                <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
+                <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
+              </>
+            )}
             <Field label="License key (optional)" hint="Leave empty to use the 14-day trial. You can enter a key later in Subscription.">
               <Input value={f.licenseKey} onChange={set("licenseKey")} placeholder="PCPOS-XXXX-XXXX-XXXX-XXXX" />
             </Field>
@@ -137,6 +153,15 @@ export default function RegisterPage() {
         </div>
         <p className="text-sm text-stone-600">Already have an account? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
       </form>
-    </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <AuthFrame wide>
+      <Suspense>
+        <RegisterForm />
+      </Suspense>
+    </AuthFrame>
   );
 }

@@ -1,0 +1,73 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+/**
+ * Shared frame for login, sign-up, forgot and reset. Navy brand panel with a
+ * sales line that draws once on load; the form sits on white. On phones the
+ * panel shrinks to a header strip.
+ */
+export function AuthFrame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <aside className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="flex items-center gap-4">
+          <img src="/logo.png" alt="AsensoPro, Sell Manage Grow" width={96} height={96} className="h-24 w-24" />
+          <div className="text-sm text-white/70">by Precodes IT Solutions</div>
+        </div>
+        <div className="relative z-10 max-w-md">
+          <p className="text-[40px] font-bold leading-[1.05] tracking-tight">Your sales, stock and staff, from the counter or from home.</p>
+          <p className="mt-5 text-white/70">Owners see every branch. Cashiers open the sell screen. Precodes staff manage licenses and support. One login for all of them.</p>
+        </div>
+        <svg viewBox="0 0 600 220" className="pointer-events-none absolute inset-x-0 bottom-16 w-full opacity-90" aria-hidden="true">
+          <defs>
+            <linearGradient id="ap-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#fc5e00" stopOpacity="0.28" />
+              <stop offset="1" stopColor="#fc5e00" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 190 C 70 180, 110 150, 160 158 S 250 120, 300 128 S 390 70, 440 82 S 540 30, 600 20 L600 220 L0 220 Z" fill="url(#ap-fill)" className="ap-fade" />
+          <path d="M0 190 C 70 180, 110 150, 160 158 S 250 120, 300 128 S 390 70, 440 82 S 540 30, 600 20" fill="none" stroke="#fc5e00" strokeWidth="4" strokeLinecap="round" className="ap-draw" style={{ ["--len" as string]: 720 }} />
+        </svg>
+        <a href="https://asensopro.com" className="relative z-10 text-sm text-white/60 hover:text-white">asensopro.com</a>
+      </aside>
+      <main className="flex flex-col">
+        <div className="flex items-center gap-3 bg-navy px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white lg:hidden">
+          <img src="/mark-192.png" alt="" width={40} height={40} className="h-10 w-10" />
+          <div>
+            <div className="text-lg font-extrabold tracking-tight">Asenso<span className="text-accent">Pro</span></div>
+            <div className="text-xs text-white/60">by Precodes IT Solutions</div>
+          </div>
+        </div>
+        <div className="flex flex-1 items-center justify-center px-5 py-10">
+          <div className={`ap-page w-full ${wide ? "max-w-xl" : "max-w-sm"}`}>{children}</div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** "Continue with Google" button. Shown only when Precodes has saved Google keys. */
+export function GoogleButton({ next = "/", label = "Continue with Google" }: { next?: string; label?: string }) {
+  return (
+    <a href={`/api/auth/google/start?next=${encodeURIComponent(next)}`} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-stone-300 bg-white px-4 text-[15px] font-semibold text-stone-800 transition hover:border-navy hover:bg-stone-50 active:scale-[0.98]">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.2z" />
+        <path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.9-6z" />
+        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6C6.5 42.6 14.6 48 24 48z" />
+      </svg>
+      {label}
+    </a>
+  );
+}
+
+export function OrDivider({ text = "or with email" }: { text?: string }) {
+  return (
+    <div className="my-5 flex items-center gap-3 text-xs text-stone-500">
+      <span className="h-px flex-1 bg-stone-200" />
+      {text}
+      <span className="h-px flex-1 bg-stone-200" />
+    </div>
+  );
+}

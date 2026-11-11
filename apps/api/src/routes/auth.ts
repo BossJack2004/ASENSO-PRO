@@ -1,5 +1,7 @@
 import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
+import { sendEmail, sendLater } from "../email.js";
+import { verifySigned, type GoogleSignup } from "./account.js";
 import { badRequest, conflict, forbidden, json, readJson, unauthorized, v, type Router } from "../http.js";
 import { hashPassword, verifyPassword, randomToken, sha256Hex, signJwt, encryptSecret, decryptSecret } from "../crypto.js";
 import { newTotpSecret, verifyTotp } from "../totp.js";
@@ -72,8 +74,11 @@ export function registerAuthRoutes(r: Router<Ctx>) {
    */
   r.post("/api/v1/auth/register", async (req, ctx) => {
     const b = await readJson(req);
-    const email = v.email(b, "email");
-    const password = v.str(b, "password", { min: 8, max: 200 });
+    // Sign-up after "Continue with Google" carries a signed token instead of a password.
+    const google = typeof b.googleToken === "string" ? await verifySigned<GoogleSignup>(ctx, b.googleToken) : null;
+    if (b.googleToken && !google) throw badRequest("Google sign-up expired; choose Continue with Google again");
+    const email = google ? google.email : v.email(b, "email");
+    const password = google ? (v.str(b, "password", { optional: true, min: 8, max: 200 }) ?? randomToken(24)) : v.str(b, "password", { min: 8, max: 200 });
     const businessType = v.oneOf(b, "businessType", BUSINESS_TYPES);
     const deploymentMode = v.oneOf(b, "deploymentMode", DEPLOYMENT_MODES, { optional: true }) ?? "standalone_tablet";
     const licenseKey = v.str(b, "licenseKey", { optional: true });
@@ -131,7 +136,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
         now,
         now,
       ),
-      stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", userId, tenantId, email, v.str(b, "ownerName"), await hashPassword(password), now, now),
+      stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, google_sub, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", userId, tenantId, email, v.str(b, "ownerName"), await hashPassword(password), google?.sub ?? null, now, now),
       ...roles.stmts,
       stmt(ctx.db, "INSERT INTO user_roles (user_id, role_id) VALUES (?,?)", userId, roles.ids.owner),
       stmt(ctx.db, "INSERT INTO branches (id, tenant_id, code, name, address, created_at) VALUES (?,?,?,?,?,?)", branchId, tenantId, "MAIN", v.str(b, "branchName", { optional: true }) ?? "Main Branch", v.str(b, "address"), now),
@@ -167,6 +172,9 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       throw e;
     }
     const tokens = await issueSession(ctx, userId, tenantId);
+    if (plan!.billing_period === "trial") {
+      await sendLater(ctx, sendEmail(ctx, { to: email, toName: v.str(b, "ownerName"), tenantId, template: "welcome", data: { name: v.str(b, "ownerName").split(" ")[0], business: v.str(b, "businessName"), trialEnds: expires.slice(0, 10) } }));
+    }
     return json({ tenantId, userId, branchId, ...tokens }, 201);
   });
 

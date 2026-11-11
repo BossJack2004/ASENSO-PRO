@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { api, useApi, qs } from "@/lib/api";
+import { useState } from "react";
+import { api, useApi, usePolling, qs } from "@/lib/api";
 import { manilaTime, peso } from "@/lib/format";
 import { useBranchRequired, useMe } from "@/components/me";
 import { Button, Card, Field, Input, Modal, PageHeader, Select, useToast } from "@/components/ui";
@@ -20,10 +20,7 @@ export default function TablesPage() {
   const [moving, setMoving] = useState<any | null>(null);
   const [moveTo, setMoveTo] = useState("");
 
-  useEffect(() => {
-    const t = setInterval(() => board.reload(), 15_000);
-    return () => clearInterval(t);
-  }, [board.reload]);
+  usePolling(board.reload, 30_000);
 
   if (!branchId) return <div><PageHeader title="Tables" />{prompt}</div>;
 

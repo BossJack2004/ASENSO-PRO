@@ -20,7 +20,8 @@ bucket_name = "precodes-pos-media"
 
 [triggers]
 # Every 5 minutes: retry integration jobs and failed webhooks, expire licenses.
-crons = ["*/5 * * * *"]
+# 01:00 UTC (09:00 Manila): trial reminder emails.
+crons = ["*/5 * * * *", "0 1 * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "http://localhost:3000"
@@ -28,3 +29,5 @@ ALLOWED_ORIGINS = "http://localhost:3000"
 # Secrets (set with `wrangler secret put NAME`, never commit them):
 #   JWT_SECRET, LICENSE_PRIVATE_JWK, LICENSE_PUBLIC_JWK, CREDENTIALS_KEY,
 #   MOCK_WEBHOOK_SECRET, GRABFOOD_WEBHOOK_SECRET, FOODPANDA_WEBHOOK_SECRET
+# Google, Brevo and HitPay keys are entered in the provider console (Settings),
+# stored encrypted in D1. Secrets with the same names also work as a fallback.

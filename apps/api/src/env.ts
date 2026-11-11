@@ -28,6 +28,17 @@ export interface Env {
   FOODPANDA_WEBHOOK_SECRET?: string;
   /** Comma-separated origins allowed to call the API from a browser. */
   ALLOWED_ORIGINS?: string;
+  /** Fallbacks when a setting is not saved in the provider console. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  BREVO_API_KEY?: string;
+  HITPAY_API_KEY?: string;
+  HITPAY_SALT?: string;
+  /** Public URLs used in emails and payment redirects. */
+  WEB_URL?: string;
+  API_URL?: string;
+  /** Test hook: replaces global fetch for calls to Google, Brevo and HitPay. */
+  OUTBOUND_FETCH?: typeof fetch;
   /** Set to "1" only when bootstrapping the first provider admin. */
   ALLOW_PROVIDER_BOOTSTRAP?: string;
 }

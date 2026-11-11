@@ -61,7 +61,7 @@ Business (`app/(business)`):
 | `/staff` | Staff with role, branches, terminal PIN; enable/disable; custom roles with a permission editor (owner-only permissions locked for others) | users, roles |
 | `/branches` | Branches with plan limits; terminals with last seen, version, revoke | branches, devices, licenses |
 | `/integrations` | Connect GrabFood/foodpanda (mock, sandbox, production), deduction timing, auto-accept, store and menu mapping, unmapped counts, test orders, jobs with retry, logs, disconnect | integrations |
-| `/subscription` | Trial or plan status, days left, end date, usage; owners enter a license key here | onboarding, licenses, subscriptions |
+| `/subscription` | Trial or plan status, days left, end date; plan cards with Pay and activate (HitPay); license key entry; payment history; usage. After returning from HitPay the page checks the payment every 3 seconds, up to 8 times. | onboarding, licenses, billing |
 | `/settings` | Business and receipt details, website, VAT and SC/PWD settings, deployment mode, industry modules | businesses |
 | `/audit` | Audit log with before/after | audit-logs |
 | `/downloads` | Latest versions, guides, release notes | app/versions |
@@ -73,9 +73,12 @@ Provider (`app/provider`):
 - **Overview** (`/provider`): paying businesses, businesses on trial, monthly recurring revenue, sign-ups in 7 and 30 days; trials that end in the next 7 days or ended in the last 7, with owner contact details and an Extend 7 days button; latest sign-ups with their website; businesses by type; system health (failed webhooks, failed integration jobs, sync errors in 24 hours, open tickets). No sales or customer figures appear here.
 - **Businesses** (`/provider/businesses`): filters for All, Paying, On trial, Trial or plan ended, Suspended, plus search. Clicking a row opens contact details, address, website, license and size, with Extend 7 or 30 days and Suspend or Reactivate (reason required).
 
+- **Settings & API keys** (`/provider/settings`): addresses, Google sign-in, Brevo and HitPay cards with setup steps, copy buttons for the redirect and webhook URLs, a test email button, and the last 100 emails. See [guides/platform-setup.md](guides/platform-setup.md).
+- **Payments** (`/provider/payments`): online plan payments with totals for the month.
+
 Other provider pages: licenses (generate, suspend, reactivate, extend, change plan, set limits, revoke), plans, devices (revoke/reauthorize), integrations and sync monitoring, support tickets (diagnostics only during a granted window), staff and app versions, provider audit log.
 
-Public: `/login` (split layout; authenticator code when needed), `/register` (four-step sign-up: role, business type, details and website, owner account).
+Public: `/login` (Continue with Google when set up, email and password, show-password toggle, authenticator code when needed, Forgot password link), `/register` (four-step sign-up, or Google sign-up with name and email filled in), `/forgot` and `/reset` (password reset by email). All four share `components/auth-frame.tsx`: a navy brand panel with a sales line that draws once on load, and a header strip on phones.
 
 ## Look and feel
 
@@ -100,6 +103,13 @@ Every page is built for a phone screen first, then widens for tablets and deskto
 | Number tiles (`Stat`) | Two per row | Four per row |
 | Web POS | A "View cart" bar with the item count and total stays above the tab bar and jumps to the cart. Quantity buttons are 36 px circles. | Cart sits beside the products |
 | Forms | Inputs use 16 px text so iPhones do not zoom in. Buttons are at least 44 px tall. | 14 px text, 40 px buttons |
+
+### Loading and motion
+
+- Lists show grey shimmering rows (`Skeleton` in `components/ui.tsx`) instead of a Loading message. Number tiles use `StatSkeleton`. The first load of the app shows a skeleton of the whole layout.
+- Each page fades up once when it opens, with a short stagger between sections. Dialogs slide up from the bottom on phones and pop in on desktop. Buttons shrink slightly when pressed.
+- Live screens (kitchen, tables, delivery orders) refresh with `usePolling` from `lib/api.ts`, which stops while the browser tab is hidden.
+- Everything except the spinners stops for people who turn on reduced motion.
 
 Safe-area insets keep the top bar and tab bar clear of the iPhone notch and home indicator.
 

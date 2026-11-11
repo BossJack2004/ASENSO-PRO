@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApi, qs } from "@/lib/api";
 import { manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
-import { Badge, Card, PageHeader, Stat, Table } from "@/components/ui";
+import { Badge, Card, PageHeader, Stat, StatSkeleton, Table } from "@/components/ui";
 import { SetupChecklist } from "@/components/onboarding";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -36,6 +36,7 @@ export default function Overview() {
     <div className="space-y-6">
       <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description={`${biz.data?.name ?? ""}${branchId ? `, ${branchName(branchId)}` : ""}. Figures are for today, ${today}, Manila time.`} actions={can("pos.sell") ? <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">Open the sell screen</Link> : undefined} />
       {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
+      {!week.data && <StatSkeleton />}
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
         {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}

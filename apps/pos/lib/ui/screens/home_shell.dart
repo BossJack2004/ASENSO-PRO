@@ -61,11 +61,12 @@ class _HomeShellState extends State<HomeShell> {
           content: Text(lic.mode == LicenseMode.restricted ? 'Selling is paused: ${lic.reasons.join('; ')}. Your records are safe and still sync.' : lic.reasons.join('; ')),
           actions: [TextButton(onPressed: sync.run, child: const Text('Connect now'))],
         ),
-      Expanded(child: dests[index].build()),
+      Expanded(child: AnimatedSwitcher(duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 220), switchInCurve: Curves.easeOutCubic, transitionBuilder: (child, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child)), child: KeyedSubtree(key: ValueKey(dests[index].label), child: dests[index].build()))),
     ]);
 
     return Scaffold(
       appBar: AppBar(
+        leading: wide ? null : Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/mark-512.png')),
         title: Text(app.business!.name),
         actions: [
           _SyncChip(sync: sync),
@@ -77,12 +78,13 @@ class _HomeShellState extends State<HomeShell> {
       body: wide
           ? Row(children: [
               NavigationRail(
+                leading: Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: Image.asset('assets/brand/mark-512.png', width: 44, height: 44, semanticLabel: 'AsensoPro')),
                 selectedIndex: index,
                 labelType: NavigationRailLabelType.all,
                 onDestinationSelected: (i) => setState(() => index = i),
                 destinations: [for (final d in dests) NavigationRailDestination(icon: Icon(d.icon), label: Text(d.label))],
               ),
-              const VerticalDivider(width: 1),
+              
               Expanded(child: body),
             ])
           : body,

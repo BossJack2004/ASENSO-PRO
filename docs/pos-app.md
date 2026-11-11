@@ -120,3 +120,12 @@ The TypeScript suite also checks the fixture file (`packages/core/test/core.test
 - Camera barcode scanning.
 - Customer list screen (customers can be created through sync; SC/PWD details are typed at checkout).
 - Kitchen tickets, tables and other industry modules.
+
+
+## How often the tablet syncs
+
+To stay inside the Cloudflare free plan (see [cloudflare-free-tier.md](cloudflare-free-tier.md)), the tablet syncs every 45 seconds while the counter was used in the last 10 minutes or the Orders screen is open, and every 4 minutes otherwise. A sale or a kitchen status change syncs at once. The license heartbeat runs every 30 minutes.
+
+## Look
+
+The tablet uses the same colors, rounded shapes and motion as the web app: navy side rail with the logo, white cards, orange focus rings, fading tab changes, and shimmering placeholders while cloud data loads. Bricolage Grotesque, the web font, is not bundled yet; add the font files to `assets/fonts/` in Phase 4 and register them in `pubspec.yaml`.

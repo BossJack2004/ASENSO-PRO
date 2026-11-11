@@ -147,3 +147,37 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(0, 16, 0, 8), child: Text(text, style: Theme.of(context).textTheme.titleMedium));
 }
+
+/// Grey shimmering placeholder shown while data loads from the cloud, the
+/// same look as the web dashboards. Stops moving when the system asks for
+/// reduced motion.
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, this.height = 16, this.width, this.radius = 10});
+  final double height;
+  final double? width;
+  final double radius;
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.of(context).disableAnimations;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => Container(
+        height: widget.height,
+        width: widget.width,
+        decoration: BoxDecoration(color: Color.lerp(const Color(0xFFE8ECF3), const Color(0xFFF4F6FA), still ? 0 : _c.value), borderRadius: BorderRadius.circular(widget.radius)),
+      ),
+    );
+  }
+}

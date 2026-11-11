@@ -68,3 +68,29 @@ export function qs(params: Record<string, string | number | null | undefined>): 
   const s = p.toString();
   return s ? `?${s}` : "";
 }
+
+/**
+ * Re-runs `reload` every `ms` while the tab is visible, and once right away
+ * when the tab comes back. A hidden tab makes no requests, which keeps
+ * screens left open overnight from using up the Cloudflare request budget.
+ */
+export function usePolling(reload: () => unknown, ms: number) {
+  useEffect(() => {
+    let t: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (t) clearInterval(t);
+      t = setInterval(() => {
+        if (!document.hidden) void reload();
+      }, ms);
+    };
+    const onVis = () => {
+      if (!document.hidden) void reload();
+    };
+    start();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      if (t) clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [reload, ms]);
+}
