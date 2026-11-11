@@ -19,6 +19,8 @@ import { registerAccountRoutes } from "./routes/account.js";
 import { registerBillingRoutes } from "./routes/billing.js";
 import { registerPlatformRoutes, sendTrialReminders } from "./routes/platform.js";
 import { registerBuilderRoutes } from "./routes/builder.js";
+import { registerPeopleRoutes } from "./routes/people.js";
+import { registerKioskRoutes } from "./routes/kiosk.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -38,12 +40,16 @@ registerAccountRoutes(router);
 registerBillingRoutes(router);
 registerPlatformRoutes(router);
 registerBuilderRoutes(router);
+registerPeopleRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
+registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 
 /** Per-IP limits for unauthenticated endpoints. Counts live in D1 (fixed one-minute windows). */
 const LIMITS: [RegExp, number][] = [
   [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap|google)$/, 20],
   [/^\/api\/v1\/auth\/password\//, 5],
+  // PIN guesses on a shared tablet.
+  [/^\/api\/v1\/kiosk\//, 30],
   [/^\/api\/v1\/billing\/webhooks\//, 120],
   [/^\/api\/v1\/integrations\/webhooks\//, 600],
 ];

@@ -29,7 +29,8 @@ export type EntityKind =
   | "kitchen_ticket"
   | "kitchen_ticket_status"
   | "stay_checkout"
-  | "appointment_status";
+  | "appointment_status"
+  | "attendance_punch";
 
 export const APPEND_ONLY: ReadonlySet<EntityKind> = new Set([
   "kitchen_ticket",

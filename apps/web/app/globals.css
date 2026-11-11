@@ -70,3 +70,10 @@ body {
   .ap-page > *, .ap-fade, .ap-sheet, .ap-toast, .ap-draw { animation: none; }
   .ap-skeleton { animation: none; }
 }
+
+/* Printing a payslip prints only the payslip. */
+@media print {
+  body * { visibility: hidden; }
+  .payslip, .payslip * { visibility: visible; }
+  .payslip { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 24px; }
+}
