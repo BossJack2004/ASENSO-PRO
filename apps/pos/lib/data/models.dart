@@ -113,6 +113,50 @@ class Category {
   const Category(this.id, this.name);
 }
 
+class ProductVariant {
+  final String id;
+  final String name;
+  final int priceDelta;
+  const ProductVariant(this.id, this.name, this.priceDelta);
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'price_delta': priceDelta};
+}
+
+class ProductModifier {
+  final String id;
+  final String group;
+  final String name;
+  final int priceDelta;
+  final String? ingredientId;
+  final double? ingredientQty;
+  final int minSelect;
+  final int maxSelect;
+  const ProductModifier({required this.id, required this.group, required this.name, this.priceDelta = 0, this.ingredientId, this.ingredientQty, this.minSelect = 0, this.maxSelect = 1});
+
+  factory ProductModifier.fromRow(Map<String, Object?> r) => ProductModifier(
+        id: r['id'] as String,
+        group: r['group_name'] as String,
+        name: r['name'] as String,
+        priceDelta: r['price_delta'] as int,
+        ingredientId: r['ingredient_id'] as String?,
+        ingredientQty: (r['ingredient_qty'] as num?)?.toDouble(),
+        minSelect: r['min_select'] as int? ?? 0,
+        maxSelect: r['max_select'] as int? ?? 1,
+      );
+
+  Map<String, Object?> toJson() => {'id': id, 'group_name': group, 'name': name, 'price_delta': priceDelta, 'ingredient_id': ingredientId, 'ingredient_qty': ingredientQty, 'min_select': minSelect, 'max_select': maxSelect};
+}
+
+/// Modifier groups in display order with their shared min/max.
+List<({String name, int min, int max, List<ProductModifier> options})> modifierGroups(List<ProductModifier> mods) {
+  final order = <String>[];
+  final byName = <String, List<ProductModifier>>{};
+  for (final m in mods) {
+    if (!byName.containsKey(m.group)) order.add(m.group);
+    (byName[m.group] ??= []).add(m);
+  }
+  return [for (final g in order) (name: g, min: byName[g]!.first.minSelect, max: byName[g]!.first.maxSelect, options: byName[g]!)];
+}
+
 class Product {
   final String id;
   final String? categoryId;
@@ -128,6 +172,12 @@ class Product {
   final bool isIngredient;
   final int version;
   final List<({String ingredientId, double quantity})> recipe;
+  final List<ProductVariant> variants;
+  final List<ProductModifier> modifiers;
+  /// First photo on this device, if any.
+  final String? imagePath;
+
+  bool get hasOptions => variants.isNotEmpty || modifiers.isNotEmpty;
 
   const Product({
     required this.id,
@@ -144,9 +194,12 @@ class Product {
     this.isIngredient = false,
     this.version = 1,
     this.recipe = const [],
+    this.variants = const [],
+    this.modifiers = const [],
+    this.imagePath,
   });
 
-  factory Product.fromRow(Map<String, Object?> r, [List<({String ingredientId, double quantity})> recipe = const []]) => Product(
+  factory Product.fromRow(Map<String, Object?> r, [List<({String ingredientId, double quantity})> recipe = const [], List<ProductVariant> variants = const [], List<ProductModifier> modifiers = const [], String? imagePath]) => Product(
         id: r['id'] as String,
         categoryId: r['category_id'] as String?,
         name: r['name'] as String,
@@ -161,6 +214,9 @@ class Product {
         isIngredient: r['is_ingredient'] == 1,
         version: r['version'] as int,
         recipe: recipe,
+        variants: variants,
+        modifiers: modifiers,
+        imagePath: imagePath,
       );
 
   /// Columns as stored locally and as the API's product endpoints expect.
@@ -190,17 +246,27 @@ class Customer {
   factory Customer.fromRow(Map<String, Object?> r) => Customer(id: r['id'] as String, name: r['name'] as String, contactNumber: r['contact_number'] as String?, scPwdType: r['sc_pwd_type'] as String?, scPwdId: r['sc_pwd_id'] as String?);
 }
 
-/// One line in the cart before checkout.
+/// One line in the cart before checkout. A product with different sizes or
+/// add-ons is a separate line per combination.
 class CartItem {
   final String lineId;
   final Product product;
+  final ProductVariant? variant;
+  final List<ProductModifier> modifiers;
   double quantity;
   Discount? discount;
-  CartItem({required this.lineId, required this.product, this.quantity = 1, this.discount});
+  CartItem({required this.lineId, required this.product, this.variant, this.modifiers = const [], this.quantity = 1, this.discount});
 
-  CartLine toLine() => CartLine(lineId: lineId, productId: product.id, name: product.name, unitPrice: product.sellingPrice, quantity: quantity, vatExempt: product.vatExempt, discount: discount);
+  /// Base price plus size. Add-ons are carried separately as modifierTotal, as the server expects.
+  int get unitPrice => product.sellingPrice + (variant?.priceDelta ?? 0);
+  int get modifierTotal => modifiers.fold(0, (a, m) => a + m.priceDelta);
+  String get displayName => [product.name, if (variant != null || modifiers.isNotEmpty) '(${[if (variant != null) variant!.name, ...modifiers.map((m) => m.name)].join(', ')})'].join(' ');
 
-  Map<String, Object?> toJson() => {'lineId': lineId, 'productId': product.id, 'quantity': quantity, 'discount': discount?.toJson()};
+  bool sameChoice(Product p, ProductVariant? v, List<ProductModifier> m) => product.id == p.id && variant?.id == v?.id && discount == null && modifiers.map((x) => x.id).toSet().containsAll(m.map((x) => x.id)) && modifiers.length == m.length;
+
+  CartLine toLine() => CartLine(lineId: lineId, productId: product.id, name: displayName, unitPrice: unitPrice, quantity: quantity, modifierTotal: modifierTotal, vatExempt: product.vatExempt, discount: discount);
+
+  Map<String, Object?> toJson() => {'lineId': lineId, 'productId': product.id, 'variantId': variant?.id, 'modifierIds': [for (final m in modifiers) m.id], 'quantity': quantity, 'discount': discount?.toJson()};
 }
 
 Discount? discountFromJson(Map<String, dynamic>? j) {

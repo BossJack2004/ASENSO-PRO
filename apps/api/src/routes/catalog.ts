@@ -1,6 +1,7 @@
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, json, notFound, readJson, v, type Router } from "../http.js";
-import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
+import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
+import { ledgerStatements } from "../ledger.js";
 
 const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices"] as const;
 
@@ -58,7 +59,10 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
     const offset = Math.max(Number(u.get("offset") ?? 0), 0);
     const rows = await all(
       ctx.db,
-      `SELECT * FROM products WHERE tenant_id = ?1
+      `SELECT products.*, (SELECT id FROM product_images i WHERE i.product_id = products.id ORDER BY sort_order LIMIT 1) AS image_id,
+              (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = products.id AND pv.archived_at IS NULL) +
+              (SELECT COUNT(*) FROM product_modifiers pm WHERE pm.product_id = products.id AND pm.archived_at IS NULL) AS option_count
+         FROM products WHERE tenant_id = ?1
           AND (?2 = 1 OR archived_at IS NULL)
           AND (?3 IS NULL OR name LIKE '%' || ?3 || '%' OR sku = ?3 OR barcode = ?3)
           AND (?4 IS NULL OR category_id = ?4)
@@ -79,8 +83,9 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
     if (!product) throw notFound("product");
     return json({
       ...product,
-      variants: await all(ctx.db, "SELECT * FROM product_variants WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL", p.id, a.tenantId),
-      modifiers: await all(ctx.db, "SELECT * FROM product_modifiers WHERE product_id = ? AND tenant_id = ?", p.id, a.tenantId),
+      variants: await all(ctx.db, "SELECT * FROM product_variants WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ORDER BY sort_order", p.id, a.tenantId),
+      modifiers: await all(ctx.db, "SELECT * FROM product_modifiers WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ORDER BY sort_order", p.id, a.tenantId),
+      images: await all(ctx.db, "SELECT id, sort_order, content_type FROM product_images WHERE product_id = ? AND tenant_id = ? ORDER BY sort_order", p.id, a.tenantId),
       recipe: await all(ctx.db, "SELECT ingredient_id, quantity FROM product_recipes WHERE product_id = ? AND tenant_id = ?", p.id, a.tenantId),
     });
   });
@@ -153,6 +158,175 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
     ]);
     if (!res[0].meta.changes) throw conflict("product was changed by someone else");
     return json(await first(ctx.db, "SELECT * FROM products WHERE id = ?", p.id));
+  });
+
+  /**
+   * Sizes (variants) and add-on groups (modifiers) for a product, sent as the
+   * full list. Rows with a known id are updated; rows left out are archived,
+   * because past sales and delivery mappings still point at them.
+   */
+  r.put("/api/v1/products/:id/options", async (req, ctx, p) => {
+    const a = requireTenant(ctx, "products.manage");
+    if (!(await first(ctx.db, "SELECT id FROM products WHERE id = ? AND tenant_id = ?", p.id, a.tenantId))) throw notFound("product");
+    const b = await readJson(req);
+    const variants = v.arr(b, "variants", { optional: true, max: 50 });
+    const modifiers = v.arr(b, "modifiers", { optional: true, max: 100 });
+    const now = nowIso();
+    const keepV: string[] = [];
+    const keepM: string[] = [];
+    const stmts = [];
+    for (const [i, x] of variants.entries()) {
+      const id = v.str(x, "id", { optional: true, max: 100 }) ?? uuid();
+      keepV.push(id);
+      stmts.push(
+        stmt(
+          ctx.db,
+          `INSERT INTO product_variants (id, tenant_id, product_id, name, sku, barcode, price_delta, sort_order) VALUES (?,?,?,?,?,?,?,?)
+           ON CONFLICT (id) DO UPDATE SET name = excluded.name, sku = excluded.sku, barcode = excluded.barcode, price_delta = excluded.price_delta, sort_order = excluded.sort_order, archived_at = NULL
+           WHERE product_variants.tenant_id = excluded.tenant_id`,
+          id, a.tenantId, p.id, v.str(x, "name", { max: 60 }), v.str(x, "sku", { optional: true }), v.str(x, "barcode", { optional: true }), v.int(x, "price_delta", { optional: true }) ?? 0, i,
+        ),
+      );
+    }
+    for (const [i, x] of modifiers.entries()) {
+      const id = v.str(x, "id", { optional: true, max: 100 }) ?? uuid();
+      keepM.push(id);
+      const min = v.int(x, "min_select", { optional: true, min: 0, max: 20 }) ?? 0;
+      const max = v.int(x, "max_select", { optional: true, min: 1, max: 20 }) ?? 1;
+      if (min > max) throw badRequest(`min_select is more than max_select for ${String(x.group_name)}`);
+      stmts.push(
+        stmt(
+          ctx.db,
+          `INSERT INTO product_modifiers (id, tenant_id, product_id, group_name, name, price_delta, ingredient_id, ingredient_qty, min_select, max_select, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT (id) DO UPDATE SET group_name = excluded.group_name, name = excluded.name, price_delta = excluded.price_delta, ingredient_id = excluded.ingredient_id,
+             ingredient_qty = excluded.ingredient_qty, min_select = excluded.min_select, max_select = excluded.max_select, sort_order = excluded.sort_order, archived_at = NULL
+           WHERE product_modifiers.tenant_id = excluded.tenant_id`,
+          id, a.tenantId, p.id, v.str(x, "group_name", { max: 60 }), v.str(x, "name", { max: 60 }), v.int(x, "price_delta", { optional: true }) ?? 0,
+          v.str(x, "ingredient_id", { optional: true }), v.num(x, "ingredient_qty", { optional: true }), min, max, i,
+        ),
+      );
+    }
+    const notIn = (ids: string[]) => (ids.length ? `AND id NOT IN (${ids.map(() => "?").join(",")})` : "");
+    stmts.push(
+      stmt(ctx.db, `UPDATE product_variants SET archived_at = ? WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ${notIn(keepV)}`, now, p.id, a.tenantId, ...keepV),
+      stmt(ctx.db, `UPDATE product_modifiers SET archived_at = ? WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ${notIn(keepM)}`, now, p.id, a.tenantId, ...keepM),
+      stmt(ctx.db, "UPDATE products SET version = version + 1, updated_at = ? WHERE id = ? AND tenant_id = ?", now, p.id, a.tenantId),
+      changeFeedStmt(ctx, a.tenantId, "product", p.id),
+      auditStmt(ctx, "product.options_set", { type: "product", id: p.id, after: { variants: variants.length, modifiers: modifiers.length } }),
+    );
+    await ctx.db.batch(stmts);
+    return json({
+      variants: await all(ctx.db, "SELECT * FROM product_variants WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ORDER BY sort_order", p.id, a.tenantId),
+      modifiers: await all(ctx.db, "SELECT * FROM product_modifiers WHERE product_id = ? AND tenant_id = ? AND archived_at IS NULL ORDER BY sort_order", p.id, a.tenantId),
+    });
+  });
+
+  /**
+   * Bulk import from a spreadsheet (the dashboard parses the CSV and sends rows).
+   * Rows match existing products by SKU, then barcode; matches are updated,
+   * others created. Bad rows are reported and skipped; good rows still import.
+   */
+  r.post("/api/v1/products/import", async (req, ctx) => {
+    const a = requireTenant(ctx, "products.manage");
+    const b = await readJson(req);
+    const rows = v.arr(b, "rows", { max: 1000 });
+    const branchId = v.str(b, "branchId", { optional: true });
+    if (branchId) await assertBranch(ctx, a, branchId);
+    const importId = uuid();
+    const errors: { row: number; message: string }[] = [];
+    let created = 0;
+    let updated = 0;
+    let stocked = 0;
+
+    const cats = new Map((await all<{ id: string; name: string }>(ctx.db, "SELECT id, name FROM product_categories WHERE tenant_id = ?", a.tenantId)).map((c) => [c.name.toLowerCase(), c.id]));
+    const existing = await all<{ id: string; sku: string | null; barcode: string | null }>(ctx.db, "SELECT id, sku, barcode FROM products WHERE tenant_id = ? AND archived_at IS NULL", a.tenantId);
+    const bySku = new Map(existing.filter((x) => x.sku).map((x) => [x.sku!.toLowerCase(), x.id]));
+    const byBarcode = new Map(existing.filter((x) => x.barcode).map((x) => [x.barcode!, x.id]));
+    const seenSku = new Set<string>();
+
+    let pending: ReturnType<typeof stmt>[] = [];
+    const flush = async () => {
+      if (pending.length) await ctx.db.batch(pending);
+      pending = [];
+    };
+    const now = nowIso();
+
+    for (const [i, raw] of rows.entries()) {
+      const rowNo = i + 1;
+      try {
+        const name = v.str(raw, "name", { max: 150 });
+        const price = v.int(raw, "selling_price", { min: 0 });
+        const sku = v.str(raw, "sku", { optional: true, max: 60 });
+        const barcode = v.str(raw, "barcode", { optional: true, max: 60 });
+        if (sku) {
+          if (seenSku.has(sku.toLowerCase())) throw badRequest(`SKU ${sku} appears twice in the file`);
+          seenSku.add(sku.toLowerCase());
+        }
+        const opening = v.num(raw, "opening_stock", { optional: true });
+        if (opening !== undefined && opening < 0) throw badRequest("opening_stock cannot be negative");
+        if (opening && !branchId) throw badRequest("pick a branch to import opening stock");
+        let categoryId: string | null = null;
+        const catName = v.str(raw, "category", { optional: true, max: 80 });
+        if (catName) {
+          categoryId = cats.get(catName.toLowerCase()) ?? null;
+          if (!categoryId) {
+            categoryId = uuid();
+            cats.set(catName.toLowerCase(), categoryId);
+            pending.push(stmt(ctx.db, "INSERT INTO product_categories (id, tenant_id, name, updated_at) VALUES (?,?,?,?)", categoryId, a.tenantId, catName, now), changeFeedStmt(ctx, a.tenantId, "category", categoryId));
+          }
+        }
+        const cols = {
+          name,
+          selling_price: price,
+          cost_price: v.int(raw, "cost_price", { optional: true, min: 0 }) ?? 0,
+          unit: v.str(raw, "unit", { optional: true, max: 20 }) ?? "pc",
+          min_stock: v.num(raw, "min_stock", { optional: true }) ?? 0,
+          track_stock: v.bool(raw, "track_stock", true) ? 1 : 0,
+          vat_exempt: v.bool(raw, "vat_exempt", false) ? 1 : 0,
+        };
+        const match = (sku && bySku.get(sku.toLowerCase())) || (barcode && byBarcode.get(barcode));
+        let productId: string;
+        if (match) {
+          productId = match;
+          pending.push(
+            stmt(
+              ctx.db,
+              "UPDATE products SET name = ?, selling_price = ?, cost_price = ?, unit = ?, min_stock = ?, track_stock = ?, vat_exempt = ?, category_id = COALESCE(?, category_id), barcode = COALESCE(?, barcode), version = version + 1, updated_at = ? WHERE id = ? AND tenant_id = ?",
+              cols.name, cols.selling_price, cols.cost_price, cols.unit, cols.min_stock, cols.track_stock, cols.vat_exempt, categoryId, barcode, now, productId, a.tenantId,
+            ),
+          );
+          updated++;
+        } else {
+          productId = uuid();
+          pending.push(
+            stmt(
+              ctx.db,
+              "INSERT INTO products (id, tenant_id, category_id, name, sku, barcode, unit, cost_price, selling_price, track_stock, min_stock, vat_exempt, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              productId, a.tenantId, categoryId, cols.name, sku, barcode, cols.unit, cols.cost_price, cols.selling_price, cols.track_stock, cols.min_stock, cols.vat_exempt, now, now,
+            ),
+          );
+          if (sku) bySku.set(sku.toLowerCase(), productId);
+          if (barcode) byBarcode.set(barcode, productId);
+          created++;
+        }
+        pending.push(changeFeedStmt(ctx, a.tenantId, "product", productId));
+        if (opening && branchId && cols.track_stock) {
+          pending.push(...ledgerStatements(ctx, a.tenantId, [{ productId, branchId, quantity: opening, type: "stock_in", reason: "import", referenceType: "product_import", referenceId: importId, dedupeKey: `import:${importId}:${rowNo}` }], { userId: a.userId }));
+          stocked++;
+        }
+        if (pending.length > 80) await flush();
+      } catch (e) {
+        errors.push({ row: rowNo, message: (e as Error).message });
+      }
+    }
+    try {
+      await flush();
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict("a SKU in the file already belongs to an archived product; restore or rename it", { created, updated });
+      throw e;
+    }
+    await auditStmt(ctx, "product.import", { type: "product_import", id: importId, after: { created, updated, stocked, errors: errors.length } }).run();
+    return json({ importId, created, updated, stocked, errors });
   });
 
   /** Archive by default. Hard delete only when nothing references the product. */

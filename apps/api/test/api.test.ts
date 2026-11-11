@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { verifyLicense } from "@precodes/core";
 import { makeEnv, client } from "./setup.ts";
+import worker from "../src/index.ts";
 import { hmacHex } from "../src/crypto.ts";
 import { totpAt } from "../src/totp.ts";
 
@@ -315,6 +316,85 @@ test("electronic journal detects tampering", async () => {
   assert.equal(bad.data.valid, false);
 });
 
+test("product photos: type checked by content, served only to the owning business, listed in sync", async () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const up = await worker.fetch(new Request(`https://api.test/api/v1/products/${coffee}/images`, { method: "POST", headers: { authorization: `Bearer ${T}`, "content-type": "image/png" }, body: png }), env);
+  assert.equal(up.status, 201);
+  const { id } = await up.json();
+  const fake = await worker.fetch(new Request(`https://api.test/api/v1/products/${coffee}/images`, { method: "POST", headers: { authorization: `Bearer ${T}`, "content-type": "image/png" }, body: new TextEncoder().encode("<svg onload=alert(1)>") }), env);
+  assert.equal(fake.status, 400, "a script disguised as an image is refused");
+  const got = await call("GET", `/api/v1/products/${coffee}/images/${id}`, undefined, T);
+  assert.deepEqual([...got.data], [...png]);
+  const list = await call("GET", "/api/v1/products?q=Iced", undefined, T);
+  assert.equal(list.data.items[0].image_id, id);
+  const pull = await call("GET", "/api/v1/sync/pull?since=0", undefined, T);
+  assert.ok(pull.data.images.some((i: any) => i.id === id));
+  const other = await registerBusiness("owner@other-photo.ph", { businessName: "Other" });
+  assert.equal((await call("GET", `/api/v1/products/${coffee}/images/${id}`, undefined, other.accessToken)).status, 404);
+});
+
+test("sizes and add-ons: set, archive on removal, sold with ingredient deduction, sent in delta pull", async () => {
+  const before = await call("GET", "/api/v1/sync/pull?since=0", undefined, T);
+  const opts = await call("PUT", `/api/v1/products/${milktea}/options`, {
+    variants: [{ name: "Regular", price_delta: 0 }, { name: "Large", price_delta: 2000 }],
+    modifiers: [
+      { group_name: "Sugar", name: "50%", min_select: 1, max_select: 1 },
+      { group_name: "Sugar", name: "100%", min_select: 1, max_select: 1 },
+      { group_name: "Add-ons", name: "Extra pearls", price_delta: 1500, ingredient_id: pearls, ingredient_qty: 30, max_select: 3 },
+    ],
+  }, T);
+  assert.equal(opts.status, 200, JSON.stringify(opts.data));
+  assert.equal(opts.data.variants.length, 2);
+  const large = opts.data.variants.find((x: any) => x.name === "Large");
+  const extra = opts.data.modifiers.find((x: any) => x.name === "Extra pearls");
+  const delta = await call("GET", `/api/v1/sync/pull?since=${before.data.cursor}`, undefined, T);
+  assert.deepEqual(delta.data.optionProductIds, [milktea]);
+  assert.equal(delta.data.modifiers.length, 3);
+
+  const pearlsBefore = (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data.find((x: any) => x.id === pearls).on_hand;
+  const docNumber = nextDoc();
+  const sale = await call("POST", "/api/v1/sales", {
+    idempotencyKey: `opt-${docNumber}`, branchId: biz.branchId, deviceId, docNumber, channel: "takeout", localCreatedAt: iso(),
+    lines: [{ productId: milktea, variantId: large.id, unitPrice: 9500 + 2000, quantity: 2, modifiers: [{ modifierId: extra.id, name: "Extra pearls", priceDelta: 1500 }] }],
+    clientTotal: (9500 + 2000 + 1500) * 2,
+    payments: [{ method: "cash", amount: 26000 }],
+  }, T);
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  const pearlsAfter = (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data.find((x: any) => x.id === pearls).on_hand;
+  assert.equal(pearlsBefore - pearlsAfter, 2 * 50 + 2 * 30, "recipe pearls plus extra-pearls add-on");
+
+  const removed = await call("PUT", `/api/v1/products/${milktea}/options`, { variants: [{ id: large.id, name: "Large", price_delta: 2000 }], modifiers: [] }, T);
+  assert.equal(removed.data.variants.length, 1);
+  assert.equal(removed.data.modifiers.length, 0);
+  const archived = d1.db.prepare("SELECT COUNT(*) AS n FROM product_modifiers WHERE product_id = ? AND archived_at IS NOT NULL").get(milktea) as { n: number };
+  assert.equal(archived.n, 3, "removed options are archived, not deleted");
+});
+
+test("CSV import: creates, updates by SKU, makes categories, adds opening stock, reports bad rows", async () => {
+  const r = await call("POST", "/api/v1/products/import", {
+    branchId: biz.branchId,
+    rows: [
+      { name: "Lucky Me Pancit Canton", sku: "LM-PC", barcode: "4800016644", category: "Noodles", selling_price: 1800, cost_price: 1400, opening_stock: 48 },
+      { name: "Kopiko Brown", sku: "KOP-B", category: "Coffee", selling_price: 1000, opening_stock: 24 },
+      { name: "Iced Coffee", sku: "IC-01", selling_price: 11500, cost_price: 4000 },
+      { name: "", sku: "BAD-1", selling_price: 100 },
+      { name: "Dup", sku: "LM-PC", selling_price: 100 },
+      { name: "Negative", sku: "NEG", selling_price: 100, opening_stock: -2 },
+    ],
+  }, T);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.created, 2);
+  assert.equal(r.data.updated, 1);
+  assert.equal(r.data.stocked, 2);
+  assert.deepEqual(r.data.errors.map((e: any) => e.row), [4, 5, 6]);
+  const coffeeNow = await call("GET", `/api/v1/products/${coffee}`, undefined, T);
+  assert.equal(coffeeNow.data.selling_price, 11500);
+  const inv = (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data;
+  assert.equal(inv.find((x: any) => x.sku === "LM-PC").on_hand, 48);
+  const cats = await call("GET", "/api/v1/categories", undefined, T);
+  assert.ok(cats.data.some((c: any) => c.name === "Noodles"));
+});
+
 test("tenant isolation: another business cannot see these records", async () => {
   const other = await registerBusiness("owner@kape.ph", { businessName: "Kape Tayo" });
   for (const path of [`/api/v1/sales/${saleId}`, `/api/v1/products/${coffee}`]) {
@@ -461,7 +541,7 @@ test("provider admin must enrol 2FA, sees no sales data, and controls licenses",
 
   const ov = await call("GET", "/api/v1/provider/overview", undefined, P);
   assert.equal(ov.status, 200);
-  assert.equal(ov.data.businesses_total, 2);
+  assert.equal(ov.data.businesses_total, 3); // main test business, isolation test, photo test
   assert.equal((await call("GET", "/api/v1/sales", undefined, P)).status, 403, "provider cannot read tenant sales");
 
   const plans = await call("GET", "/api/v1/provider/plans", undefined, P);

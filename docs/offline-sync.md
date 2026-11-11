@@ -81,6 +81,17 @@ GET /api/v1/sync/pull?since=<cursor>&branchId=<branch>
 - First run, restore, or a new device: `since=0` returns everything (products, categories, customers, variants, modifiers, recipes, business tax settings, branch inventory, staff PIN hashes).
 - After that, pass the `cursor` from the previous response. Only rows changed since then are returned. `deletedProductIds` lists hard-deleted products.
 - Store the new cursor only after the pulled rows are written locally.
+- Sizes, add-ons, recipes and photo lists come with their product. `optionProductIds` is `null` on a full pull (replace everything) or the list of products whose options to replace. A product with an unsent local option edit keeps the local version until the server answers.
+
+### Photos
+
+Photos do not go through `/sync/push`. After each push and pull the app:
+
+1. uploads photos taken on the device (`POST /products/:id/images?id=<local id>`) once the product itself is on the server; the local id makes a repeated upload a no-op;
+2. deletes photos removed on the device;
+3. downloads photos listed by the pull that the device does not have yet.
+
+A photo failure never blocks sales data.
 
 ### Stock while offline
 

@@ -33,7 +33,7 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
     if (fresh) res = await send(fresh);
   }
   const headers = new Headers();
-  for (const h of ["content-type", "content-disposition", "x-sha256"]) {
+  for (const h of ["content-type", "content-disposition", "x-sha256", "cache-control"]) {
     const v = res.headers.get(h);
     if (v) headers.set(h, v);
   }

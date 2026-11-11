@@ -140,6 +140,46 @@ void main() {
     expect(() => store.reading('Z', manilaDate(), owner), throwsStateError);
   });
 
+  test('sizes and add-ons: price, receipt name, ingredient use, and payload match what the API expects', () async {
+    final large = ProductVariant(newId(), 'Large', 2000);
+    final sugar = ProductModifier(id: newId(), group: 'Sugar', name: '50%', minSelect: 1, maxSelect: 1);
+    final extra = ProductModifier(id: newId(), group: 'Add-ons', name: 'Extra pearls', priceDelta: 1500, ingredientId: pearls.id, ingredientQty: 30, maxSelect: 3);
+    await store.saveOptions(milktea.id, [ProductVariant(newId(), 'Regular', 0), large], [sugar, extra]);
+    final mt = (await store.products()).firstWhere((p) => p.id == milktea.id);
+    expect(mt.hasOptions, isTrue);
+    expect(modifierGroups(mt.modifiers).map((g) => g.name), ['Sugar', 'Add-ons']);
+
+    final item = CartItem(lineId: '1', product: mt, variant: large, modifiers: [sugar, extra], quantity: 2);
+    expect(item.displayName, 'Milk Tea (Large, 50%, Extra pearls)');
+    final r = await store.completeSale(business: biz, cashier: cashier, items: [item], payments: const [PaymentInput('cash', 30000)]);
+    expect(r.total, (9500 + 2000 + 1500) * 2);
+    expect((await store.onHand())[pearls.id], 1000 - 2 * 50 - 2 * 30);
+
+    final op = (await store.dueOps(100)).firstWhere((o) => o['entity'] == 'sale');
+    final line = ((jsonDecode(op['payload'] as String) as Map)['lines'] as List).first as Map;
+    expect(line['unitPrice'], 11500, reason: 'base + size; add-ons travel as modifiers');
+    expect(line['variantId'], large.id);
+    expect((line['modifiers'] as List).map((m) => m['priceDelta']), [0, 1500]);
+    expect((await store.dueOps(100)).any((o) => o['entity'] == 'product_options'), isTrue);
+  });
+
+  test('CSV import creates and updates by SKU, adds opening stock as one delivery', () async {
+    await store.saveProduct(Product(id: newId(), name: 'Old name', sku: 'LM-PC', sellingPrice: 1500), isNew: true);
+    final r = await store.importProducts([
+      {'name': 'Lucky Me Pancit Canton', 'sku': 'LM-PC', 'selling_price': 1800, 'opening_stock': 48.0, 'category': 'Noodles'},
+      {'name': 'Kopiko Brown', 'sku': 'KOP-B', 'selling_price': 1000, 'opening_stock': 24.0},
+      {'name': '', 'selling_price': 100},
+    ], owner);
+    expect(r.created, 1);
+    expect(r.updated, 1);
+    expect(r.errors.single, contains('Row 4'));
+    final all = await store.products();
+    final lm = all.firstWhere((p) => p.sku == 'LM-PC');
+    expect(lm.name, 'Lucky Me Pancit Canton');
+    expect((await store.onHand())[lm.id], 48);
+    expect((await store.categories()).map((c) => c.name), contains('Noodles'));
+  });
+
   test('backup file validates as a Precodes database', () async {
     final b = await store.backupTo(dir.path);
     await LocalStore.validateBackup(b.file.path);

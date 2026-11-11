@@ -4,12 +4,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../core/rules.dart';
 import '../data/crypto_util.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'api_client.dart';
+
+Future<String> imagesDirectory() async => '${(await getApplicationDocumentsDirectory()).path}/product_images';
 
 /// The app's build-time copy of the API's LICENSE_PUBLIC_JWK.
 /// Pass it with: flutter build apk --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP",...}'
@@ -165,6 +168,7 @@ class SyncService extends ChangeNotifier {
     try {
       await _push();
       await _pull();
+      await _syncImages();
       await _heartbeat();
       lastError = null;
       lastSyncAt = DateTime.now();
@@ -227,6 +231,42 @@ class SyncService extends ChangeNotifier {
     final branch = await store.getSetting('branch_id');
     final data = await api.call('GET', '/api/v1/sync/pull?since=$since&branchId=$branch') as Map<String, dynamic>;
     await store.applyPull(data);
+  }
+
+  /// Photos move outside the JSON sync: upload new ones, remove deleted ones,
+  /// download ones added on other devices. A failure here never blocks sales data.
+  Future<void> _syncImages() async {
+    for (final im in await store.imagesToUpload()) {
+      try {
+        final bytes = await File(im['local_path'] as String).readAsBytes();
+        await api.upload('/api/v1/products/${im['product_id']}/images?id=${im['id']}', bytes, 'image/jpeg');
+        await store.markImageUploaded(im['id'] as String);
+      } on ApiException catch (e) {
+        if (!e.retryable) await store.markImageUploaded(im['id'] as String); // e.g. too large; keep it local only
+      } on FileSystemException {
+        await store.purgeImage(im['id'] as String);
+      }
+    }
+    for (final im in await store.imagesToDelete()) {
+      try {
+        await api.call('DELETE', '/api/v1/products/${im['product_id']}/images/${im['id']}');
+      } on ApiException catch (e) {
+        if (e.retryable) continue;
+      }
+      await store.purgeImage(im['id'] as String);
+    }
+    final dir = await imagesDirectory();
+    for (final im in await store.imagesToDownload()) {
+      try {
+        final bytes = await api.download('/api/v1/products/${im['product_id']}/images/${im['id']}');
+        final f = File('$dir/${im['id']}.jpg');
+        await f.create(recursive: true);
+        await f.writeAsBytes(bytes);
+        await store.setImagePath(im['id'] as String, f.path);
+      } on ApiException catch (e) {
+        if (e.status == 404) await store.purgeImage(im['id'] as String);
+      }
+    }
   }
 
   Future<void> _heartbeat() async {

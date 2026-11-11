@@ -6,6 +6,8 @@ import { api, useApi, qs } from "@/lib/api";
 import { label, peso, toCentavos } from "@/lib/format";
 import { useBranchRequired, useMe } from "@/components/me";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, useToast } from "@/components/ui";
+import { OptionPicker, type Picked } from "@/components/options";
+import { imageUrl } from "@/lib/image";
 
 /**
  * Browser POS for counters with a PC and internet. It uses the same cart
@@ -70,7 +72,28 @@ export default function WebPos() {
     }
   }, [cart, sc, tax]);
 
-  const add = (p: any) => {
+  const [picking, setPicking] = useState<any | null>(null);
+
+  /** Products with sizes or add-ons open the picker first. Each combination is its own cart line. */
+  const add = async (p: any) => {
+    if (p.option_count > 0) {
+      setPicking(await api(`/products/${p.id}`));
+      return;
+    }
+    addLine(p);
+  };
+  const addPicked = (p: any, pick: Picked) => {
+    setPicking(null);
+    setCart((c) => [
+      ...c,
+      {
+        product: { ...p, name: pick.label ? `${p.name} (${pick.label})` : p.name },
+        line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: pick.unitPrice, quantity: 1, vatExempt: !!p.vat_exempt, modifierTotal: pick.modifiers.reduce((a, m) => a + m.price_delta, 0), variantId: pick.variant?.id, modifiers: pick.modifiers.map((m) => ({ modifierId: m.id, name: m.name, priceDelta: m.price_delta })) } as CartLine,
+      },
+    ]);
+    attemptKey.current = null;
+  };
+  const addLine = (p: any) => {
     setCart((c) => {
       const i = c.findIndex((x) => x.product.id === p.id);
       if (i >= 0) return c.map((x, j) => (j === i ? { ...x, line: { ...x.line, quantity: x.line.quantity + 1 } } : x));
@@ -115,7 +138,7 @@ export default function WebPos() {
           docNumber,
           channel,
           localCreatedAt: new Date().toISOString(),
-          lines: cart.map((c) => c.line),
+          lines: cart.map((c) => ({ ...c.line })),
           scPwd: sc ? [sc] : undefined,
           clientTotal: totals.total,
           payments,
@@ -147,10 +170,11 @@ export default function WebPos() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div>
-        <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && products.data?.items.length === 1) { add(products.data.items[0]); setQ(""); } }} autoFocus />
+        <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {products.data?.items.filter((p) => !p.is_ingredient).map((p) => (
             <button key={p.id} onClick={() => add(p)} className="rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-emerald-700">
+              {p.image_id && <img src={imageUrl(p.id, p.image_id)} alt="" loading="lazy" className="mb-2 aspect-square w-full rounded object-cover" />}
               <div className="font-medium">{p.name}</div>
               <div className="text-sm text-stone-600">{peso(p.selling_price)}</div>
             </button>
@@ -184,6 +208,8 @@ export default function WebPos() {
         </div>
         {done && <p className="mt-4 rounded bg-emerald-50 p-2 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a></p>}
       </Card>
+
+      {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
 
       <Modal open={!!scForm} title="Senior Citizen / PWD" onClose={() => setScForm(null)} footer={<Button disabled={!scForm?.idNumber} onClick={() => { setSc({ type: scForm!.type, idNumber: scForm!.idNumber, name: scForm!.name, share: 1 / scForm!.party }); setScForm(null); }}>Apply</Button>}>
         {scForm && (

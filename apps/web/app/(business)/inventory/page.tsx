@@ -27,6 +27,10 @@ export default function InventoryPage() {
   const ledger = useApi<any[]>(ledgerFor && branchId ? `/inventory/ledger${qs({ branchId, productId: ledgerFor.id })}` : null);
   const transfers = useApi<any[]>(branchId ? `/inventory/transfers${qs({ branchId })}` : null);
   const [error, setError] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulk, setBulk] = useState<{ id: string; name: string; unit: string; qty: string }[]>([]);
+  const [bulkReason, setBulkReason] = useState("");
+  const [scan, setScan] = useState("");
 
   if (!branchId) return <div><PageHeader title="Inventory" />{prompt}</div>;
   const rows = (inv.data ?? []).filter((r) => r.track_stock && !r.archived_at && (filter === "all" || r.availability !== "available"));
@@ -41,6 +45,32 @@ export default function InventoryPage() {
       await api("/inventory/movements", { body: { branchId, type: mType, reason: mReason, items: [{ productId: move.id, quantity: mType === "adjustment" ? n : Math.abs(n) * sign }] } });
       toast("Recorded");
       setMove(null);
+      inv.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  /** Scanner or typed code: Enter adds the product, or adds 1 more if it is already listed. */
+  const addScanned = () => {
+    const code = scan.trim().toLowerCase();
+    if (!code) return;
+    const all = (inv.data ?? []).filter((r) => r.track_stock && !r.archived_at);
+    const hit = all.find((r) => r.sku?.toLowerCase() === code || r.barcode?.toLowerCase() === code) ?? (all.filter((r) => r.name.toLowerCase().includes(code)).length === 1 ? all.find((r) => r.name.toLowerCase().includes(code)) : undefined);
+    if (!hit) return toast("No single product matches that code or name", true);
+    setBulk((b) => (b.some((x) => x.id === hit.id) ? b.map((x) => (x.id === hit.id ? { ...x, qty: String(Number(x.qty || 0) + 1) } : x)) : [...b, { id: hit.id, name: hit.name, unit: hit.unit, qty: "1" }]));
+    setScan("");
+  };
+  const saveBulk = async () => {
+    setError(null);
+    const items = bulk.filter((b) => Number(b.qty) > 0).map((b) => ({ productId: b.id, quantity: Number(b.qty) }));
+    if (!items.length || !bulkReason.trim()) return setError("Add items and enter the supplier or reference");
+    try {
+      await api("/inventory/movements", { body: { branchId, type: "stock_in", reason: bulkReason.trim(), items } });
+      toast(`${items.length} item(s) added to stock`);
+      setBulkOpen(false);
+      setBulk([]);
+      setBulkReason("");
       inv.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -89,6 +119,7 @@ export default function InventoryPage() {
         description="Stock is the sum of every recorded movement. Corrections are new entries; nothing is overwritten."
         actions={
           <>
+            {can("inventory.adjust") && <Button onClick={() => (setBulkOpen(true), setError(null))}>Receive delivery</Button>}
             {can("inventory.adjust") && <Button variant="secondary" onClick={() => setCountOpen(true)}>Physical count</Button>}
             {can("inventory.transfer") && branches.length > 1 && <Button variant="secondary" onClick={() => setXferOpen(true)}>Transfer to branch</Button>}
             <Button variant="secondary" onClick={() => downloadCsv(`/reports/inventory-movements${qs({ from: manilaToday(-30), to: manilaToday(), branchId })}`)}>Movements CSV (30 days)</Button>
@@ -134,6 +165,20 @@ export default function InventoryPage() {
         <Field label="Movement"><Select value={mType} onChange={(e) => setMType(e.target.value)}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Field label="Quantity" hint={mType === "adjustment" ? "Use a minus sign to reduce" : undefined}><Input type="number" step="any" value={mQty} onChange={(e) => setMQty(e.target.value)} /></Field>
         <Field label="Reason / supplier / reference"><Input value={mReason} onChange={(e) => setMReason(e.target.value)} /></Field>
+        <ErrorText>{error}</ErrorText>
+      </Modal>
+
+      <Modal open={bulkOpen} title="Receive delivery" onClose={() => setBulkOpen(false)} footer={<Button onClick={saveBulk}>Add {bulk.length} item(s) to stock</Button>}>
+        <p className="text-sm text-stone-600">Scan each item with a barcode scanner, or type a SKU or name and press Enter. Scanning the same item again adds one more.</p>
+        <Input autoFocus placeholder="Scan or type, then Enter" value={scan} onChange={(e) => setScan(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addScanned())} />
+        {bulk.map((b) => (
+          <div key={b.id} className="grid grid-cols-[1fr_6rem_2rem] items-center gap-2 text-sm">
+            <span>{b.name}</span>
+            <Input type="number" step="any" min={0} value={b.qty} onChange={(e) => setBulk(bulk.map((x) => (x.id === b.id ? { ...x, qty: e.target.value } : x)))} aria-label={`Quantity of ${b.name} in ${b.unit}`} />
+            <button onClick={() => setBulk(bulk.filter((x) => x.id !== b.id))} aria-label="Remove">✕</button>
+          </div>
+        ))}
+        <Field label="Supplier / delivery receipt no."><Input value={bulkReason} onChange={(e) => setBulkReason(e.target.value)} /></Field>
         <ErrorText>{error}</ErrorText>
       </Modal>
 

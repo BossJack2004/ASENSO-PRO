@@ -77,10 +77,17 @@ class LocalStore {
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         final batch = db.batch();
-        for (final s in schemaV1) {
+        for (final s in [...schemaV1, ...schemaV2]) {
           batch.execute(s);
         }
         await batch.commit(noResult: true);
+      },
+      onUpgrade: (db, from, to) async {
+        if (from < 2) {
+          for (final s in schemaV2) {
+            await db.execute(s);
+          }
+        }
       },
     );
     return LocalStore._(db, path);
@@ -230,11 +237,18 @@ class LocalStore {
     }
     final rows = await db.query('products', where: where.join(' AND '), whereArgs: args, orderBy: 'name');
     final recipes = await db.query('product_recipes');
+    final variants = await db.query('product_variants', orderBy: 'sort_order');
+    final mods = await db.query('product_modifiers', orderBy: 'sort_order');
+    final images = await db.query('product_images', where: "deleted = 0 AND local_path != ''", orderBy: 'sort_order');
     return [
       for (final r in rows)
-        Product.fromRow(r, [
-          for (final x in recipes.where((x) => x['product_id'] == r['id'])) (ingredientId: x['ingredient_id'] as String, quantity: (x['quantity'] as num).toDouble()),
-        ]),
+        Product.fromRow(
+          r,
+          [for (final x in recipes.where((x) => x['product_id'] == r['id'])) (ingredientId: x['ingredient_id'] as String, quantity: (x['quantity'] as num).toDouble())],
+          [for (final v in variants.where((v) => v['product_id'] == r['id'])) ProductVariant(v['id'] as String, v['name'] as String, v['price_delta'] as int)],
+          [for (final m in mods.where((m) => m['product_id'] == r['id'])) ProductModifier.fromRow(m)],
+          images.where((i) => i['product_id'] == r['id']).map((i) => i['local_path'] as String).firstOrNull,
+        ),
     ];
   }
 
@@ -296,6 +310,99 @@ class LocalStore {
         'items': [for (final it in items) {'productId': it.productId, 'quantity': type == 'adjustment' ? it.quantity : it.quantity.abs() * sign[type]!}],
       }, key: key);
     });
+  }
+
+  /// Replaces a product's sizes and add-ons, queued for the cloud as one operation.
+  Future<void> saveOptions(String productId, List<ProductVariant> variants, List<ProductModifier> modifiers) async {
+    await db.transaction((t) async {
+      await t.delete('product_variants', where: 'product_id = ?', whereArgs: [productId]);
+      await t.delete('product_modifiers', where: 'product_id = ?', whereArgs: [productId]);
+      for (var i = 0; i < variants.length; i++) {
+        final v = variants[i];
+        await t.insert('product_variants', {'id': v.id, 'product_id': productId, 'name': v.name, 'price_delta': v.priceDelta, 'sort_order': i});
+      }
+      for (var i = 0; i < modifiers.length; i++) {
+        await t.insert('product_modifiers', {...modifiers[i].toJson(), 'product_id': productId, 'sort_order': i});
+      }
+      await _enqueue(t, 'product_options', productId, {'variants': [for (final v in variants) v.toJson()], 'modifiers': [for (final m in modifiers) m.toJson()]}, key: 'product_options:$productId:${DateTime.now().microsecondsSinceEpoch}');
+    });
+  }
+
+  /// Keeps a resized copy of the photo in the app folder. It uploads at the next sync.
+  Future<void> addImage(String productId, File source, String imagesDir) async {
+    final id = newId();
+    await Directory(imagesDir).create(recursive: true);
+    final dest = await source.copy(p.join(imagesDir, '$id.jpg'));
+    final n = (await db.rawQuery('SELECT COUNT(*) AS n FROM product_images WHERE product_id = ? AND deleted = 0', [productId])).first['n'] as int;
+    await db.insert('product_images', {'id': id, 'product_id': productId, 'local_path': dest.path, 'sort_order': n, 'created_at': nowIso()});
+  }
+
+  Future<List<Map<String, Object?>>> imagesFor(String productId) => db.query('product_images', where: 'product_id = ? AND deleted = 0', whereArgs: [productId], orderBy: 'sort_order');
+
+  Future<void> removeImage(String id) async {
+    final row = (await db.query('product_images', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    if (row == null) return;
+    if (row['uploaded'] == 1) {
+      await db.update('product_images', {'deleted': 1}, where: 'id = ?', whereArgs: [id]);
+    } else {
+      await db.delete('product_images', where: 'id = ?', whereArgs: [id]);
+    }
+    final f = File(row['local_path'] as String);
+    if (row['local_path'] != '' && await f.exists()) await f.delete();
+  }
+
+  /// Photos to upload: taken here, not uploaded, and whose product is already on the server.
+  Future<List<Map<String, Object?>>> imagesToUpload() => db.rawQuery("SELECT * FROM product_images WHERE uploaded = 0 AND deleted = 0 AND product_id NOT IN (SELECT entity_id FROM pending_ops WHERE entity = 'product') LIMIT 10");
+  Future<List<Map<String, Object?>>> imagesToDelete() => db.query('product_images', where: 'deleted = 1');
+  Future<List<Map<String, Object?>>> imagesToDownload() => db.query('product_images', where: "local_path = '' AND deleted = 0", limit: 20);
+  Future<void> markImageUploaded(String id) => db.update('product_images', {'uploaded': 1}, where: 'id = ?', whereArgs: [id]);
+  Future<void> setImagePath(String id, String path) => db.update('product_images', {'local_path': path}, where: 'id = ?', whereArgs: [id]);
+  Future<void> purgeImage(String id) => db.delete('product_images', where: 'id = ?', whereArgs: [id]);
+
+  /// Bulk product import (CSV). Matches by SKU, then barcode; others are created.
+  /// Opening stock becomes one stock-in movement. Returns counts and per-row errors.
+  Future<({int created, int updated, List<String> errors})> importProducts(List<Map<String, Object?>> rows, Staff by) async {
+    var created = 0, updated = 0;
+    final errors = <String>[];
+    final existing = await products(includeIngredients: true);
+    final cats = {for (final c in await categories()) c.name.toLowerCase(): c.id};
+    final stock = <({String productId, double quantity})>[];
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      final name = (r['name'] as String?)?.trim() ?? '';
+      final price = r['selling_price'] as int?;
+      if (name.isEmpty || price == null) {
+        errors.add('Row ${i + 2}: name and price are required');
+        continue;
+      }
+      String? categoryId;
+      final catName = (r['category'] as String?)?.trim();
+      if (catName != null && catName.isNotEmpty) {
+        categoryId = cats[catName.toLowerCase()] ??= (await addCategory(catName)).id;
+      }
+      final sku = (r['sku'] as String?)?.trim();
+      final barcode = (r['barcode'] as String?)?.trim();
+      final match = existing.where((x) => (sku != null && sku.isNotEmpty && x.sku?.toLowerCase() == sku.toLowerCase()) || (barcode != null && barcode.isNotEmpty && x.barcode == barcode)).firstOrNull;
+      final prod = Product(
+        id: match?.id ?? newId(),
+        categoryId: categoryId ?? match?.categoryId,
+        name: name,
+        sku: sku == null || sku.isEmpty ? match?.sku : sku,
+        barcode: barcode == null || barcode.isEmpty ? match?.barcode : barcode,
+        unit: (r['unit'] as String?) ?? match?.unit ?? 'pc',
+        costPrice: r['cost_price'] as int? ?? match?.costPrice ?? 0,
+        sellingPrice: price,
+        minStock: (r['min_stock'] as num?)?.toDouble() ?? match?.minStock ?? 0,
+        version: match?.version ?? 1,
+        recipe: match?.recipe ?? const [],
+      );
+      await saveProduct(prod, isNew: match == null);
+      match == null ? created++ : updated++;
+      final opening = (r['opening_stock'] as num?)?.toDouble();
+      if (opening != null && opening > 0) stock.add((productId: prod.id, quantity: opening));
+    }
+    if (stock.isNotEmpty) await moveStock('stock_in', 'import', stock, by);
+    return (created: created, updated: updated, errors: errors);
   }
 
   // Customers ---------------------------------------------------------------
@@ -402,7 +509,7 @@ class LocalStore {
         cashierName: cashier.fullName,
         channel: channel,
         createdAt: createdAt,
-        lines: [for (var i = 0; i < items.length; i++) ReceiptLine(items[i].product.name, items[i].quantity, items[i].product.sellingPrice, totals.lines[i].gross, totals.lines[i].lineDiscount)],
+        lines: [for (var i = 0; i < items.length; i++) ReceiptLine(items[i].displayName, items[i].quantity, items[i].unitPrice + items[i].modifierTotal, totals.lines[i].gross, totals.lines[i].lineDiscount)],
         totals: {
           'grossSales': totals.grossSales, 'lineDiscounts': totals.lineDiscounts, 'orderDiscount': totals.orderDiscount, 'scPwdDiscount': totals.scPwdDiscount,
           'scPwdVatRemoved': totals.scPwdVatRemoved, 'vatableSales': totals.vatableSales, 'vatAmount': totals.vatAmount, 'vatExemptSales': totals.vatExemptSales, 'total': totals.total,
@@ -420,7 +527,7 @@ class LocalStore {
       });
       for (var i = 0; i < items.length; i++) {
         final r = totals.lines[i];
-        await t.insert('sale_items', {'id': itemIds[i], 'sale_id': saleId, 'product_id': items[i].product.id, 'name': items[i].product.name, 'quantity': items[i].quantity, 'unit_price': items[i].product.sellingPrice, 'unit_cost': items[i].product.costPrice, 'gross': r.gross, 'discount': r.gross - r.net, 'net': r.net});
+        await t.insert('sale_items', {'id': itemIds[i], 'sale_id': saleId, 'product_id': items[i].product.id, 'name': items[i].displayName, 'quantity': items[i].quantity, 'unit_price': items[i].unitPrice, 'unit_cost': items[i].product.costPrice, 'modifiers': jsonEncode([for (final m in items[i].modifiers) m.toJson()]), 'gross': r.gross, 'discount': r.gross - r.net, 'net': r.net});
       }
       for (final ap in pay.applied) {
         await t.insert('sale_payments', {'id': newId(), 'sale_id': saleId, 'method': ap.method, 'amount': ap.amount, 'tendered': ap.tendered, 'reference': ap.reference, 'card_last4': ap.cardLast4});
@@ -436,7 +543,12 @@ class LocalStore {
       }
       // Stock: recipe products deduct ingredients; untracked products do not move.
       for (final it in items) {
-        final parts = it.product.recipe.isNotEmpty ? [for (final r in it.product.recipe) (id: r.ingredientId, q: r.quantity * it.quantity)] : [(id: it.product.id, q: it.quantity)];
+        final parts = [
+          ...(it.product.recipe.isNotEmpty ? [for (final r in it.product.recipe) (id: r.ingredientId, q: r.quantity * it.quantity)] : [(id: it.product.id, q: it.quantity)]),
+          // Add-ons linked to an ingredient (extra pearls) use it too.
+          for (final m in it.modifiers)
+            if (m.ingredientId != null && m.ingredientQty != null) (id: m.ingredientId!, q: m.ingredientQty! * it.quantity),
+        ];
         for (final part in parts) {
           final tracked = await t.query('products', columns: ['track_stock'], where: 'id = ?', whereArgs: [part.id]);
           if (tracked.isEmpty || tracked.first['track_stock'] != 1) continue;
@@ -453,7 +565,16 @@ class LocalStore {
         'localCreatedAt': at,
         'lines': [
           for (var i = 0; i < items.length; i++)
-            {'lineId': items[i].lineId, 'itemId': itemIds[i], 'productId': items[i].product.id, 'unitPrice': items[i].product.sellingPrice, 'quantity': items[i].quantity, if (items[i].discount != null) 'discount': items[i].discount!.toJson()},
+            {
+              'lineId': items[i].lineId,
+              'itemId': itemIds[i],
+              'productId': items[i].product.id,
+              if (items[i].variant != null) 'variantId': items[i].variant!.id,
+              'unitPrice': items[i].unitPrice,
+              'quantity': items[i].quantity,
+              if (items[i].modifiers.isNotEmpty) 'modifiers': [for (final m in items[i].modifiers) {'modifierId': m.id, 'name': m.name, 'priceDelta': m.priceDelta}],
+              if (items[i].discount != null) 'discount': items[i].discount!.toJson(),
+            },
         ],
         if (orderDiscount != null) 'orderDiscount': orderDiscount.toJson(),
         if (scPwd.isNotEmpty) 'scPwd': [for (final c in scPwd) c.toJson()],
@@ -566,7 +687,15 @@ class LocalStore {
     for (final j in (jsonDecode(row['cart'] as String) as List).cast<Map<String, dynamic>>()) {
       final prod = all[j['productId']];
       if (prod == null) continue; // archived since it was held
-      items.add(CartItem(lineId: j['lineId'] as String, product: prod, quantity: (j['quantity'] as num).toDouble(), discount: discountFromJson(j['discount'] as Map<String, dynamic>?)));
+      final modIds = ((j['modifierIds'] as List?) ?? const []).cast<String>().toSet();
+      items.add(CartItem(
+        lineId: j['lineId'] as String,
+        product: prod,
+        variant: prod.variants.where((v) => v.id == j['variantId']).firstOrNull,
+        modifiers: prod.modifiers.where((m) => modIds.contains(m.id)).toList(),
+        quantity: (j['quantity'] as num).toDouble(),
+        discount: discountFromJson(j['discount'] as Map<String, dynamic>?),
+      ));
     }
     await db.update('held_orders', {'status': 'resumed', 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
     return items;
@@ -643,10 +772,44 @@ class LocalStore {
         await t.update('products', {'archived_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
       }
       if (data['recipes'] != null) {
-        await t.delete('product_recipes');
+        final rscope = data['optionProductIds'] as List?;
+        if (rscope == null) {
+          await t.delete('product_recipes');
+        } else {
+          for (final id in rscope) {
+            await t.delete('product_recipes', where: 'product_id = ?', whereArgs: [id]);
+          }
+        }
         for (final r in (data['recipes'] as List).cast<Map<String, dynamic>>()) {
           await t.insert('product_recipes', {'product_id': r['product_id'], 'ingredient_id': r['ingredient_id'], 'quantity': r['quantity']});
         }
+      }
+      // Options: a full pull replaces all; a delta replaces them for the listed products.
+      // Products with unsent local option edits keep the local version.
+      final pendingOptions = (await t.rawQuery("SELECT entity_id FROM pending_ops WHERE entity = 'product_options'")).map((r) => r['entity_id']).toSet();
+      final scope = data['optionProductIds'] as List?;
+      if (data['variants'] != null) {
+        if (scope == null) {
+          await t.delete('product_variants', where: pendingOptions.isEmpty ? null : 'product_id NOT IN (${List.filled(pendingOptions.length, '?').join(',')})', whereArgs: pendingOptions.isEmpty ? null : pendingOptions.toList());
+          await t.delete('product_modifiers', where: pendingOptions.isEmpty ? null : 'product_id NOT IN (${List.filled(pendingOptions.length, '?').join(',')})', whereArgs: pendingOptions.isEmpty ? null : pendingOptions.toList());
+        } else {
+          for (final id in scope.where((id) => !pendingOptions.contains(id))) {
+            await t.delete('product_variants', where: 'product_id = ?', whereArgs: [id]);
+            await t.delete('product_modifiers', where: 'product_id = ?', whereArgs: [id]);
+          }
+        }
+        for (final v in (data['variants'] as List).cast<Map<String, dynamic>>()) {
+          if (pendingOptions.contains(v['product_id'])) continue;
+          await t.insert('product_variants', {'id': v['id'], 'product_id': v['product_id'], 'name': v['name'], 'price_delta': v['price_delta'], 'sort_order': v['sort_order'] ?? 0}, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        for (final m in (data['modifiers'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+          if (pendingOptions.contains(m['product_id'])) continue;
+          await t.insert('product_modifiers', {for (final k in ['id', 'product_id', 'group_name', 'name', 'price_delta', 'ingredient_id', 'ingredient_qty', 'min_select', 'max_select', 'sort_order']) k: m[k]}, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      // Photos: record ones this device has not seen; the sync service downloads the files.
+      for (final im in (data['images'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        await t.insert('product_images', {'id': im['id'], 'product_id': im['product_id'], 'local_path': '', 'sort_order': im['sort_order'] ?? 0, 'uploaded': 1, 'created_at': nowIso()}, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       for (final c in (data['customers'] as List? ?? const []).cast<Map<String, dynamic>>()) {
         await t.insert('customers', {'id': c['id'], 'name': c['name'], 'contact_number': c['contact_number'], 'email': c['email'], 'notes': c['notes'], 'sc_pwd_type': c['sc_pwd_type'], 'sc_pwd_id': c['sc_pwd_id'], 'created_at': c['created_at'], 'updated_at': c['updated_at']}, conflictAlgorithm: ConflictAlgorithm.replace);

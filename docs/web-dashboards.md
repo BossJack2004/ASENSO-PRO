@@ -47,13 +47,13 @@ Business (`app/(business)`):
 | Route | Purpose | API |
 |---|---|---|
 | `/` | Today's sales, net, estimated profit, plan usage; 7-day chart; branch comparison; new delivery orders; shifts waiting for approval | reports, licenses, integrations/orders, shifts |
-| `/pos` | Web POS: product grid, search/scan, SC/PWD with group share, split payments, change. Registers the browser as a terminal once. | devices, pos/doc-number, sales |
+| `/pos` | Web POS: product grid with photos, size and add-on picker, search/scan, SC/PWD with group share, split payments, change. Registers the browser as a terminal once. | devices, pos/doc-number, sales |
 | `/sales`, `/sales/[id]` | Sales by Manila date; detail with items, totals, VAT split, payments (manual vs confirmed), discounts; refund and void | sales |
 | `/orders` | Unified GrabFood/foodpanda inbox, refreshes every 20 s; accept, reject with reason, preparing, ready, dispatched, completed; test orders labelled | integrations/orders |
 | `/shifts` | Closed shifts with over/short; movement detail; approve | shifts |
 | `/customers` | Customers, SC/PWD IDs, purchase history | customers |
-| `/products` | Products with cost, price, GrabFood/foodpanda prices, SKU, barcode, unit, low-stock level, VAT-exempt, ingredient flag; categories; archive; edit conflicts reported | products, categories |
-| `/inventory` | On hand, availability, value at cost; stock in/out/damaged/expired/correction; physical count; transfers out and receiving; per-product history; 30-day CSV | inventory |
+| `/products` | Products with photos, cost, price, GrabFood/foodpanda prices, SKU, barcode, unit, low-stock level, VAT-exempt, ingredient flag; sizes and add-ons editor with presets; import from Excel/CSV with preview and per-row errors; categories; archive; edit conflicts reported | products, categories, images, options, import |
+| `/inventory` | Receive delivery by scanning; on hand, availability, value at cost; stock in/out/damaged/expired/correction; physical count; transfers out and receiving; per-product history; 30-day CSV | inventory |
 | `/purchases` | Suppliers, purchase orders, partial receiving with supplier DR/invoice number | suppliers, purchases |
 | `/reports` | Date range, channel and grouping filters; gross, discounts, SC/PWD, refunds, net, VAT, COGS, gross and estimated profit; by product, payment method, cashier, delivery platform; CSV for each | reports |
 | `/readings` | X and Z readings per terminal, history with Z counter and grand total, journal integrity check | readings, journal |
@@ -79,6 +79,5 @@ The web POS needs internet. It reserves a receipt number from the server and rec
 ## Not in this version
 
 - Charts beyond the 7-day bar chart; PDF export of reports (CSV only; the browser can print any page).
-- Product images, variants and modifiers editing (the API supports them).
 - Kitchen display, tables, appointments and other industry screens.
 - Provider billing records and invoicing.

@@ -23,7 +23,8 @@ export type EntityKind =
   | "inventory_movement"
   | "expense"
   | "customer"
-  | "product";
+  | "product"
+  | "product_options";
 
 export const APPEND_ONLY: ReadonlySet<EntityKind> = new Set([
   "sale",
