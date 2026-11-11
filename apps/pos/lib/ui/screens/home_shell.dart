@@ -5,6 +5,7 @@ import '../../app_state.dart';
 import '../../core/rules.dart';
 import '../../sync/sync_service.dart';
 import 'cloud_screens.dart';
+import 'my_work_screen.dart';
 import 'history_screen.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
@@ -39,6 +40,8 @@ final _all = <_Dest>[
   _Dest('Stock', Icons.warehouse_outlined, 'inventory.adjust', (_) => const InventoryScreen()),
   _Dest('Expiry', Icons.event_busy_outlined, 'inventory.view', (_) => const BatchesScreen(), ['batches', 'expiry']),
   _Dest('Reports', Icons.bar_chart, 'readings.x', (_) => const ReportsScreen()),
+  // Every staff member's own time, schedule, leave and pay. Always shown.
+  _Dest('My work', Icons.badge_outlined, null, (_) => const MyWorkScreen()),
   _Dest('Settings', Icons.settings_outlined, 'settings.manage', (_) => const SettingsScreen()),
 ];
 
@@ -56,11 +59,11 @@ class _HomeShellState extends State<HomeShell> {
     final app = context.watch<AppState>();
     final sync = context.watch<SyncService>();
     var dests = _all.where((d) => (d.permission == null || app.can(d.permission!)) && (d.modules == null || d.modules!.any(app.business!.has))).toList();
-    // Tab order and hidden tabs come from the Business Builder. Sell and Settings always stay.
+    // Tab order and hidden tabs come from the Business Builder. Sell, My work and Settings always stay.
     final layout = app.business!.tabletLayout;
     if (layout.isNotEmpty) {
       String id(_Dest d) => d.label.toLowerCase();
-      dests = dests.where((d) => layout.contains(id(d)) || id(d) == 'sell' || id(d) == 'settings').toList()
+      dests = dests.where((d) => layout.contains(id(d)) || id(d) == 'sell' || id(d) == 'my work' || id(d) == 'settings').toList()
         ..sort((a, b) {
           int pos(_Dest d) => layout.contains(id(d)) ? layout.indexOf(id(d)) : 999;
           return pos(a).compareTo(pos(b));

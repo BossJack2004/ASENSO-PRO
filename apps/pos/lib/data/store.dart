@@ -131,6 +131,21 @@ class LocalStore {
   /// Marks a salon or clinic appointment done, cancelled or no-show, offline-safe.
   Future<void> queueAppointmentStatus(String id, String status) => _enqueue(db, 'appointment_status', id, {'status': status}, key: 'appointment:$id:$status');
 
+  /// Time in or time out for a staff member. Saved on the tablet first, so it
+  /// works during a brownout, then sent to the cloud in order.
+  Future<void> queueAttendancePunch({required String userId, required String action, required String branchId, required String deviceId}) async {
+    final id = newId();
+    final at = DateTime.now().toUtc().toIso8601String();
+    await _enqueue(db, 'attendance_punch', id, {'userId': userId, 'action': action, 'at': at, 'branchId': branchId, 'deviceId': deviceId}, key: 'punch:$id');
+    await setSetting('clock_open:$userId', action == 'in' ? at : '');
+  }
+
+  /// When this staff member last timed in on this tablet without timing out.
+  Future<String?> openPunch(String userId) async {
+    final v = await getSetting('clock_open:$userId');
+    return v == null || v.isEmpty ? null : v;
+  }
+
   Future<void> _enqueue(DatabaseExecutor ex, String entity, String entityId, Map<String, Object?> payload, {String? key, int? baseVersion}) => ex.insert('pending_ops', {
         'idempotency_key': key ?? '$entity:$entityId',
         'entity': entity,

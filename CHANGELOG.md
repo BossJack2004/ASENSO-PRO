@@ -2,6 +2,21 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.16.0 - 2026-11-11
+
+### Added
+- Staff system for every business: schedules with branch and station assignment, time in and out, daily time record, leave types and requests, holidays, cash advances, payroll runs, payslips, 13th month pay and monthly SSS, PhilHealth, Pag-IBIG and 1601-C totals.
+- **My work** page on the website for every staff member, cashiers included.
+- **People** section in the dashboard: Team, Schedules, Attendance and DTR, Leave and holidays, Payroll.
+- **My work** tab on the tablet and desktop app. Time in and out works offline through the new `attendance_punch` sync operation. Schedule, DTR, leave, cash advances and payslips open after the staff member enters their PIN again.
+- `POST /api/v1/kiosk/me`: lets a registered device run the self-service `/me` routes as one staff member after a PIN check. Limited to 30 calls per minute per IP.
+- Migration 0010 and permissions `people.manage` and `payroll.manage`.
+- Payroll math in `packages/core/src/payroll.ts` with tests.
+- `docs/guides/staff-and-payroll.md` and preview images. Tests: core 26, API 62.
+
+### Changed
+- The tablet always shows My work, even when the Business Builder layout hides other tabs.
+
 ## 0.15.0 - 2026-11-11
 
 ### Added

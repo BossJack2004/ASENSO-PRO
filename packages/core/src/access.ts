@@ -9,7 +9,7 @@ export interface AccessCard {
   id: string;
   label: string;
   description: string;
-  group: "Selling" | "Cash and shifts" | "Stock" | "Reports" | "Restaurant" | "Bookings" | "Hotel" | "Delivery";
+  group: "Selling" | "Cash and shifts" | "Stock" | "Reports" | "Restaurant" | "Bookings" | "Hotel" | "Delivery" | "People";
   permissions: Permission[];
   /** Shown only when the business has one of these modules. */
   modules?: string[];
@@ -40,6 +40,8 @@ export const ACCESS_CARDS: AccessCard[] = [
   { id: "front_desk", label: "Front desk", description: "Check guests in and out, add folio charges", group: "Hotel", permissions: ["stays.manage"], modules: ["rooms"] },
   { id: "rooms_manage", label: "Set up rooms", description: "Add rooms and change rates", group: "Hotel", permissions: ["rooms.manage"], modules: ["rooms"] },
   { id: "delivery_orders", label: "Delivery orders", description: "Accept and prepare GrabFood and foodpanda orders", group: "Delivery", permissions: ["integrations.orders"], modules: ["delivery_platforms"] },
+  { id: "people", label: "Manage staff", description: "Schedules, attendance fixes, overtime and leave approvals for their branches", group: "People", permissions: ["people.manage"] },
+  { id: "payroll", label: "Run payroll", description: "Salary rates, payroll runs, payslips and cash advances", group: "People", permissions: ["people.manage", "payroll.manage"] },
 ];
 
 export function cardsFor(modules: string[]): AccessCard[] {

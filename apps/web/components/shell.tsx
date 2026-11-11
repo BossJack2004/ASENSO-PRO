@@ -18,7 +18,7 @@ interface NavItem {
 }
 
 const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
-  { group: "", items: [{ href: "/", label: "Overview", any: ["reports.branch"] }] },
+  { group: "", items: [{ href: "/", label: "Overview", any: ["reports.branch"] }, { href: "/me", label: "My work" }] },
   {
     group: "Selling",
     items: [
@@ -48,6 +48,16 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/reports", label: "Reports", any: ["reports.branch"] },
       { href: "/readings", label: "X / Z readings", any: ["readings.x"] },
       { href: "/expenses", label: "Expenses", any: ["expenses.manage"] },
+    ],
+  },
+  {
+    group: "People",
+    items: [
+      { href: "/people", label: "Team", any: ["people.manage"] },
+      { href: "/people/schedule", label: "Schedules", any: ["people.manage"] },
+      { href: "/people/attendance", label: "Attendance & DTR", any: ["people.manage"] },
+      { href: "/people/leave", label: "Leave & holidays", any: ["people.manage"] },
+      { href: "/people/payroll", label: "Payroll", any: ["payroll.manage"] },
     ],
   },
   {
@@ -91,6 +101,7 @@ const TABS: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/pos", label: "Sell", icon: "cart" },
   { href: "/sales", label: "Sales", icon: "receipt" },
+  { href: "/me", label: "My work", icon: "clock" },
   { href: "/tables", label: "Tables", icon: "table" },
   { href: "/appointments", label: "Bookings", icon: "calendar" },
   { href: "/rooms", label: "Rooms", icon: "bed" },
@@ -149,7 +160,10 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     .filter((g) => g.items.length);
   const allowed = new Set(nav.flatMap((g) => g.items.map((i) => i.href)));
   const tabs = TABS.filter((t) => allowed.has(t.href)).slice(0, 4);
-  const isActive = (href: string) => (href === "/" || href === "/provider" ? path === href : path.startsWith(href));
+  const hrefs = nav.flatMap((g) => g.items.map((i) => i.href));
+  // The longest matching link wins, so /people/schedule does not also light up /people.
+  const best = hrefs.filter((h) => path === h || (h !== "/" && h !== "/provider" && path.startsWith(h + "/"))).sort((a, b) => b.length - a.length)[0];
+  const isActive = (href: string) => href === best;
   const current = nav.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? "AsensoPro";
 
   const logout = async () => {

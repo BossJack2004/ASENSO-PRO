@@ -47,6 +47,9 @@ export const PERMISSIONS = [
   "appointments.manage",
   "rooms.manage",
   "stays.manage",
+  // People and payroll (migration 0010)
+  "people.manage",
+  "payroll.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -78,6 +81,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRole, readonly Permission[]> 
     "inventory.adjust",
     "inventory.transfer",
     "employees.manage",
+    "people.manage",
     "pos.sell",
     "pos.discount.apply",
     "pos.discount.override",
