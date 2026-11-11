@@ -5,10 +5,20 @@ import { useApi, qs } from "@/lib/api";
 import { manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Card, PageHeader, Stat, Table } from "@/components/ui";
+import { SetupChecklist } from "@/components/onboarding";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 /** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
 export default function Overview() {
   const { branchId, branches, can } = useMe();
+  const router = useRouter();
+  const biz = useApi("/businesses/me");
+  // Cashiers land on the sell screen; owners and managers see this overview.
+  const cashierOnly = can("pos.sell") && !can("reports.branch") && !can("reports.financial");
+  useEffect(() => {
+    if (cashierOnly) router.replace("/pos");
+  }, [cashierOnly, router]);
   const today = manilaToday();
   const weekAgo = manilaToday(-6);
   const fin = useApi(can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
@@ -25,6 +35,7 @@ export default function Overview() {
   return (
     <div className="space-y-6">
       <PageHeader title="Overview" description={`Today, ${today} (Manila time)${branchId ? ` · ${branchName(branchId)}` : ""}`} />
+      {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
         {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}

@@ -20,7 +20,7 @@ export default function SettingsPage() {
   const save = async () => {
     setError(null);
     try {
-      await api("/businesses/me", { method: "PATCH", body: { name: f.name, contact_number: f.contact_number, address: f.address, tin: f.tin ?? "", receipt_header: f.receipt_header ?? "", receipt_footer: f.receipt_footer ?? "", vat_registered: !!f.vat_registered, sc_pwd_vat_exempt: !!f.sc_pwd_vat_exempt, deployment_mode: f.deployment_mode, enabled_modules: f.enabled_modules } });
+      await api("/businesses/me", { method: "PATCH", body: { name: f.name, contact_number: f.contact_number, address: f.address, tin: f.tin ?? "", receipt_header: f.receipt_header ?? "", receipt_footer: f.receipt_footer ?? "", website: f.website ?? "", vat_registered: !!f.vat_registered, sc_pwd_vat_exempt: !!f.sc_pwd_vat_exempt, deployment_mode: f.deployment_mode, enabled_modules: f.enabled_modules } });
       toast("Saved. Terminals pick this up at their next sync.");
       biz.reload();
     } catch (e) {
@@ -40,6 +40,7 @@ export default function SettingsPage() {
           <Field label="TIN"><Input value={f.tin ?? ""} onChange={set("tin")} /></Field>
           <Field label="Receipt header"><Input value={f.receipt_header ?? ""} onChange={set("receipt_header")} /></Field>
           <Field label="Receipt footer"><Input value={f.receipt_footer ?? ""} onChange={set("receipt_footer")} /></Field>
+          <Field label="Business website (optional)"><Input value={f.website ?? ""} onChange={set("website")} placeholder="https://" /></Field>
         </div>
       </Card>
       <Card title="Tax">

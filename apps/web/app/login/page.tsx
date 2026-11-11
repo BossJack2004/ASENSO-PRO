@@ -59,7 +59,7 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
         <p className="mt-6 text-sm text-stone-600">
-          New business? <Link href="/register" className="text-emerald-800 underline">Create an account</Link>
+          New business? <Link href="/register" className="text-emerald-800 underline">Start a 14-day free trial</Link>
         </p>
       </div>
     </div>

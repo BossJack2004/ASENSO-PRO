@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMe } from "./me";
 import { Select } from "./ui";
+import { TrialBanner } from "@/components/onboarding";
 
 interface NavItem {
   href: string;
@@ -156,7 +157,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{area === "business" && <TrialBanner />}{children}</main>
       </div>
     </div>
   );

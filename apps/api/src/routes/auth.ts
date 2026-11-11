@@ -78,6 +78,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     const deploymentMode = v.oneOf(b, "deploymentMode", DEPLOYMENT_MODES, { optional: true }) ?? "standalone_tablet";
     const licenseKey = v.str(b, "licenseKey", { optional: true });
     const vatRegistered = v.bool(b, "vatRegistered", true);
+    const website = v.str(b, "website", { optional: true, max: 200 });
+    if (website && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(website)) throw badRequest("website must start with http:// or https://");
 
     if (await first(ctx.db, "SELECT id FROM users WHERE email = ?", email)) throw conflict("an account with this email already exists");
 
@@ -107,8 +109,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       stmt(
         ctx.db,
         `INSERT INTO businesses (id, tenant_id, name, owner_name, email, contact_number, address, business_type, timezone, tin,
-           vat_registered, receipt_header, receipt_footer, deployment_mode, enabled_modules, onboarding_step, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           vat_registered, receipt_header, receipt_footer, deployment_mode, enabled_modules, onboarding_step, website, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         uuid(),
         tenantId,
         v.str(b, "businessName", { max: 120 }),
@@ -125,6 +127,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
         deploymentMode,
         JSON.stringify(DEFAULT_MODULES[businessType] ?? []),
         8,
+        website ?? null,
         now,
         now,
       ),

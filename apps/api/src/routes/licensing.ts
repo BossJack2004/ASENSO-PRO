@@ -82,6 +82,59 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     return json({ ...lic, features: JSON.parse(lic.features), usage: used });
   });
 
+  /**
+   * Owner enters a license key bought from Precodes IT Solutions, usually when
+   * the 14-day trial ends. The new key becomes the active license and the old
+   * one is closed, in one batch.
+   */
+  r.post("/api/v1/licenses/activate", async (req, ctx) => {
+    const a = requireTenant(ctx, "subscriptions.manage");
+    const key = v.str(await readJson(req), "licenseKey", { max: 60 }).trim().toUpperCase();
+    const lic = await first<{ id: string; plan_id: string; status: string; tenant_id: string | null; expires_at: string | null }>(ctx.db, "SELECT id, plan_id, status, tenant_id, expires_at FROM license_keys WHERE license_key = ?", key);
+    if (!lic) throw notFound("license key");
+    if (lic.status !== "unused") throw conflict("this license key has already been used");
+    const plan = await first<{ billing_period: string }>(ctx.db, "SELECT billing_period FROM subscription_plans WHERE id = ?", lic.plan_id);
+    const now = nowIso();
+    const days = plan?.billing_period === "yearly" ? 365 : 30;
+    const expires = lic.expires_at ?? new Date(Date.now() + days * 86_400_000).toISOString();
+    const res = await ctx.db.batch([
+      stmt(ctx.db, "UPDATE license_keys SET tenant_id = ?, status = 'active', activated_at = ?, expires_at = ?, updated_at = ? WHERE id = ? AND status = 'unused'", a.tenantId, now, expires, now, lic.id),
+      stmt(ctx.db, "UPDATE license_keys SET status = 'expired', updated_at = ? WHERE tenant_id = ? AND id <> ? AND status = 'active'", now, a.tenantId, lic.id),
+      stmt(ctx.db, "UPDATE subscriptions SET status = 'expired' WHERE tenant_id = ? AND status IN ('trial','active')", a.tenantId),
+      stmt(ctx.db, "INSERT INTO subscriptions (id, tenant_id, plan_id, license_id, status, current_period_start, current_period_end, created_at) VALUES (?,?,?,?, 'active', ?,?,?)", uuid(), a.tenantId, lic.plan_id, lic.id, now, expires, now),
+      auditStmt(ctx, "license.activated", { tenantId: a.tenantId, type: "license", id: lic.id }),
+    ]);
+    if ((res[0].meta.changes ?? 0) === 0) throw conflict("this license key has already been used");
+    return json(await currentLicense(ctx, a.tenantId));
+  });
+
+  /** Trial countdown and the setup checklist shown on the owner's first screen. */
+  r.get("/api/v1/onboarding", async (_req, ctx) => {
+    const a = requireTenant(ctx);
+    const lic = await currentLicense(ctx, a.tenantId);
+    const c = await first<Record<string, number>>(
+      ctx.db,
+      `SELECT (SELECT COUNT(*) FROM products WHERE tenant_id = ?1 AND archived_at IS NULL) AS products,
+              (SELECT COUNT(*) FROM users WHERE tenant_id = ?1 AND status = 'active') AS users,
+              (SELECT COUNT(*) FROM tables WHERE tenant_id = ?1 AND archived_at IS NULL) AS tables,
+              (SELECT COUNT(*) FROM rooms WHERE tenant_id = ?1) AS rooms,
+              (SELECT COUNT(*) FROM registered_devices WHERE tenant_id = ?1 AND status = 'active') AS devices,
+              (SELECT COUNT(*) FROM sales WHERE tenant_id = ?1) AS sales`,
+      a.tenantId,
+    );
+    const trial = lic.plan_code === "trial";
+    const endsAt = Date.parse(lic.expires_at) + lic.renewal_grace_days * 86_400_000;
+    return json({
+      plan: lic.plan_code,
+      trial,
+      status: lic.status,
+      expiresAt: lic.expires_at,
+      daysLeft: Math.max(0, Math.ceil((endsAt - Date.now()) / 86_400_000)),
+      locked: lic.status !== "active" || endsAt < Date.now(),
+      counts: c,
+    });
+  });
+
   r.get("/api/v1/subscriptions/current", async (_req, ctx) => {
     const a = requireTenant(ctx, "subscriptions.manage");
     return json(

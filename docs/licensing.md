@@ -65,3 +65,12 @@ Restricted mode blocks new sales only. The device keeps every record, can show h
 ## Device clocks
 
 A device could set its clock back to stay in "full" mode. Two things limit that: the server rejects sales whose `localCreatedAt` is after the license stopped allowing sales, and `serverTime` from each heartbeat lets the app detect a clock that has moved backwards (the app should refuse to sell if `now` is earlier than the last server time it saw).
+
+## Sign-up, trial and activation
+
+1. The website (asensopro.com) links to **Start free trial** and **Log in** on app.asensopro.com.
+2. Sign-up asks four things in order: who you are (owner or staff), the type of business, business details including whether the business has its own website, and the owner's login. Staff are told to ask the owner for a login, because staff accounts are created in Staff.
+3. The account starts on the `trial` plan for 14 days. Migration 0006 sets the trial's renewal grace to 0, so selling stops on day 14.
+4. Every business page shows the days left. After the trial, a red banner says selling is paused. Records and reports stay readable.
+5. The owner enters a key in Subscription (`POST /api/v1/licenses/activate`). The key must be `unused`. The old license and subscription are marked expired and the new ones become active in one batch.
+6. After login, cashiers go straight to the sell screen. Owners and managers see the overview with a setup checklist that depends on the business type (tables for restaurants, rooms for hotels, appointments for salons, batches for pharmacies).
