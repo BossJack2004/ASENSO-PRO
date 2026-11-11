@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/asensopro-logo-full.png" alt="AsensoPro, Sell Manage Grow" width="200"></p>
+
 # AsensoPro
 
 AsensoPro is a point of sale and business management platform built and maintained by **Precodes IT Solutions**. It runs retail stores, restaurants, cafes, salons, pharmacies and hotels from one system.
@@ -95,6 +97,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/brand.md](docs/brand.md) | Logo files, colors, tagline and where each asset is used |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release, newest first |
 | [docs/guides/products-and-stock.md](docs/guides/products-and-stock.md) | For owners: importing products, photos, sizes and add-ons, receiving deliveries, counting stock, examples by business type |
 | [docs/guides/industry-modules.md](docs/guides/industry-modules.md) | For owners: tables, kitchen tickets, split bills, salon bookings, pharmacy batches and Rx, hotel stays |
