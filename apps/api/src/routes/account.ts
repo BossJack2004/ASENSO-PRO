@@ -3,6 +3,7 @@ import { badRequest, conflict, forbidden, json, readJson, unauthorized, v, type 
 import { b64, hashPassword, hmacHex, randomToken, sha256Hex, timingSafeEqual, unb64 } from "../crypto.js";
 import { auditStmt, type Ctx } from "../context.js";
 import { outbound, setting } from "../settings.js";
+import { checkLoginPlace } from "./business-link.js";
 import { sendEmail, sendLater } from "../email.js";
 import { issueSession } from "./auth.js";
 
@@ -47,8 +48,10 @@ export function registerAccountRoutes(r: Router<Ctx>) {
   r.get("/api/v1/auth/google/url", async (req, ctx) => {
     const clientId = await setting(ctx, "google.client_id");
     if (!clientId) throw badRequest("Google sign-in is not set up");
-    const next = new URL(req.url).searchParams.get("next") ?? "/";
-    const state = await sign(ctx, { n: randomToken(12), next: next.startsWith("/") && !next.startsWith("//") ? next : "/", exp: Date.now() + 10 * 60_000 });
+    const q0 = new URL(req.url).searchParams;
+    const next = q0.get("next") ?? "/";
+    const business = (q0.get("business") ?? "").toLowerCase().slice(0, 60) || undefined;
+    const state = await sign(ctx, { n: randomToken(12), next: next.startsWith("/") && !next.startsWith("//") ? next : "/", business, exp: Date.now() + 10 * 60_000 });
     const q = new URLSearchParams({ client_id: clientId, redirect_uri: await googleRedirectUri(ctx), response_type: "code", scope: "openid email profile", state, prompt: "select_account" });
     return json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` });
   });
@@ -60,7 +63,7 @@ export function registerAccountRoutes(r: Router<Ctx>) {
    */
   r.post("/api/v1/auth/google", async (req, ctx) => {
     const b = await readJson(req);
-    const state = await verifySigned<{ next: string; exp: number }>(ctx, v.str(b, "state", { max: 600 }));
+    const state = await verifySigned<{ next: string; business?: string; exp: number }>(ctx, v.str(b, "state", { max: 600 }));
     if (!state) throw unauthorized("sign-in link expired; try again");
     const clientId = await setting(ctx, "google.client_id");
     const secret = await setting(ctx, "google.client_secret");
@@ -85,6 +88,7 @@ export function registerAccountRoutes(r: Router<Ctx>) {
     }
     if (!user.tenant_id) throw forbidden("Precodes staff sign in with email, password and authenticator code");
     if (user.status !== "active") throw unauthorized("account is disabled");
+    await checkLoginPlace(ctx, user, state.business ?? null);
     if (user.google_sub && user.google_sub !== claims.sub) throw conflict("this email is linked to a different Google account");
     if (!user.google_sub) {
       await ctx.db.batch([

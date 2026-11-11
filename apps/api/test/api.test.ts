@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { verifyLicense } from "@precodes/core";
-import { makeEnv, client } from "./setup.ts";
+import { makeEnv, client, slugOf } from "./setup.ts";
 import worker from "../src/index.ts";
 import { hmacHex } from "../src/crypto.ts";
 import { totpAt } from "../src/totp.ts";
@@ -247,7 +247,7 @@ test("staff roles: cashier is limited, manager approves by PIN", async () => {
   const over = await call("POST", "/api/v1/users", { email: "extra@nena.ph", fullName: "Extra", password: "extra-pass-1", roleId: cashierRole, branchIds: [biz.branchId] }, T);
   assert.equal(over.status, 403, "plan user limit enforced");
 
-  const login = await call("POST", "/api/v1/auth/login", { email: "cashier@nena.ph", password: "cashier-pass-1" });
+  const login = await call("POST", "/api/v1/auth/login", { email: "cashier@nena.ph", password: "cashier-pass-1", business: slugOf(d1, "cashier@nena.ph") });
   assert.equal(login.status, 200);
   cashierToken = login.data.accessToken;
 
@@ -518,8 +518,8 @@ test("refresh tokens rotate and reuse is rejected", async () => {
 });
 
 test("login lockout after repeated failures", async () => {
-  for (let i = 0; i < 5; i++) await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "wrong" });
-  const r = await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "manager-pass-1" });
+  for (let i = 0; i < 5; i++) await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "wrong", business: slugOf(d1, "mgr@nena.ph") });
+  const r = await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "manager-pass-1", business: slugOf(d1, "mgr@nena.ph") });
   assert.equal(r.status, 401);
   assert.match(r.data.error.message, /too many/);
 });

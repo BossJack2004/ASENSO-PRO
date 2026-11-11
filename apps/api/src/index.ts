@@ -22,6 +22,7 @@ import { registerBuilderRoutes } from "./routes/builder.js";
 import { registerPeopleRoutes } from "./routes/people.js";
 import { registerKioskRoutes } from "./routes/kiosk.js";
 import { registerStaffPasswordRoutes } from "./routes/org.js";
+import { registerBusinessLinkRoutes } from "./routes/business-link.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -43,6 +44,7 @@ registerPlatformRoutes(router);
 registerBuilderRoutes(router);
 registerPeopleRoutes(router);
 registerStaffPasswordRoutes(router);
+registerBusinessLinkRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 
@@ -50,6 +52,7 @@ registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 const LIMITS: [RegExp, number][] = [
   [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap|google)$/, 20],
   [/^\/api\/v1\/auth\/password\//, 5],
+  [/^\/api\/v1\/public\//, 120],
   // PIN guesses on a shared tablet.
   [/^\/api\/v1\/kiosk\//, 30],
   [/^\/api\/v1\/billing\/webhooks\//, 120],

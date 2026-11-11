@@ -47,6 +47,7 @@ export function TrialBanner() {
 const COMMON = [
   { key: "products", label: "Add your products or services", href: "/products", done: (c: Record<string, number>) => c.products > 0 },
   { key: "staff", label: "Add a cashier or staff login", href: "/staff", done: (c: Record<string, number>) => c.users > 1 },
+  { key: "look", label: "Add your logo and share your staff login link", href: "/settings", done: () => false },
   { key: "device", label: "Connect your tablet or open the web POS", href: "/downloads", done: (c: Record<string, number>) => c.devices > 0 },
 ];
 const BY_TYPE: Record<string, { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean }[]> = {

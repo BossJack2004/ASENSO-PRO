@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "../crypto.js";
 import { emailConfigured, sendEmail, sendLater } from "../email.js";
 import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt, type Auth } from "../context.js";
 import { currentLicense } from "./licensing.js";
+import { businessLoginUrl } from "./business-link.js";
 
 export function registerOrgRoutes(r: Router<Ctx>) {
   // Business profile and settings ------------------------------------------
@@ -316,7 +317,7 @@ export function registerStaffPasswordRoutes(r: Router<Ctx>): void {
     const send = v.bool(b, "sendEmail", true) && (await emailConfigured(ctx));
     if (send) {
       const info = await inviteInfo(ctx, a, p.id, null);
-      await sendLater(ctx, sendEmail(ctx, { to: target.email, toName: target.full_name, tenantId: a.tenantId, template: "staff_password", data: { name: target.full_name, email: target.email, tempPassword: password, business: info.business, by: info.by } }));
+      await sendLater(ctx, sendEmail(ctx, { to: target.email, toName: target.full_name, tenantId: a.tenantId, template: "staff_password", data: { name: target.full_name, email: target.email, tempPassword: password, business: info.business, by: info.by, loginUrl: info.loginUrl } }));
     }
     return json({ tempPassword: given ? undefined : password, emailed: send });
   });
@@ -353,7 +354,7 @@ async function inviteInfo(ctx: Ctx, a: Auth & { tenantId: string }, userId: stri
     roleId ? first<{ name: string }>(ctx.db, "SELECT name FROM roles WHERE id = ?", roleId) : first<{ name: string }>(ctx.db, "SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?", userId),
     all<{ name: string }>(ctx.db, "SELECT b.name FROM user_branch_assignments ub JOIN branches b ON b.id = ub.branch_id WHERE ub.user_id = ?", userId),
   ]);
-  return { business: biz?.name ?? "your workplace", by: by?.full_name ?? "Your employer", role: role?.name ?? "Staff", branches: branches.map((x) => x.name).join(", ") || "Main" };
+  return { business: biz?.name ?? "your workplace", by: by?.full_name ?? "Your employer", role: role?.name ?? "Staff", branches: branches.map((x) => x.name).join(", ") || "Main", loginUrl: await businessLoginUrl(ctx, a.tenantId) };
 }
 
 async function accessTarget(ctx: Ctx, a: Auth & { tenantId: string }, userId: string) {

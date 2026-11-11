@@ -4,12 +4,15 @@ import { NextResponse, type NextRequest } from "next/server";
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const open = ["/login", "/register", "/forgot", "/reset", "/api/", "/_next"];
-  if (open.some((p) => pathname.startsWith(p)) || /\.(png|ico|svg|webmanifest)$/.test(pathname)) {
+  // A business's own staff login page: /<business>/login.
+  if (open.some((p) => pathname.startsWith(p)) || /^\/[a-z0-9-]{3,40}\/login\/?$/.test(pathname) || /\.(png|ico|svg|webmanifest)$/.test(pathname)) {
     return NextResponse.next();
   }
   if (!req.cookies.get("pc_refresh")) {
     const url = req.nextUrl.clone();
-    url.pathname = "/login";
+    // Staff go back to their business login page; everyone else to the main one.
+    const biz = req.cookies.get("ap_biz")?.value;
+    url.pathname = biz && /^[a-z0-9-]{3,40}$/.test(biz) ? `/${biz}/login` : "/login";
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }

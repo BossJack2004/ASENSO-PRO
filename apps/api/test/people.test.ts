@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, client } from "./setup.ts";
+import { makeEnv, client, slugOf } from "./setup.ts";
 
 const { env, d1 } = await makeEnv();
 const call = client(env);
@@ -17,7 +17,7 @@ const role = (r: string) => roles.data.find((x: any) => x.system_role === r).id;
 const mk = async (email: string, r: string) => {
   const c = await call("POST", "/api/v1/users", { email, fullName: email.split("@")[0], password: "staff-pass-123", roleId: role(r), branchIds: [branchId], pin: "1234" }, T);
   assert.equal(c.status, 201, JSON.stringify(c.data));
-  const l = await call("POST", "/api/v1/auth/login", { email, password: "staff-pass-123" });
+  const l = await call("POST", "/api/v1/auth/login", { email, password: "staff-pass-123", business: slugOf(d1, email) });
   return { id: c.data.id as string, token: l.data.accessToken as string };
 };
 const cashier = await mk("ana@people.ph", "cashier");
@@ -182,7 +182,7 @@ test("owner makes an account with a temporary password; staff must change it; ow
   assert.equal(c.status, 201, JSON.stringify(c.data));
   const temp = c.data.tempPassword as string;
   assert.match(temp, /^[A-Z][a-z]+-\d{4}-[a-z]+$/);
-  const l = await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: temp });
+  const l = await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: temp, business: slugOf(d1, "temp@people.ph") });
   assert.equal(l.status, 200);
   const S = l.data.accessToken as string;
   assert.equal((await call("GET", "/api/v1/auth/me", undefined, S)).data.mustChangePassword, true);
@@ -196,7 +196,43 @@ test("owner makes an account with a temporary password; staff must change it; ow
   const reset = await call("POST", `/api/v1/users/${c.data.id}/password`, {}, T);
   assert.equal(reset.status, 200);
   assert.equal((await call("GET", "/api/v1/auth/me", undefined, S)).status, 401);
-  assert.equal((await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: reset.data.tempPassword })).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: reset.data.tempPassword, business: slugOf(d1, "temp@people.ph") })).status, 200);
   // A manager cannot reset another manager.
   assert.equal((await call("POST", `/api/v1/users/${manager.id}/password`, {}, manager.token)).status, 400);
+});
+
+test("business login link: staff only there, owner both, links can be renamed", async () => {
+  const link = await call("GET", "/api/v1/business/link", undefined, T);
+  assert.equal(link.data.slug, "people-test");
+  assert.match(link.data.loginUrl, /\/people-test\/login$/);
+  const pub = await call("GET", "/api/v1/public/business/people-test");
+  assert.equal(pub.data.name, "People Test");
+  // Staff at the main login are sent to their link; with the link they get in.
+  const main = await call("POST", "/api/v1/auth/login", { email: "ana@people.ph", password: "staff-pass-123" });
+  assert.equal(main.status, 403);
+  assert.equal(main.data.error.code, "use_business_link");
+  assert.equal(main.data.error.details.loginPath, "/people-test/login");
+  // Another business's link looks like a wrong password.
+  const other = await call("POST", "/api/v1/auth/register", { email: "o@other.ph", password: "other-owner-1", businessName: "Other Shop", ownerName: "O", contactNumber: "1", address: "QC", businessType: "retail" });
+  assert.equal(other.data.slug, "other-shop");
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "ana@people.ph", password: "staff-pass-123", business: "other-shop" })).status, 401);
+  // The owner may use either.
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "owner@people.ph", password: "people-owner-1" })).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "owner@people.ph", password: "people-owner-1", business: "people-test" })).status, 200);
+  // Rename: taken and reserved names are refused, the old link still works.
+  assert.equal((await call("PUT", "/api/v1/business/link", { slug: "other-shop" }, T)).status, 409);
+  assert.equal((await call("PUT", "/api/v1/business/link", { slug: "login" }, T)).status, 400);
+  assert.equal((await call("PUT", "/api/v1/business/link", { slug: "lugawan" }, manager.token)).status, 403);
+  assert.equal((await call("PUT", "/api/v1/business/link", { slug: "lugawan" }, T)).status, 200);
+  const moved = await call("GET", "/api/v1/public/business/people-test");
+  assert.equal(moved.data.slug, "lugawan");
+  assert.equal(moved.data.moved, true);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "ana@people.ph", password: "staff-pass-123", business: "people-test" })).status, 200);
+  // Owner's own look; too-light colors are refused; Precodes can lock it.
+  assert.equal((await call("PUT", "/api/v1/business/brand", { brand: { primary: "#FFF3B0" } }, T)).status, 400);
+  assert.equal((await call("PUT", "/api/v1/business/brand", { brand: { displayName: "Lugawan ni Lola", primary: "#7A1F2B", accent: "#E8A33D" } }, T)).status, 200);
+  assert.equal((await call("GET", "/api/v1/public/business/lugawan")).data.name, "Lugawan ni Lola");
+  d1.db.exec(`UPDATE businesses SET brand_locked = 1 WHERE slug = 'lugawan'`);
+  assert.equal((await call("PUT", "/api/v1/business/brand", { brand: { primary: "#02205F" } }, T)).status, 403);
+  d1.db.exec(`UPDATE businesses SET brand_locked = 0 WHERE slug = 'lugawan'`);
 });

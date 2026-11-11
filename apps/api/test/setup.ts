@@ -119,3 +119,9 @@ export function client(env: Env) {
     return { status: res.status, data };
   };
 }
+
+/** The login link name of the business a user belongs to, for staff sign-in in tests. */
+export function slugOf(d1: { db: { prepare(sql: string): { get(...a: unknown[]): unknown } } }, email: string): string {
+  const row = d1.db.prepare("SELECT b.slug FROM users u JOIN businesses b ON b.tenant_id = u.tenant_id WHERE u.email = ?").get(email) as { slug: string } | undefined;
+  return row?.slug ?? "";
+}

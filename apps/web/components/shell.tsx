@@ -169,7 +169,8 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    // The middleware sends staff back to their business login page.
+    window.location.href = "/";
   };
 
   const role = isProvider ? "Precodes admin" : me.isOwner ? "Owner" : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
