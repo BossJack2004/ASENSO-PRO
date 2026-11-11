@@ -2,6 +2,22 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.20.0 - 2026-11-11
+
+### Changed
+- Site hero now presents AsensoPro as one account for the whole business: "Run your whole business from one app." It lists point of sale, stock, bookings, staff and payroll, expenses and BIR tax estimates.
+- The hero receipt is now a sample invoice in the BIR layout: seller name, address, VAT REG TIN, MIN and serial number at the top, the word INVOICE, invoice number, VAT breakdown, senior and PWD fields, buyer fields, and the POS provider block at the bottom (AsensoPro by Precodes IT Solutions, TIN, accreditation number and dates, PTU number). Provider TIN, accreditation and PTU values are placeholders until the BIR issues them, and the caption says so.
+- A CSS 3D receipt printer prints the invoice on load, with a "Print it again" button. Only `transform` is animated, so it runs on the compositor. Reduced motion shows the finished receipt.
+- Sticky header, Features link in the nav.
+
+### Added
+- "Seven jobs you now do in one place" section (`#features`): tabs for Sell, Stock, Bookings, Staff and payroll, Money, Taxes and Your own brand, each with a short list and a small screen mock. Tabs scroll sideways on phones and work with arrow keys.
+- Business table rows for construction supply and hardware, and for other business types.
+- FAQ answers about the accountant and about staff seeing their own schedule and payslip. The BIR accreditation answer still says "Not yet".
+
+### Fixed
+- The hero had no side padding on phones.
+
 ## 0.19.0 - 2026-11-11
 
 ### Added
