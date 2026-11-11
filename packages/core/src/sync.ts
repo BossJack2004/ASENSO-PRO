@@ -24,9 +24,13 @@ export type EntityKind =
   | "expense"
   | "customer"
   | "product"
-  | "product_options";
+  | "product_options"
+  | "table"
+  | "kitchen_ticket"
+  | "kitchen_ticket_status";
 
 export const APPEND_ONLY: ReadonlySet<EntityKind> = new Set([
+  "kitchen_ticket",
   "sale",
   "refund",
   "void",

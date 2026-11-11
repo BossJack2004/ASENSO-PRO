@@ -16,12 +16,12 @@ const DEPLOYMENT_MODES = ["standalone_tablet", "tablet_with_printer", "desktop",
 /** Industry modules turned on by default for each business type (PRD section 15). */
 const DEFAULT_MODULES: Record<string, string[]> = {
   grocery: ["barcode", "bulk_pricing", "purchasing"],
-  cafe: ["variants", "modifiers", "recipes", "order_queue"],
+  cafe: ["variants", "modifiers", "recipes", "order_queue", "kitchen_tickets"],
   restaurant: ["tables", "kitchen_tickets", "modifiers", "split_bill"],
   retail: ["barcode", "variants", "transfers"],
   fast_food: ["combos", "kitchen_tickets", "pickup_numbers"],
-  salon: [],
-  hotel: [],
+  salon: ["appointments"],
+  hotel: ["rooms"],
   pharmacy: ["batches", "expiry"],
   other: [],
 };

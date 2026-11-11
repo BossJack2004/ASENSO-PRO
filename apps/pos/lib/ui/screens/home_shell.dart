@@ -6,6 +6,8 @@ import '../../core/rules.dart';
 import '../../sync/sync_service.dart';
 import 'history_screen.dart';
 import 'inventory_screen.dart';
+import 'kitchen_screen.dart';
+import 'tables_screen.dart';
 import 'pos_screen.dart';
 import 'products_screen.dart';
 import 'reports_screen.dart';
@@ -17,11 +19,15 @@ class _Dest {
   final IconData icon;
   final String? permission;
   final Widget Function() build;
-  const _Dest(this.label, this.icon, this.permission, this.build);
+  /// Shown only when the business has one of these modules.
+  final List<String>? modules;
+  const _Dest(this.label, this.icon, this.permission, this.build, [this.modules]);
 }
 
 final _all = <_Dest>[
+  _Dest('Tables', Icons.table_restaurant, 'tables.serve', () => const TablesScreen(), ['tables']),
   _Dest('Sell', Icons.point_of_sale, 'pos.sell', () => const PosScreen()),
+  _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', () => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
   _Dest('Sales', Icons.receipt_long, null, () => const HistoryScreen()),
   _Dest('Shift', Icons.payments_outlined, 'shifts.operate', () => const ShiftScreen()),
   _Dest('Products', Icons.inventory_2_outlined, 'products.manage', () => const ProductsScreen()),
@@ -43,7 +49,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final sync = context.watch<SyncService>();
-    final dests = _all.where((d) => d.permission == null || app.can(d.permission!)).toList();
+    final dests = _all.where((d) => (d.permission == null || app.can(d.permission!)) && (d.modules == null || d.modules!.any(app.business!.has))).toList();
     if (index >= dests.length) index = 0;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final lic = sync.license;

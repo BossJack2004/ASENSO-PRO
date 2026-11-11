@@ -23,6 +23,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final amount = TextEditingController();
   final reference = TextEditingController();
   final last4 = TextEditingController();
+  final rx = TextEditingController();
   bool saving = false;
 
   int get tendered => payments.fold(0, (a, p) => a + p.amount);
@@ -53,7 +54,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Future<void> _complete() async {
     setState(() => saving = true);
     try {
-      final receipt = await context.read<AppState>().checkout(payments);
+      final receipt = await context.read<AppState>().checkout(payments, rxReference: rx.text.trim().isEmpty ? null : rx.text.trim());
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ReceiptScreen(receipt: receipt, justSold: true)));
     } on ArgumentError catch (e) {
@@ -71,6 +72,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(padding: const EdgeInsets.all(24), children: [
+            if (context.read<AppState>().needsRx) ...[
+              TextField(controller: rx, decoration: const InputDecoration(labelText: 'Prescription reference', helperText: 'Doctor, PRC number and Rx date. Required for prescription medicine.')),
+              const SizedBox(height: 16),
+            ],
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final m in paymentMethods.where((m) => m != 'other'))
                 ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => setState(() => method = m)),

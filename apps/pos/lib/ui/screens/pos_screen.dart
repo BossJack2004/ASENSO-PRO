@@ -273,8 +273,10 @@ class CartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final restricted = context.watch<SyncService>().license?.mode == LicenseMode.restricted;
-    final t = app.totals;
+    final t = app.payingTotals;
     final tot = t.totals;
+    final split = app.splitLines;
+    final kitchen = app.business!.has('kitchen_tickets') || app.business!.has('order_queue') || app.table != null;
     return Material(
       child: Column(children: [
         Padding(
@@ -294,10 +296,12 @@ class CartPanel extends StatelessWidget {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final it = app.cart[i];
-                    final line = tot?.lines[i];
+                    final payIndex = app.payingItems.indexOf(it);
+                    final line = payIndex >= 0 ? tot?.lines[payIndex] : null;
                     return ListTile(
+                      leading: split == null ? null : Checkbox(value: split.contains(it.lineId), onChanged: (_) => app.toggleSplitLine(it.lineId)),
                       title: Text(it.displayName),
-                      subtitle: Text([formatPHP(it.unitPrice + it.modifierTotal), if (line != null && line.lineDiscount > 0) 'less ${formatPHP(line.lineDiscount)}'].join(' · ')),
+                      subtitle: Text([formatPHP(it.unitPrice + it.modifierTotal), if (line != null && line.lineDiscount > 0) 'less ${formatPHP(line.lineDiscount)}', if (it.sent > 0) '${it.sent.toStringAsFixed(0)} in kitchen'].join(' · ')),
                       onLongPress: app.can('pos.discount.apply') ? () => _discount(context, app, line: it) : null,
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => app.setQuantity(it, it.quantity - 1)),
@@ -324,6 +328,27 @@ class CartPanel extends StatelessWidget {
                           }
                         }, icon: const Icon(Icons.elderly), label: Text(app.scPwd.isEmpty ? 'SC / PWD' : 'SC/PWD ✓ (tap to remove)')),
               if (app.can('pos.hold')) OutlinedButton.icon(onPressed: app.cart.isEmpty ? null : () => _hold(context, app), icon: const Icon(Icons.pause), label: const Text('Hold')),
+              if (kitchen)
+                OutlinedButton.icon(
+                  onPressed: app.cart.isEmpty
+                      ? null
+                      : () async {
+                          final n = await app.sendToKitchen();
+                          if (context.mounted) toast(context, n == null ? 'Everything is already in the kitchen' : 'Sent to kitchen as #$n');
+                        },
+                  icon: const Icon(Icons.soup_kitchen_outlined),
+                  label: const Text('Send to kitchen'),
+                ),
+              if (app.table != null)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await app.saveTable();
+                    if (context.mounted) Navigator.of(context).maybePop();
+                  },
+                  icon: const Icon(Icons.table_restaurant),
+                  label: const Text('Save to table'),
+                ),
+              if (app.cart.length > 1) OutlinedButton.icon(onPressed: app.toggleSplit, icon: const Icon(Icons.call_split), label: Text(split == null ? 'Split bill' : 'Cancel split')),
               TextButton(
                   onPressed: app.cart.isEmpty
                       ? null
@@ -334,6 +359,7 @@ class CartPanel extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             if (t.error != null) Text(t.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            if (split != null) Text(split.isEmpty ? 'Tick the items to pay now' : 'Paying ${split.length} of ${app.cart.length} line(s)'),
             if (tot != null) ...[
               _row('Subtotal', tot.grossSales),
               if (tot.lineDiscounts + tot.orderDiscount > 0) _row('Discounts', -(tot.lineDiscounts + tot.orderDiscount)),

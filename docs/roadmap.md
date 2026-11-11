@@ -19,7 +19,7 @@ Status as of this commit. "API" means the server side exists and is tested unles
 | 12 | Products and inventory | Products, photos, variants, modifiers, recipes, ledger, adjustments, counts, transfers, suppliers, POs, receiving, CSV import | Tablet and dashboard: photos, options, scan-to-receive, CSV import |
 | 13 | Offline and sync | Server protocol done | Device push/pull/heartbeat, restart recovery, retry limit |
 | 14 | GrabFood / foodpanda | Integration layer, inbox, mapping, pricing column, stock, webhooks, retries, mock mode | Production connectors need official API access |
-| 15 | Industry modules | Module flags per business type; tables for restaurant tables and kitchen tickets | Kitchen display, tables, salon, hotel, pharmacy not started |
+| 15 | Industry modules | Restaurant tables, kitchen tickets with pickup numbers, split bills; salon appointments and commissions; pharmacy batches, FEFO and Rx capture; hotel rooms, stays and folios | Tablet has tables and kitchen; salon, pharmacy and hotel screens are web only for now |
 | 16 | Customers | Done (loyalty points column, no earning rules yet) | n/a |
 | 17 | Reports | Sales, product, payment, financial, cashier, inventory, delivery; CSV | Dashboard report page with filters and CSV; PDF export not built |
 | 18 | Expenses | Done, audited | Receipt attachment upload not added |

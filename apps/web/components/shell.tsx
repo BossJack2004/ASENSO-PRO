@@ -11,6 +11,8 @@ interface NavItem {
   label: string;
   /** Shown when the user has any of these. Empty = everyone. */
   any?: string[];
+  /** Shown only when one of these industry modules is on. */
+  module?: string[];
 }
 
 const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
@@ -20,6 +22,10 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/pos", label: "Web POS", any: ["pos.sell"] },
       { href: "/sales", label: "Sales", any: ["sales.view.all", "sales.view.branch", "sales.view.own"] },
+      { href: "/tables", label: "Tables", any: ["tables.serve"], module: ["tables"] },
+      { href: "/kitchen", label: "Kitchen screen", any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
+      { href: "/appointments", label: "Appointments", any: ["appointments.manage"], module: ["appointments"] },
+      { href: "/rooms", label: "Rooms", any: ["stays.manage"], module: ["rooms"] },
       { href: "/orders", label: "Delivery orders", any: ["integrations.orders"] },
       { href: "/shifts", label: "Shifts", any: ["shifts.approve"] },
       { href: "/customers", label: "Customers", any: ["customers.manage"] },
@@ -30,6 +36,7 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/products", label: "Products", any: ["products.manage"] },
       { href: "/inventory", label: "Inventory", any: ["inventory.view"] },
+      { href: "/batches", label: "Batches & expiry", any: ["inventory.view"], module: ["batches", "expiry"] },
       { href: "/purchases", label: "Suppliers & purchases", any: ["purchases.manage", "suppliers.manage"] },
     ],
   },
@@ -76,7 +83,7 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
 ];
 
 export function Shell({ children, area }: { children: ReactNode; area: "business" | "provider" }) {
-  const { me, branches, branchId, setBranchId, isProvider } = useMe();
+  const { me, branches, branchId, setBranchId, isProvider, modules } = useMe();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -91,7 +98,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
   if (!me) return <div className="p-8 text-sm text-stone-500">Loading…</div>;
 
   const nav = (isProvider ? PROVIDER_NAV : BUSINESS_NAV)
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.any || i.any.some((p) => me.permissions.includes(p))) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.any || i.any.some((p) => me.permissions.includes(p))) && (!i.module || i.module.some((m) => modules.includes(m)))) }))
     .filter((g) => g.items.length);
 
   const logout = async () => {

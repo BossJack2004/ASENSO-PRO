@@ -24,6 +24,14 @@ class AppState extends ChangeNotifier {
   String? notes;
   int _line = 0;
 
+  /// Set while serving a table: the table row and its held order id.
+  Map<String, Object?>? table;
+  String? tableOrderId;
+  int? guests;
+
+  /// Lines picked for a split bill; null means pay everything.
+  Set<String>? splitLines;
+
   Future<void> load() async {
     business = await store.business();
     notifyListeners();
@@ -82,6 +90,8 @@ class AppState extends ChangeNotifier {
   }
 
   void setQuantity(CartItem item, double q) {
+    // Items already sent to the kitchen cannot be removed here; void them after billing if needed.
+    if (q < item.sent) return;
     if (q <= 0) {
       cart.remove(item);
       scPwd.removeWhere((c) => c.lineIds?.contains(item.lineId) ?? false);
@@ -122,6 +132,10 @@ class AppState extends ChangeNotifier {
   }
 
   void clearCart() {
+    table = null;
+    tableOrderId = null;
+    guests = null;
+    splitLines = null;
     cart.clear();
     scPwd.clear();
     orderDiscount = null;
@@ -141,12 +155,101 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<SaleReceipt> checkout(List<PaymentInput> payments) async {
-    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(cart), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes);
-    clearCart();
+  /// Items being paid now: the whole cart, or the lines ticked for a split bill.
+  List<CartItem> get payingItems => splitLines == null ? cart : cart.where((c) => splitLines!.contains(c.lineId)).toList();
+
+  ({CartTotals? totals, String? error}) get payingTotals {
+    final items = payingItems;
+    if (items.isEmpty) return (totals: null, error: null);
+    try {
+      return (totals: computeCart([for (final c in items) c.toLine()], orderDiscount: orderDiscount, scPwd: scPwd, cfg: business!.tax), error: null);
+    } on ArgumentError catch (e) {
+      return (totals: null, error: e.message.toString());
+    }
+  }
+
+  bool get needsRx => payingItems.any((c) => c.product.rxRequired);
+
+  void toggleSplit() {
+    splitLines = splitLines == null ? <String>{} : null;
+    notifyListeners();
+  }
+
+  void toggleSplitLine(String lineId) {
+    if (splitLines == null) return;
+    splitLines!.contains(lineId) ? splitLines!.remove(lineId) : splitLines!.add(lineId);
+    notifyListeners();
+  }
+
+  Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
+    final paying = payingItems;
+    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference);
+    final left = cart.where((c) => !paying.contains(c)).toList();
+    if (table != null && tableOrderId != null) {
+      if (left.isEmpty) {
+        await store.cancelHeld(tableOrderId!); // order is paid; the table is free
+      } else {
+        await store.saveTableOrder(tableId: table!['id'] as String, label: table!['label'] as String, items: left, by: staff!, guests: guests, heldId: tableOrderId);
+      }
+    }
+    if (left.isEmpty) {
+      clearCart();
+    } else {
+      cart
+        ..clear()
+        ..addAll(left);
+      splitLines = null;
+      scPwd.clear();
+      orderDiscount = null;
+      notifyListeners();
+    }
     // Fire and forget: the sale is already safe on the device.
     sync.run();
     return r;
+  }
+
+  // Tables and kitchen ----------------------------------------------------------
+
+  Future<void> openTable(Map<String, Object?> t, Map<String, Object?>? order) async {
+    clearCart();
+    table = t;
+    channel = 'dine_in';
+    if (order != null) {
+      tableOrderId = order['id'] as String;
+      guests = order['guests'] as int?;
+      final items = await store.resumeOrder(tableOrderId!);
+      // resumeOrder marks it resumed; the table keeps it until paid, so put it back.
+      for (final i in items) {
+        cart.add(CartItem(lineId: '${++_line}', product: i.product, variant: i.variant, modifiers: i.modifiers, quantity: i.quantity, discount: i.discount, sent: i.sent));
+      }
+      await saveTable();
+    }
+    notifyListeners();
+  }
+
+  Future<void> saveTable() async {
+    if (table == null) return;
+    tableOrderId = await store.saveTableOrder(tableId: table!['id'] as String, label: table!['label'] as String, items: cart, by: staff!, guests: guests, heldId: tableOrderId);
+  }
+
+  /// Sends what has not gone to the kitchen yet. Returns the ticket number, or null if nothing new.
+  Future<int?> sendToKitchen() async {
+    final pending = cart.where((c) => c.quantity > c.sent).toList();
+    if (pending.isEmpty) return null;
+    if (table != null) await saveTable();
+    final n = await store.sendToKitchen(
+      items: [for (final c in pending) (name: c.displayName, quantity: c.quantity - c.sent, modifiers: [for (final m in c.modifiers) m.name])],
+      tableLabel: table?['label'] as String?,
+      channel: channel,
+      sourceId: tableOrderId ?? newId(),
+    );
+    for (final c in pending) {
+      c.sent = c.quantity;
+    }
+    if (table != null) await saveTable();
+    notifyListeners();
+    sync.run();
+    return n;
   }
 
   Future<void> hold(String label) async {

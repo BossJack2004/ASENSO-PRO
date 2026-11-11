@@ -3,7 +3,7 @@
 /// one business, so tenant_id is omitted locally and added by the server.
 library;
 
-const schemaVersion = 2;
+const schemaVersion = 3;
 
 const schemaV1 = <String>[
   '''CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)''',
@@ -152,4 +152,24 @@ const schemaV2 = <String>[
     deleted INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
   )''',
   'CREATE INDEX idx_images_product ON product_images(product_id)',
+];
+
+/// Version 3: restaurant tables, kitchen tickets with daily numbers, pharmacy fields.
+const schemaV3 = <String>[
+  '''CREATE TABLE dining_tables (
+    id TEXT PRIMARY KEY, label TEXT NOT NULL, seats INTEGER NOT NULL DEFAULT 4,
+    sort_order INTEGER NOT NULL DEFAULT 0, archived_at TEXT
+  )''',
+  'ALTER TABLE held_orders ADD COLUMN table_id TEXT',
+  'ALTER TABLE held_orders ADD COLUMN guests INTEGER',
+  '''CREATE TABLE kitchen_tickets (
+    id TEXT PRIMARY KEY, ticket_number INTEGER NOT NULL, status TEXT NOT NULL,
+    table_label TEXT, label TEXT, channel TEXT, items TEXT NOT NULL,
+    business_date TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  )''',
+  'CREATE INDEX idx_kitchen_status ON kitchen_tickets(status, created_at)',
+  'CREATE TABLE daily_counters (business_date TEXT NOT NULL, kind TEXT NOT NULL, last_value INTEGER NOT NULL, PRIMARY KEY (business_date, kind))',
+  'ALTER TABLE products ADD COLUMN rx_required INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE products ADD COLUMN is_service INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE sales ADD COLUMN rx_reference TEXT',
 ];

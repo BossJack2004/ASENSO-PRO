@@ -1,4 +1,6 @@
-// Generates apps/api/migrations/0002_seed.sql from the permission catalogue in packages/core.
+// Generated apps/api/migrations/0002_seed.sql from the permission catalogue at launch.
+// 0002 is applied and must not change: add new permissions in a new migration
+// (see 0005_industry_permissions.sql). This script now writes to stdout only.
 import { writeFileSync } from "node:fs";
 import { PERMISSIONS, PROVIDER_PERMISSIONS } from "../packages/core/src/permissions.ts";
 
@@ -26,5 +28,5 @@ const features: Record<string, string[]> = {
   plan_business_yearly: ["*"],
 };
 for (const [plan, fs] of Object.entries(features)) for (const f of fs) lines.push(`INSERT INTO subscription_features (plan_id, feature) VALUES ('${plan}', '${f}');`);
-writeFileSync(new URL("../apps/api/migrations/0002_seed.sql", import.meta.url), lines.join("\n") + "\n");
-console.log("wrote 0002_seed.sql");
+void writeFileSync;
+console.log(lines.join("\n"));

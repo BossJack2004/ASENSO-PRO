@@ -77,7 +77,7 @@ class LocalStore {
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         final batch = db.batch();
-        for (final s in [...schemaV1, ...schemaV2]) {
+        for (final s in [...schemaV1, ...schemaV2, ...schemaV3]) {
           batch.execute(s);
         }
         await batch.commit(noResult: true);
@@ -85,6 +85,11 @@ class LocalStore {
       onUpgrade: (db, from, to) async {
         if (from < 2) {
           for (final s in schemaV2) {
+            await db.execute(s);
+          }
+        }
+        if (from < 3) {
+          for (final s in schemaV3) {
             await db.execute(s);
           }
         }
@@ -490,7 +495,11 @@ class LocalStore {
     String? customerId,
     String channel = 'takeout',
     String? notes,
+    String? rxReference,
   }) async {
+    if (items.any((i) => i.product.rxRequired) && (rxReference?.trim().isEmpty ?? true)) {
+      throw ArgumentError('enter the prescription reference (doctor, PRC no., Rx date)');
+    }
     final totals = computeCart([for (final i in items) i.toLine()], orderDiscount: orderDiscount, scPwd: scPwd, cfg: business.tax);
     final pay = applyPayments(totals.total, payments);
     final shift = await openShift();
@@ -524,6 +533,7 @@ class LocalStore {
         'order_discount': totals.orderDiscount, 'vatable_sales': totals.vatableSales, 'vat_amount': totals.vatAmount, 'vat_exempt_sales': totals.vatExemptSales,
         'total': totals.total, 'paid': pay.paid, 'change_due': pay.change, 'notes': notes, 'local_created_at': at,
         'receipt': jsonEncode(receipt.toJson()),
+        'rx_reference': rxReference,
       });
       for (var i = 0; i < items.length; i++) {
         final r = totals.lines[i];
@@ -581,6 +591,7 @@ class LocalStore {
         'clientTotal': totals.total,
         'payments': [for (final p in payments) p.toJson()],
         if (notes != null) 'notes': notes,
+        if (rxReference != null) 'rxReference': rxReference,
         '_localCashierId': cashier.id,
       }, key: key);
     });
@@ -695,6 +706,7 @@ class LocalStore {
         modifiers: prod.modifiers.where((m) => modIds.contains(m.id)).toList(),
         quantity: (j['quantity'] as num).toDouble(),
         discount: discountFromJson(j['discount'] as Map<String, dynamic>?),
+        sent: (j['sent'] as num?)?.toDouble() ?? 0,
       ));
     }
     await db.update('held_orders', {'status': 'resumed', 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
@@ -702,6 +714,69 @@ class LocalStore {
   }
 
   Future<void> cancelHeld(String id) => db.update('held_orders', {'status': 'cancelled', 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
+
+  // Restaurant: tables and kitchen -------------------------------------------
+
+  Future<List<Map<String, Object?>>> diningTables() => db.query('dining_tables', where: 'archived_at IS NULL', orderBy: 'sort_order, label');
+
+  Future<void> saveTable(String label, int seats, {String? id}) async {
+    final tid = id ?? newId();
+    await db.transaction((t) async {
+      await t.insert('dining_tables', {'id': tid, 'label': label, 'seats': seats}, conflictAlgorithm: ConflictAlgorithm.replace);
+      await _enqueue(t, 'table', tid, {'label': label, 'seats': seats}, key: 'table:$tid:${DateTime.now().microsecondsSinceEpoch}');
+    });
+  }
+
+  /// Each table with its open order, if any.
+  Future<List<({Map<String, Object?> table, Map<String, Object?>? order})>> tableBoard() async {
+    final tables = await diningTables();
+    final orders = await db.query('held_orders', where: "status = 'held' AND table_id IS NOT NULL");
+    return [for (final t in tables) (table: t, order: orders.where((o) => o['table_id'] == t['id']).firstOrNull)];
+  }
+
+  /// Saves the cart as the table's open order. Returns the held order id.
+  Future<String> saveTableOrder({required String tableId, required String label, required List<CartItem> items, required Staff by, int? guests, String? heldId}) async {
+    final id = heldId ?? newId();
+    await db.insert(
+      'held_orders',
+      {'id': id, 'label': label, 'cart': jsonEncode([for (final i in items) i.toJson()]), 'cashier_id': by.id, 'status': 'held', 'table_id': tableId, 'guests': guests, 'created_at': nowIso(), 'updated_at': nowIso()},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return id;
+  }
+
+  Future<void> moveTableOrder(String heldId, String toTableId) async {
+    final busy = await db.query('held_orders', where: "table_id = ? AND status = 'held'", whereArgs: [toTableId]);
+    if (busy.isNotEmpty) throw StateError('that table already has an order');
+    await db.update('held_orders', {'table_id': toTableId, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [heldId]);
+  }
+
+  /// Creates a kitchen ticket with the next number for today (restarts daily;
+  /// also the pickup number for fast food). Two offline tablets in one branch
+  /// can produce the same number; the ticket ids stay distinct.
+  Future<int> sendToKitchen({required List<({String name, double quantity, List<String> modifiers})> items, String? tableLabel, String? label, required String channel, required String sourceId}) async {
+    final id = newId();
+    final day = manilaDate();
+    late int number;
+    final at = nowIso();
+    await db.transaction((t) async {
+      await t.rawInsert('INSERT INTO daily_counters (business_date, kind, last_value) VALUES (?, ?, 1) ON CONFLICT (business_date, kind) DO UPDATE SET last_value = last_value + 1', [day, 'kitchen']);
+      number = (await t.query('daily_counters', where: 'business_date = ? AND kind = ?', whereArgs: [day, 'kitchen'])).first['last_value'] as int;
+      final itemsJson = [for (final i in items) {'name': i.name, 'quantity': i.quantity, 'modifiers': [for (final m in i.modifiers) {'name': m}]}];
+      await t.insert('kitchen_tickets', {'id': id, 'ticket_number': number, 'status': 'queued', 'table_label': tableLabel, 'label': label, 'channel': channel, 'items': jsonEncode(itemsJson), 'business_date': day, 'created_at': at, 'updated_at': at});
+      await _enqueue(t, 'kitchen_ticket', id, {'sourceType': 'held_order', 'sourceId': sourceId, 'ticketNumber': number, 'tableLabel': tableLabel, 'label': label, 'channel': channel, 'createdAt': at, 'items': itemsJson});
+    });
+    return number;
+  }
+
+  Future<List<Map<String, Object?>>> kitchenQueue() => db.query('kitchen_tickets', where: "status IN ('queued','preparing','ready') AND business_date >= ?", whereArgs: [manilaDate(DateTime.now().subtract(const Duration(days: 1)))], orderBy: 'created_at');
+
+  Future<void> setTicketStatus(String id, String status) async {
+    await db.transaction((t) async {
+      await t.update('kitchen_tickets', {'status': status, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
+      await _enqueue(t, 'kitchen_ticket_status', id, {'status': status}, key: 'kitchen_ticket_status:$id:$status');
+    });
+  }
 
   // Expenses ----------------------------------------------------------------
 
@@ -765,7 +840,7 @@ class LocalStore {
       for (final pr in (data['products'] as List? ?? const []).cast<Map<String, dynamic>>()) {
         if (pendingProducts.contains(pr['id'])) continue;
         await t.insert('products', {
-          for (final k in ['id', 'category_id', 'name', 'sku', 'barcode', 'unit', 'cost_price', 'selling_price', 'track_stock', 'min_stock', 'vat_exempt', 'is_ingredient', 'archived_at', 'version', 'created_at', 'updated_at']) k: pr[k],
+          for (final k in ['id', 'category_id', 'name', 'sku', 'barcode', 'unit', 'cost_price', 'selling_price', 'track_stock', 'min_stock', 'vat_exempt', 'is_ingredient', 'rx_required', 'is_service', 'archived_at', 'version', 'created_at', 'updated_at']) k: pr[k] ?? (k == 'rx_required' || k == 'is_service' ? 0 : null),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       for (final id in (data['deletedProductIds'] as List? ?? const [])) {
@@ -819,6 +894,11 @@ class LocalStore {
         for (final i in (data['inventory'] as List).cast<Map<String, dynamic>>()) {
           await t.insert('cloud_stock', {'product_id': i['product_id'], 'on_hand': i['on_hand'], 'synced_at': at}, conflictAlgorithm: ConflictAlgorithm.replace);
         }
+      }
+      final pendingTables = (await t.rawQuery("SELECT entity_id FROM pending_ops WHERE entity = 'table'")).map((r) => r['entity_id']).toSet();
+      for (final tb in (data['tables'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        if (pendingTables.contains(tb['id'])) continue;
+        await t.insert('dining_tables', {'id': tb['id'], 'label': tb['label'], 'seats': tb['seats'], 'sort_order': tb['sort_order'] ?? 0, 'archived_at': tb['archived_at']}, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await setSetting('pull_cursor', '${data['cursor']}', t);
     });

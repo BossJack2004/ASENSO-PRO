@@ -85,6 +85,46 @@ function sequenceStmt(ctx: Ctx, tenantId: string, deviceId: string, docType: str
   );
 }
 
+/**
+ * Pharmacy first-expiry-first-out. For products with track_batches, a sale's
+ * deduction is split across that branch's batches, earliest expiry first,
+ * skipping expired batches. Whatever is left (no batch recorded, or only
+ * expired stock) stays unbatched so the sale still records; the expiry
+ * report shows the gap.
+ */
+export async function allocateBatches<M extends { productId: string; quantity: number }>(ctx: Ctx, tenantId: string, branchId: string, movements: M[], onDate: string): Promise<(M & { batchId?: string })[]> {
+  const batched = new Set(
+    (await all<{ id: string }>(ctx.db, `SELECT id FROM products WHERE tenant_id = ? AND track_batches = 1 AND id IN (${movements.map(() => "?").join(",") || "''"})`, tenantId, ...movements.map((m) => m.productId))).map((r) => r.id),
+  );
+  const out: (M & { batchId?: string })[] = [];
+  for (const m of movements) {
+    if (!batched.has(m.productId) || m.quantity >= 0) {
+      out.push(m);
+      continue;
+    }
+    const batches = await all<{ id: string; remaining: number }>(
+      ctx.db,
+      `SELECT b.id, COALESCE((SELECT SUM(quantity) FROM inventory_ledger l WHERE l.batch_id = b.id), 0) AS remaining
+         FROM product_batches b WHERE b.tenant_id = ? AND b.branch_id = ? AND b.product_id = ? AND b.expiry_date >= ?
+        ORDER BY b.expiry_date, b.created_at`,
+      tenantId,
+      branchId,
+      m.productId,
+      onDate,
+    );
+    let need = -m.quantity;
+    for (const bt of batches) {
+      if (need <= 1e-9) break;
+      if (bt.remaining <= 1e-9) continue;
+      const take = Math.min(need, bt.remaining);
+      out.push({ ...m, quantity: -take, batchId: bt.id });
+      need -= take;
+    }
+    if (need > 1e-9) out.push({ ...m, quantity: -Math.round(need * 1000) / 1000 });
+  }
+  return out;
+}
+
 export interface SaleResult {
   saleId: string;
   docNumber: string;
@@ -146,14 +186,14 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
   const rawLines = v.arr(b, "lines", { max: 300 });
   if (!rawLines.length) throw badRequest("a sale needs at least one line");
   const productIds = [...new Set(rawLines.map((l) => v.str(l, "productId")))];
-  const products = await all<{ id: string; name: string; cost_price: number; vat_exempt: number }>(
+  const products = await all<{ id: string; name: string; cost_price: number; vat_exempt: number; rx_required: number }>(
     ctx.db,
-    `SELECT id, name, cost_price, vat_exempt FROM products WHERE tenant_id = ? AND id IN (${productIds.map(() => "?").join(",")})`,
+    `SELECT id, name, cost_price, vat_exempt, rx_required FROM products WHERE tenant_id = ? AND id IN (${productIds.map(() => "?").join(",")})`,
     a.tenantId,
     ...productIds,
   );
   const byId = new Map(products.map((p) => [p.id, p]));
-  const lines: (CartLine & { itemId: string; variantId?: string; modifiers: Obj[]; unitCost: number })[] = rawLines.map((l, i) => {
+  const lines: (CartLine & { itemId: string; variantId?: string; modifiers: Obj[]; unitCost: number; staffId?: string })[] = rawLines.map((l, i) => {
     const productId = v.str(l, "productId");
     const p = byId.get(productId);
     if (!p) throw new HttpError(409, "product_not_synced", `product ${productId} is not on the server`);
@@ -174,8 +214,19 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
       discount,
       modifiers,
       unitCost: p.cost_price,
+      staffId: v.str(l, "staffId", { optional: true, max: 100 }),
     };
   });
+  // Pharmacy: prescription medicines need the prescription reference recorded on the sale.
+  const rxReference = v.str(b, "rxReference", { optional: true, max: 200 });
+  if (!rxReference && lines.some((l) => byId.get(l.productId)?.rx_required)) {
+    throw badRequest("this sale has prescription medicine; enter the prescription reference (doctor, PRC no., Rx date)");
+  }
+  const staffIds = [...new Set(lines.map((l) => l.staffId).filter(Boolean))] as string[];
+  if (staffIds.length) {
+    const found = await all<{ id: string }>(ctx.db, `SELECT id FROM users WHERE tenant_id = ? AND id IN (${staffIds.map(() => "?").join(",")})`, a.tenantId, ...staffIds);
+    if (found.length !== staffIds.length) throw badRequest("a line names a staff member who is not in this business");
+  }
 
   const orderDiscount = b.orderDiscount as Discount | undefined;
   if (orderDiscount && !a.permissions.has("pos.discount.apply")) throw forbidden("missing permission pos.discount.apply");
@@ -237,12 +288,13 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
       now,
     ),
   );
+  if (rxReference) s.push(stmt(ctx.db, "UPDATE sales SET rx_reference = ? WHERE id = ?", rxReference, saleId));
   totals.lines.forEach((r, i) => {
     const l = lines[i];
     s.push(
       stmt(
         ctx.db,
-        "INSERT INTO sale_items (id, tenant_id, sale_id, product_id, variant_id, name, quantity, unit_price, unit_cost, modifiers, gross, discount, net) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO sale_items (id, tenant_id, sale_id, product_id, variant_id, name, quantity, unit_price, unit_cost, modifiers, gross, discount, net, staff_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         l.itemId,
         a.tenantId,
         saleId,
@@ -256,6 +308,7 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
         r.gross,
         r.gross - r.net,
         r.net,
+        l.staffId,
       ),
     );
   });
@@ -297,8 +350,7 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
       if (mi) sold.push({ productId: mi.ingredient_id, quantity: mi.ingredient_qty * l.quantity, recipe: [] });
     }
   }
-  const movements = saleMovements(sold, branchId, saleId)
-    .filter((m) => tracked.has(m.productId))
+  const movements = (await allocateBatches(ctx, a.tenantId, branchId, saleMovements(sold, branchId, saleId).filter((m) => tracked.has(m.productId)), localCreatedAt.slice(0, 10)))
     .map((m, i) => ({ ...m, dedupeKey: `sale:${saleId}:${i}`, createdAt: localCreatedAt }));
   s.push(...ledgerStatements(ctx, a.tenantId, movements, { userId: a.userId, deviceId }));
   s.push(sequenceStmt(ctx, a.tenantId, deviceId, "SI", docNumber));
@@ -512,12 +564,12 @@ export function registerSalesRoutes(r: Router<Ctx>) {
     if (sale.status !== "completed") throw conflict("a sale with refunds cannot be voided; refund the remaining items instead");
     const approver = await verifyApprover(ctx, a, "voids.approve", b);
     const reason = v.str(b, "reason", { max: 300 });
-    const ledger = await all<{ product_id: string; quantity: number }>(ctx.db, "SELECT product_id, quantity FROM inventory_ledger WHERE tenant_id = ? AND reference_type = 'sale' AND reference_id = ?", a.tenantId, p.id);
+    const ledger = await all<{ product_id: string; quantity: number; batch_id: string | null }>(ctx.db, "SELECT product_id, quantity, batch_id FROM inventory_ledger WHERE tenant_id = ? AND reference_type = 'sale' AND reference_id = ?", a.tenantId, p.id);
     const cash = await first<{ amount: number }>(ctx.db, "SELECT COALESCE(SUM(amount),0) AS amount FROM cash_movements WHERE type = 'cash_sale' AND reference_id = ?", p.id);
     const s = [
       stmt(ctx.db, "INSERT INTO sale_voids (id, tenant_id, sale_id, reason, requested_by, approved_by, created_at) VALUES (?,?,?,?,?,?,?)", uuid(), a.tenantId, p.id, reason, a.userId, approver, nowIso()),
       stmt(ctx.db, "UPDATE sales SET status = 'voided' WHERE id = ? AND status = 'completed'", p.id),
-      ...ledgerStatements(ctx, a.tenantId, ledger.map((l, i) => ({ productId: l.product_id, branchId: sale.branch_id, quantity: -l.quantity, type: "adjustment" as const, reason: `void ${sale.doc_number}`, referenceType: "void", referenceId: p.id, dedupeKey: `void:${p.id}:${i}` })), { userId: a.userId }),
+      ...ledgerStatements(ctx, a.tenantId, ledger.map((l, i) => ({ productId: l.product_id, branchId: sale.branch_id, quantity: -l.quantity, type: "adjustment" as const, reason: `void ${sale.doc_number}`, referenceType: "void", referenceId: p.id, dedupeKey: `void:${p.id}:${i}`, batchId: l.batch_id ?? undefined })), { userId: a.userId }),
       await journalStmt(ctx, a.tenantId, sale.device_id, "VD", sale.doc_number, { saleId: p.id, reason, approver }),
       auditStmt(ctx, "sale.voided", { type: "sale", id: p.id, after: { reason, approver } }),
     ];
@@ -551,8 +603,9 @@ export function registerSalesRoutes(r: Router<Ctx>) {
     const id = v.str(b, "id", { optional: true }) ?? uuid();
     await stmt(
       ctx.db,
-      `INSERT INTO held_orders (id, tenant_id, branch_id, device_id, cashier_id, label, cart, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?, 'held', ?,?)
-       ON CONFLICT (id) DO UPDATE SET cart = excluded.cart, label = excluded.label, updated_at = excluded.updated_at`,
+      `INSERT INTO held_orders (id, tenant_id, branch_id, device_id, cashier_id, label, cart, status, table_id, guests, created_at, updated_at) VALUES (?,?,?,?,?,?,?, 'held', ?,?,?,?)
+       ON CONFLICT (id) DO UPDATE SET cart = excluded.cart, label = excluded.label, table_id = excluded.table_id, guests = excluded.guests, updated_at = excluded.updated_at
+       WHERE held_orders.tenant_id = excluded.tenant_id AND held_orders.status = 'held'`,
       id,
       a.tenantId,
       branchId,
@@ -560,6 +613,8 @@ export function registerSalesRoutes(r: Router<Ctx>) {
       a.userId,
       v.str(b, "label", { optional: true }),
       JSON.stringify(b.cart ?? {}),
+      v.str(b, "tableId", { optional: true }),
+      v.int(b, "guests", { optional: true, min: 1, max: 100 }),
       nowIso(),
       nowIso(),
     ).run();

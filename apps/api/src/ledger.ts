@@ -13,7 +13,7 @@ import type { Ctx } from "./context.js";
 export function ledgerStatements(
   ctx: Ctx,
   tenantId: string,
-  movements: (Movement & { dedupeKey: string; createdAt?: string })[],
+  movements: (Movement & { dedupeKey: string; createdAt?: string; batchId?: string })[],
   actor: { userId?: string; deviceId?: string },
 ): D1PreparedStatement[] {
   const out: D1PreparedStatement[] = [];
@@ -24,8 +24,8 @@ export function ledgerStatements(
       stmt(
         ctx.db,
         `INSERT OR IGNORE INTO inventory_ledger
-           (id, tenant_id, branch_id, product_id, quantity, movement_type, reason, reference_type, reference_id, user_id, device_id, dedupe_key, created_at, synced_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           (id, tenant_id, branch_id, product_id, quantity, movement_type, reason, reference_type, reference_id, user_id, device_id, dedupe_key, created_at, synced_at, batch_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         uuid(),
         tenantId,
         m.branchId,
@@ -40,6 +40,7 @@ export function ledgerStatements(
         m.dedupeKey,
         m.createdAt ?? nowIso(),
         nowIso(),
+        m.batchId,
       ),
     );
     touched.add(`${m.branchId}|${m.productId}`);

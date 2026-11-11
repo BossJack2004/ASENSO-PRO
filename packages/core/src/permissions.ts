@@ -40,6 +40,13 @@ export const PERMISSIONS = [
   "audit.view",
   "backups.manage",
   "settings.manage",
+  // Industry modules (migration 0005)
+  "tables.manage",
+  "tables.serve",
+  "kitchen.view",
+  "appointments.manage",
+  "rooms.manage",
+  "stays.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -87,6 +94,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRole, readonly Permission[]> 
     "readings.z",
     "receipts.reprint",
     "integrations.orders",
+    "tables.serve",
+    "kitchen.view",
+    "appointments.manage",
+    "stays.manage",
   ],
   cashier: [
     "products.view",
@@ -98,6 +109,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRole, readonly Permission[]> 
     "shifts.operate",
     "customers.manage",
     "readings.x",
+    "tables.serve",
+    "kitchen.view",
+    "appointments.manage",
+    "stays.manage",
   ],
 };
 

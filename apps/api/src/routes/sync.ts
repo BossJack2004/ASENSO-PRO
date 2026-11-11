@@ -6,7 +6,7 @@ import { requireTenant, type Ctx } from "../context.js";
 
 export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
 
-const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options"];
+const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options", "table", "kitchen_ticket", "kitchen_ticket_status"];
 
 /** Which API call replays each offline operation. All validation lives in those routes. */
 function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
@@ -31,6 +31,12 @@ function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string
       return { method: "POST", path: "/api/v1/expenses", body: { ...p, id: op.entityId } };
     case "customer":
       return { method: "POST", path: "/api/v1/customers", body: { ...p, id: op.entityId } };
+    case "table":
+      return { method: "POST", path: "/api/v1/tables", body: { ...p, id: op.entityId } };
+    case "kitchen_ticket":
+      return { method: "POST", path: "/api/v1/kitchen/tickets", body: { ...p, id: op.entityId } };
+    case "kitchen_ticket_status":
+      return { method: "POST", path: `/api/v1/kitchen/tickets/${op.entityId}/status`, body: p };
     case "product_options":
       return { method: "PUT", path: `/api/v1/products/${op.entityId}/options`, body: p };
     case "product":
@@ -52,7 +58,7 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
     const b = await readJson(req);
     const deviceId = v.str(b, "deviceId");
     if (a.deviceId && a.deviceId !== deviceId) throw forbidden("token belongs to another device");
-    const dev = await first<{ status: string }>(ctx.db, "SELECT status FROM registered_devices WHERE id = ? AND tenant_id = ?", deviceId, a.tenantId);
+    const dev = await first<{ status: string; branch_id: string }>(ctx.db, "SELECT status, branch_id FROM registered_devices WHERE id = ? AND tenant_id = ?", deviceId, a.tenantId);
     if (!dev || dev.status !== "active") throw forbidden("device is not registered or has been revoked");
     const ops = v.arr(b, "operations", { max: 100 });
 
@@ -66,7 +72,8 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
         results.push({ idempotencyKey: key, result: "duplicate" });
         continue;
       }
-      const target = route(entity, op, { ...(op.payload as Record<string, unknown>), deviceId });
+      // Operations default to the branch the device is registered to.
+      const target = route(entity, op, { branchId: dev.branch_id, ...(op.payload as Record<string, unknown>), deviceId });
       const inner = new Request(new URL(target.path, req.url), {
         method: target.method,
         headers: { "content-type": "application/json", authorization: req.headers.get("authorization") ?? "" },
@@ -177,6 +184,7 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
     out.images = (await forProducts("product_images")).map((i) => ({ id: (i as { id: string }).id, product_id: (i as { product_id: string }).product_id, sort_order: (i as { sort_order: number }).sort_order }));
     if (branchId) {
       // Last-synced stock for display. Devices do not treat this as authoritative while offline.
+      out.tables = await all(ctx.db, "SELECT id, label, seats, sort_order, archived_at FROM tables WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);
       out.inventory = await all(ctx.db, "SELECT product_id, on_hand, manually_unavailable, hidden_channels, updated_at FROM inventory WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);
       // Staff who can sign in on this branch's terminals with a PIN while offline.
       out.staff = await all(

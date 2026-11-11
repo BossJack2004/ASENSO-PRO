@@ -5,7 +5,7 @@ import { api, useApi } from "@/lib/api";
 import { label } from "@/lib/format";
 import { Button, Card, ErrorText, Field, Input, PageHeader, Select, useToast } from "@/components/ui";
 
-const MODULES = ["barcode", "bulk_pricing", "purchasing", "variants", "modifiers", "recipes", "order_queue", "tables", "kitchen_tickets", "split_bill", "combos", "pickup_numbers", "transfers", "batches", "expiry"];
+const MODULES = ["barcode", "bulk_pricing", "purchasing", "variants", "modifiers", "recipes", "order_queue", "tables", "kitchen_tickets", "split_bill", "combos", "pickup_numbers", "transfers", "batches", "expiry", "appointments", "rooms"];
 
 export default function SettingsPage() {
   const toast = useToast();
