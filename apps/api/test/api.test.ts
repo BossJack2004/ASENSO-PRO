@@ -378,6 +378,48 @@ test("delivery integration in mock mode: inbox, duplicates, signatures, statuses
   assert.ok(!stored.ciphertext.includes("secret-value"), "credentials are encrypted at rest");
 });
 
+test("purchase order: items listed, partial then full receiving updates stock and cost", async () => {
+  const sup = await call("POST", "/api/v1/suppliers", { name: "Bean Supplier" }, T);
+  const po = await call("POST", "/api/v1/purchases", { branchId: biz.branchId, supplierId: sup.data.id, submit: true, items: [{ productId: coffee, quantity: 10, unitCost: 4500 }] }, T);
+  assert.equal(po.status, 201);
+  const items = await call("GET", `/api/v1/purchases/${po.data.id}/items`, undefined, T);
+  assert.equal(items.data[0].product_name, "Iced Coffee");
+  const before = (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data.find((x: any) => x.id === coffee).on_hand;
+  const part = await call("POST", `/api/v1/purchases/${po.data.id}/receive`, { items: [{ itemId: items.data[0].id, quantity: 4 }] }, T);
+  assert.equal(part.data.status, "partially_received");
+  const over = await call("POST", `/api/v1/purchases/${po.data.id}/receive`, { items: [{ itemId: items.data[0].id, quantity: 7 }] }, T);
+  assert.equal(over.status, 400, "cannot receive more than ordered");
+  const rest = await call("POST", `/api/v1/purchases/${po.data.id}/receive`, { items: [{ itemId: items.data[0].id, quantity: 6 }], supplierInvoiceRef: "DR-100" }, T);
+  assert.equal(rest.data.status, "received");
+  const inv = (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data.find((x: any) => x.id === coffee);
+  assert.equal(inv.on_hand, before + 10);
+  assert.equal(inv.cost_price, 4500);
+});
+
+test("stock transfer between branches: listed while in transit, received once", async () => {
+  // The trial plan allows one branch; raise it through the provider-free path by editing the license row directly.
+  d1.db.exec(`UPDATE license_keys SET max_branches = 3 WHERE tenant_id = '${biz.tenantId}'`);
+  const b2 = await call("POST", "/api/v1/branches", { code: "B2", name: "Branch 2" }, T);
+  assert.equal(b2.status, 201, JSON.stringify(b2.data));
+  const x = await call("POST", "/api/v1/inventory/transfers", { fromBranchId: biz.branchId, toBranchId: b2.data.id, items: [{ productId: coffee, quantity: 3 }] }, T);
+  assert.equal(x.status, 201);
+  const incoming = await call("GET", `/api/v1/inventory/transfers?branchId=${b2.data.id}`, undefined, T);
+  assert.equal(incoming.data.length, 1);
+  assert.equal(incoming.data[0].items[0].quantity, 3);
+  assert.equal((await call("POST", `/api/v1/inventory/transfers/${x.data.id}/receive`, {}, T)).status, 200);
+  assert.equal((await call("POST", `/api/v1/inventory/transfers/${x.data.id}/receive`, {}, T)).status, 409, "cannot receive twice");
+  const inv2 = (await call("GET", `/api/v1/inventory?branchId=${b2.data.id}`, undefined, T)).data.find((r: any) => r.id === coffee);
+  assert.equal(inv2.on_hand, 3);
+});
+
+test("cashier with readings.x can list their branch terminals but not register one", async () => {
+  const list = await call("GET", "/api/v1/devices", undefined, cashierToken);
+  assert.equal(list.status, 200);
+  assert.ok(list.data.every((d: any) => d.branch_id === biz.branchId));
+  const reg = await call("POST", "/api/v1/devices", { branchId: biz.branchId, name: "x", platform: "web", hardwareFingerprint: "web-x" }, cashierToken);
+  assert.equal(reg.status, 403);
+});
+
 test("revoking a device ends its sessions", async () => {
   const login = await call("POST", "/api/v1/auth/login", { email: "owner@nena.ph", password: "correct horse battery", deviceId });
   assert.equal(login.status, 200);

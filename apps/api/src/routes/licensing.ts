@@ -1,7 +1,7 @@
 import { signLicense, type LicensePayload, type LicenseStatus } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
-import { assertBranch, auditStmt, requireTenant, type Ctx } from "../context.js";
+import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Ctx } from "../context.js";
 
 export interface LicenseRow {
   id: string;
@@ -141,9 +141,12 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     return json({ deviceId: id, terminalCode: code, licenseToken: await issueLicenseToken(ctx, a.tenantId, id) }, 201);
   });
 
+  /** Owners see every terminal. Staff who run readings see their branches' terminals. */
   r.get("/api/v1/devices", async (_req, ctx) => {
-    const a = requireTenant(ctx, "devices.manage");
-    return json(await all(ctx.db, "SELECT id, branch_id, terminal_code, name, platform, app_version, status, last_seen_at, created_at FROM registered_devices WHERE tenant_id = ? ORDER BY created_at", a.tenantId));
+    const a = requireTenant(ctx);
+    if (!hasAny(a, "devices.manage", "readings.x")) throw forbidden();
+    const f = a.permissions.has("devices.manage") ? { sql: "1=1", params: [] as string[] } : branchFilter(a);
+    return json(await all(ctx.db, `SELECT id, branch_id, terminal_code, name, platform, app_version, status, last_seen_at, created_at FROM registered_devices WHERE tenant_id = ? AND ${f.sql} ORDER BY created_at`, a.tenantId, ...f.params));
   });
 
   /** Called by each device when online: refreshes its offline authorization. */

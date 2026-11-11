@@ -13,3 +13,8 @@ apps/pos/build/
 apps/pos/.flutter-plugins
 apps/pos/.flutter-plugins-dependencies
 apps/pos/pubspec.lock
+
+# Next.js
+apps/web/.next/
+apps/web/.env*.local
+apps/web/next-env.d.ts.bak

@@ -12,7 +12,7 @@ The API suite runs the real Worker (`src/index.ts`) against an in-memory SQLite 
 
 Money allocation and formatting; VAT split; SC full and shared portions; promo not stacking on SC; non-VAT business; weighed quantities; split payments and change; GCash reference and card rules; shift expected cash; ledger sign rules; recipe deduction; license signing, tampering and every evaluation mode; sync decisions and retry limit; external order status ordering and stock timing; document number format; shared fixtures in `packages/core/fixtures/cart-cases.json` still match the engine.
 
-## API suite: `apps/api/test/api.test.ts` (23 tests)
+## API suite: `apps/api/test/api.test.ts` (26 tests)
 
 Mapped to PRD section 33:
 
@@ -24,7 +24,7 @@ Mapped to PRD section 33:
 | 33.1 checkout, payments, discounts | SC sale with GCash + cash change; total mismatch; card rule |
 | 33.1 refunds | manager PIN approval, wrong PIN, over-refund refused |
 | 33.1 shifts | expected cash and discrepancy, approval |
-| 33.1 inventory | stock in, wrong-sign movement, deduction once per sale, recipe deduction, refund return |
+| 33.1 inventory | purchase order partial and full receiving (stock and cost); branch-to-branch transfer received once; stock in, wrong-sign movement, deduction once per sale, recipe deduction, refund return |
 | 33.1 reports | financial report separates gross, discounts, refunds, net; CSV export; X/Z readings |
 | 33.3 offline | standalone tablet upgrade (local category, product, shift, sale and refund in one push); sync push applied → duplicate; stock unchanged on retry; missing dependency retryable and stops the batch; pull snapshot then delta |
 | 33.4 integrations | mock order through webhook path; invalid signature; duplicate webhook; out-of-order merchant status; mock orders do not move stock; credentials encrypted at rest; production mode refused |
@@ -36,4 +36,7 @@ Mapped to PRD section 33:
 - 33.2 Android device tests: `apps/pos/test` has unit and SQLite tests; on-device installation and hardware tests need a real tablet. See [pos-app.md](pos-app.md).
 - 33.6 performance: needs a load script against a deployed staging Worker (planned with k6: 20 terminals pushing 100-op batches, 50k-product catalog pull).
 - Backup upload and download: the R2 path is not exercised in tests (no R2 in the test setup). Add a small in-memory bucket to `setup.ts`.
-- Purchase order receiving and stock transfers have code but no test yet.
+
+## Web dashboards
+
+No browser tests yet. Two scripted checks ran on `apps/web`: every `.ts`/`.tsx` file parses with esbuild, and every API path the pages call matches a route in `apps/api/src/routes`. Playwright tests against a running API are the next step.

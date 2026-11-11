@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { useApi, qs } from "@/lib/api";
+import { manilaToday, peso } from "@/lib/format";
+import { useMe } from "@/components/me";
+import { Badge, Card, PageHeader, Stat, Table } from "@/components/ui";
+
+/** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
+export default function Overview() {
+  const { branchId, branches, can } = useMe();
+  const today = manilaToday();
+  const weekAgo = manilaToday(-6);
+  const fin = useApi(can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
+  const week = useApi<any[]>(`/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}`);
+  const byBranch = useApi<any[]>(branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
+  const lic = useApi("/licenses/current");
+  const orders = useApi<any[]>(can("integrations.orders") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
+  const shifts = useApi<any[]>(can("shifts.approve") ? "/shifts?status=closed" : null);
+
+  const todayRow = week.data?.find((r) => r.bucket === today);
+  const max = Math.max(1, ...(week.data ?? []).map((r) => r.total_sales));
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Overview" description={`Today, ${today} (Manila time)${branchId ? ` · ${branchName(branchId)}` : ""}`} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
+        {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}
+        {fin.data && <Stat label="Estimated profit today" value={peso(fin.data.estimated_profit)} note="Net of VAT, cost of goods and expenses" />}
+        {lic.data && <Stat label="Plan" value={lic.data.plan_code} note={`${lic.data.usage.terminals}/${lic.data.max_terminals} terminals · expires ${String(lic.data.expires_at).slice(0, 10)}`} />}
+      </div>
+
+      <Card title="Last 7 days">
+        <div className="flex h-40 items-end gap-2">
+          {(week.data ?? []).map((r) => (
+            <div key={r.bucket} className="flex flex-1 flex-col items-center gap-1">
+              <div className="w-full rounded-t bg-emerald-700" style={{ height: `${(r.total_sales / max) * 100}%` }} title={peso(r.total_sales)} />
+              <div className="text-xs text-stone-500">{String(r.bucket).slice(5)}</div>
+            </div>
+          ))}
+          {week.data?.length === 0 && <p className="text-sm text-stone-500">No sales in the last 7 days.</p>}
+        </div>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {byBranch.data && (
+          <Card title="Branches today">
+            <Table rows={byBranch.data} columns={[{ key: "bucket", header: "Branch", render: (r) => branchName(r.bucket) }, { key: "transactions", header: "Sales", align: "right" }, { key: "total_sales", header: "Total", align: "right", render: (r) => peso(r.total_sales) }]} />
+          </Card>
+        )}
+        {orders.data && (
+          <Card title="New delivery orders" actions={<Link href="/orders" className="text-sm text-emerald-800 underline">Open inbox</Link>}>
+            <Table rows={orders.data} empty="No new orders" columns={[{ key: "platform", header: "Platform", render: (r) => <>{r.platform} {r.isTest && <Badge tone="warn">test</Badge>}</> }, { key: "short_code", header: "Order" }, { key: "gross_value", header: "Value", align: "right", render: (r) => peso(r.gross_value) }]} />
+          </Card>
+        )}
+        {shifts.data && (
+          <Card title="Shifts waiting for approval" actions={<Link href="/shifts" className="text-sm text-emerald-800 underline">Review</Link>}>
+            <Table rows={shifts.data} empty="None" columns={[{ key: "closed_at", header: "Closed", render: (r) => String(r.closed_at).slice(0, 16).replace("T", " ") }, { key: "discrepancy", header: "Over / short", align: "right", render: (r) => <span className={r.discrepancy < 0 ? "text-red-700" : ""}>{peso(r.discrepancy)}</span> }]} />
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
