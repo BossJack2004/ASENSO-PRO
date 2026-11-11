@@ -14,6 +14,7 @@
 export type SyncStatus = "synced" | "pending" | "syncing" | "failed" | "requires_attention";
 
 export type EntityKind =
+  | "category"
   | "sale"
   | "refund"
   | "void"

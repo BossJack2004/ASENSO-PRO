@@ -1,0 +1,209 @@
+import 'dart:convert';
+
+import '../core/cart.dart';
+
+class Business {
+  final String name;
+  final String address;
+  final String? tin;
+  final String businessType;
+  final bool vatRegistered;
+  final int vatRateBps;
+  final int scPwdDiscountBps;
+  final bool scPwdVatExempt;
+  final String? receiptHeader;
+  final String? receiptFooter;
+  final String terminalCode;
+
+  const Business({
+    required this.name,
+    required this.address,
+    this.tin,
+    required this.businessType,
+    this.vatRegistered = true,
+    this.vatRateBps = 1200,
+    this.scPwdDiscountBps = 2000,
+    this.scPwdVatExempt = true,
+    this.receiptHeader,
+    this.receiptFooter,
+    this.terminalCode = 'T01',
+  });
+
+  TaxConfig get tax => TaxConfig(vatRegistered: vatRegistered, vatRateBps: vatRateBps, scPwdDiscountBps: scPwdDiscountBps, scPwdVatExempt: scPwdVatExempt);
+
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'address': address,
+        'tin': tin,
+        'businessType': businessType,
+        'vatRegistered': vatRegistered,
+        'vatRateBps': vatRateBps,
+        'scPwdDiscountBps': scPwdDiscountBps,
+        'scPwdVatExempt': scPwdVatExempt,
+        'receiptHeader': receiptHeader,
+        'receiptFooter': receiptFooter,
+        'terminalCode': terminalCode,
+      };
+
+  factory Business.fromJson(Map<String, dynamic> j) => Business(
+        name: j['name'] as String,
+        address: j['address'] as String,
+        tin: j['tin'] as String?,
+        businessType: j['businessType'] as String,
+        vatRegistered: j['vatRegistered'] as bool? ?? true,
+        vatRateBps: j['vatRateBps'] as int? ?? 1200,
+        scPwdDiscountBps: j['scPwdDiscountBps'] as int? ?? 2000,
+        scPwdVatExempt: j['scPwdVatExempt'] as bool? ?? true,
+        receiptHeader: j['receiptHeader'] as String?,
+        receiptFooter: j['receiptFooter'] as String?,
+        terminalCode: j['terminalCode'] as String? ?? 'T01',
+      );
+
+  Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode}) => Business(
+        name: name ?? this.name,
+        address: address ?? this.address,
+        tin: tin ?? this.tin,
+        businessType: businessType,
+        vatRegistered: vatRegistered ?? this.vatRegistered,
+        vatRateBps: vatRateBps,
+        scPwdDiscountBps: scPwdDiscountBps,
+        scPwdVatExempt: scPwdVatExempt,
+        receiptHeader: receiptHeader ?? this.receiptHeader,
+        receiptFooter: receiptFooter ?? this.receiptFooter,
+        terminalCode: terminalCode ?? this.terminalCode,
+      );
+}
+
+/// What each local role may do. Mirrors SYSTEM_ROLE_PERMISSIONS in
+/// packages/core/src/permissions.ts for the actions the tablet offers.
+const rolePermissions = <String, Set<String>>{
+  'owner': {'*'},
+  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint'},
+  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x'},
+};
+
+class Staff {
+  final String id;
+  final String? serverId;
+  final String fullName;
+  final String pinHash;
+  final String role;
+  final Set<String> extraPermissions;
+
+  const Staff({required this.id, this.serverId, required this.fullName, required this.pinHash, required this.role, this.extraPermissions = const {}});
+
+  bool can(String permission) {
+    final perms = rolePermissions[role] ?? const {};
+    return perms.contains('*') || perms.contains(permission) || extraPermissions.contains(permission);
+  }
+
+  factory Staff.fromRow(Map<String, Object?> r) => Staff(
+        id: r['id'] as String,
+        serverId: r['server_id'] as String?,
+        fullName: r['full_name'] as String,
+        pinHash: r['pin_hash'] as String,
+        role: r['role'] as String,
+        extraPermissions: (jsonDecode(r['permissions'] as String) as List).cast<String>().toSet(),
+      );
+}
+
+class Category {
+  final String id;
+  final String name;
+  const Category(this.id, this.name);
+}
+
+class Product {
+  final String id;
+  final String? categoryId;
+  final String name;
+  final String? sku;
+  final String? barcode;
+  final String unit;
+  final int costPrice;
+  final int sellingPrice;
+  final bool trackStock;
+  final double minStock;
+  final bool vatExempt;
+  final bool isIngredient;
+  final int version;
+  final List<({String ingredientId, double quantity})> recipe;
+
+  const Product({
+    required this.id,
+    this.categoryId,
+    required this.name,
+    this.sku,
+    this.barcode,
+    this.unit = 'pc',
+    this.costPrice = 0,
+    required this.sellingPrice,
+    this.trackStock = true,
+    this.minStock = 0,
+    this.vatExempt = false,
+    this.isIngredient = false,
+    this.version = 1,
+    this.recipe = const [],
+  });
+
+  factory Product.fromRow(Map<String, Object?> r, [List<({String ingredientId, double quantity})> recipe = const []]) => Product(
+        id: r['id'] as String,
+        categoryId: r['category_id'] as String?,
+        name: r['name'] as String,
+        sku: r['sku'] as String?,
+        barcode: r['barcode'] as String?,
+        unit: r['unit'] as String,
+        costPrice: r['cost_price'] as int,
+        sellingPrice: r['selling_price'] as int,
+        trackStock: r['track_stock'] == 1,
+        minStock: (r['min_stock'] as num).toDouble(),
+        vatExempt: r['vat_exempt'] == 1,
+        isIngredient: r['is_ingredient'] == 1,
+        version: r['version'] as int,
+        recipe: recipe,
+      );
+
+  /// Columns as stored locally and as the API's product endpoints expect.
+  Map<String, Object?> toColumns() => {
+        'category_id': categoryId,
+        'name': name,
+        'sku': sku,
+        'barcode': barcode,
+        'unit': unit,
+        'cost_price': costPrice,
+        'selling_price': sellingPrice,
+        'track_stock': trackStock ? 1 : 0,
+        'min_stock': minStock,
+        'vat_exempt': vatExempt ? 1 : 0,
+        'is_ingredient': isIngredient ? 1 : 0,
+      };
+}
+
+class Customer {
+  final String id;
+  final String name;
+  final String? contactNumber;
+  final String? scPwdType;
+  final String? scPwdId;
+  const Customer({required this.id, required this.name, this.contactNumber, this.scPwdType, this.scPwdId});
+
+  factory Customer.fromRow(Map<String, Object?> r) => Customer(id: r['id'] as String, name: r['name'] as String, contactNumber: r['contact_number'] as String?, scPwdType: r['sc_pwd_type'] as String?, scPwdId: r['sc_pwd_id'] as String?);
+}
+
+/// One line in the cart before checkout.
+class CartItem {
+  final String lineId;
+  final Product product;
+  double quantity;
+  Discount? discount;
+  CartItem({required this.lineId, required this.product, this.quantity = 1, this.discount});
+
+  CartLine toLine() => CartLine(lineId: lineId, productId: product.id, name: product.name, unitPrice: product.sellingPrice, quantity: quantity, vatExempt: product.vatExempt, discount: discount);
+
+  Map<String, Object?> toJson() => {'lineId': lineId, 'productId': product.id, 'quantity': quantity, 'discount': discount?.toJson()};
+}
+
+Discount? discountFromJson(Map<String, dynamic>? j) {
+  if (j == null) return null;
+  return j['kind'] == 'percent' ? PercentDiscount(j['bps'] as int, reason: j['reason'] as String?) : FixedDiscount(j['amount'] as int, reason: j['reason'] as String?);
+}

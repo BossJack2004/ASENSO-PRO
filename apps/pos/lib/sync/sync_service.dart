@@ -1,0 +1,239 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/rules.dart';
+import '../data/crypto_util.dart';
+import '../data/models.dart';
+import '../data/store.dart';
+import 'api_client.dart';
+
+/// The app's build-time copy of the API's LICENSE_PUBLIC_JWK.
+/// Pass it with: flutter build apk --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP",...}'
+const licensePublicJwk = String.fromEnvironment('LICENSE_PUBLIC_JWK');
+
+enum SyncState { standalone, synced, pending, syncing, failed, attention }
+
+/// Sends pending work and pulls cloud changes. Follows docs/offline-sync.md:
+/// a local op is deleted only after the server answers applied, duplicate or
+/// conflict for it; anything else keeps it on the device.
+class SyncService extends ChangeNotifier {
+  SyncService(this.store, this.api);
+  final LocalStore store;
+  final ApiClient api;
+
+  SyncState state = SyncState.standalone;
+  String? lastError;
+  DateTime? lastSyncAt;
+  Map<String, int> counts = const {};
+  LicenseEvaluation? license;
+  Timer? _timer;
+  bool _running = false;
+
+  Future<bool> get connected async => (await store.getSetting('device_id')) != null;
+
+  Future<void> start() async {
+    await store.recoverInterruptedSync();
+    await refreshStatus();
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => run());
+    unawaited(run());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refreshStatus() async {
+    counts = await store.opCounts();
+    if (!await connected) {
+      state = SyncState.standalone;
+    } else if ((counts['requires_attention'] ?? 0) > 0) {
+      state = SyncState.attention;
+    } else if ((counts['failed'] ?? 0) > 0) {
+      state = SyncState.failed;
+    } else if ((counts['pending'] ?? 0) > 0) {
+      state = SyncState.pending;
+    } else if (!_running) {
+      state = SyncState.synced;
+    }
+    license = await evaluateStoredLicense();
+    notifyListeners();
+  }
+
+  /// Offline license check from the last signed token. Standalone devices that
+  /// were never connected run on a 14-day local trial counted from setup.
+  Future<LicenseEvaluation> evaluateStoredLicense() async {
+    final token = await store.getSetting('license_token');
+    final lastContact = DateTime.tryParse(await store.getSetting('last_server_contact') ?? '');
+    final now = DateTime.now().toUtc();
+    final lastServerTime = DateTime.tryParse(await store.getSetting('last_server_time') ?? '');
+    if (lastServerTime != null && now.isBefore(lastServerTime.subtract(const Duration(hours: 1)))) {
+      return const LicenseEvaluation(LicenseMode.restricted, ['device clock is earlier than the last server time; fix the date and time']);
+    }
+    if (token == null || licensePublicJwk.isEmpty) {
+      final setup = DateTime.tryParse(await store.getSetting('setup_at') ?? '') ?? now;
+      final days = now.difference(setup).inDays;
+      if (days > 14) return const LicenseEvaluation(LicenseMode.restricted, ['local trial ended; connect to Precodes cloud with a license key']);
+      if (days > 10) return LicenseEvaluation(LicenseMode.grace, ['local trial ends in ${14 - days} day(s)']);
+      return const LicenseEvaluation(LicenseMode.full, []);
+    }
+    try {
+      final payload = await verifyLicenseToken(token, licensePublicJwk);
+      return evaluateLicense(payload, now, lastContact ?? now);
+    } on FormatException catch (e) {
+      return LicenseEvaluation(LicenseMode.restricted, [e.message]);
+    }
+  }
+
+  // Connecting ----------------------------------------------------------------
+
+  /// Creates a cloud account for this standalone business (onboarding steps 1-7 on the server).
+  Future<void> createCloudAccount({required String apiUrl, required Business business, required String ownerName, required String email, required String password, required String contactNumber, String? licenseKey}) async {
+    await store.setSetting('api_url', apiUrl.replaceAll(RegExp(r'/+$'), ''));
+    final r = await api.call('POST', '/api/v1/auth/register', auth: false, body: {
+      'email': email,
+      'password': password,
+      'businessName': business.name,
+      'ownerName': ownerName,
+      'contactNumber': contactNumber,
+      'address': business.address,
+      'businessType': business.businessType,
+      'deploymentMode': 'standalone_tablet',
+      'vatRegistered': business.vatRegistered,
+      if (business.tin != null) 'tin': business.tin,
+      if (licenseKey != null && licenseKey.isNotEmpty) 'licenseKey': licenseKey,
+    }) as Map<String, dynamic>;
+    await api.saveTokens(r);
+    await _registerThisDevice(branchId: r['branchId'] as String, business: business, email: email, password: password);
+  }
+
+  /// Joins an existing cloud business (another branch, or a second terminal).
+  Future<void> connectExisting({required String apiUrl, required String email, required String password, required Business business, String? branchId, String? totp}) async {
+    await store.setSetting('api_url', apiUrl.replaceAll(RegExp(r'/+$'), ''));
+    await api.login(email, password, totp: totp);
+    final branches = (await api.call('GET', '/api/v1/branches') as List).cast<Map<String, dynamic>>();
+    if (branches.isEmpty) throw const ApiException(403, 'no_branch', 'this account has no branch assigned');
+    await _registerThisDevice(branchId: branchId ?? branches.first['id'] as String, business: business, email: email, password: password, totp: totp);
+  }
+
+  Future<void> _registerThisDevice({required String branchId, required Business business, required String email, required String password, String? totp}) async {
+    var fingerprint = await store.getSetting('device_fingerprint');
+    if (fingerprint == null) {
+      fingerprint = '${Platform.operatingSystem}-${List.generate(16, (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+      await store.setSetting('device_fingerprint', fingerprint);
+    }
+    final dev = await api.call('POST', '/api/v1/devices', body: {
+      'branchId': branchId,
+      'name': '${business.name} ${business.terminalCode}',
+      'platform': Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.isWindows ? 'windows' : Platform.isMacOS ? 'macos' : 'linux',
+      'hardwareFingerprint': fingerprint,
+      // Keep the local document prefix so receipts issued offline keep their numbers.
+      'terminalCode': business.terminalCode,
+    }) as Map<String, dynamic>;
+    await store.setSetting('device_id', dev['deviceId'] as String);
+    await store.setSetting('branch_id', branchId);
+    await store.setSetting('license_token', dev['licenseToken'] as String);
+    await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
+    // Sessions bound to the device end if the device is revoked.
+    await api.login(email, password, deviceId: dev['deviceId'] as String, totp: totp);
+    final me = await api.call('GET', '/api/v1/auth/me') as Map<String, dynamic>;
+    final owner = (await store.staff()).where((s) => s.role == 'owner' && s.serverId == null);
+    if (owner.isNotEmpty && me['isOwner'] == true) await store.linkStaffToServer(owner.first.id, (me['user'] as Map)['id'] as String);
+    await run();
+  }
+
+  Future<void> disconnect() async {
+    for (final k in ['device_id', 'branch_id', 'access_token', 'refresh_token', 'pull_cursor']) {
+      await store.setSetting(k, null);
+    }
+    await refreshStatus();
+  }
+
+  // Running -------------------------------------------------------------------
+
+  Future<void> run() async {
+    if (_running || !await connected) return refreshStatus();
+    _running = true;
+    state = SyncState.syncing;
+    notifyListeners();
+    try {
+      await _push();
+      await _pull();
+      await _heartbeat();
+      lastError = null;
+      lastSyncAt = DateTime.now();
+    } on ApiException catch (e) {
+      lastError = e.message;
+    } finally {
+      _running = false;
+      await refreshStatus();
+    }
+  }
+
+  Future<Map<String, Object?>> _prepare(Map<String, Object?> op) async {
+    final payload = Map<String, Object?>.from(jsonDecode(op['payload'] as String) as Map);
+    payload['branchId'] ??= await store.getSetting('branch_id');
+    final localCashier = payload.remove('_localCashierId') as String?;
+    if (localCashier != null) {
+      final serverId = await store.serverIdForStaff(localCashier);
+      // Staff created only on this tablet have no server account; the server
+      // then records the signed-in owner as the cashier.
+      if (serverId != null) payload['cashierId'] = serverId;
+    }
+    return {'idempotencyKey': op['idempotency_key'], 'entity': op['entity'], 'entityId': op['entity_id'], if (op['base_version'] != null) 'baseVersion': op['base_version'], 'createdAt': op['created_at'], 'payload': payload};
+  }
+
+  Future<void> _push() async {
+    final deviceId = await store.getSetting('device_id');
+    while (true) {
+      final ops = await store.dueOps(100);
+      if (ops.isEmpty) return;
+      final keys = [for (final o in ops) o['idempotency_key'] as String];
+      await store.markOps(keys, 'syncing');
+      Map<String, dynamic> res;
+      try {
+        res = await api.call('POST', '/api/v1/sync/push', body: {'deviceId': deviceId, 'operations': [for (final o in ops) await _prepare(o)]}) as Map<String, dynamic>;
+      } catch (_) {
+        await store.markOps(keys, 'pending');
+        rethrow;
+      }
+      final answered = <String>{};
+      var stop = false;
+      for (final r in (res['results'] as List).cast<Map<String, dynamic>>()) {
+        final key = r['idempotencyKey'] as String;
+        answered.add(key);
+        if (safeToClearLocal(r['result'] as String)) {
+          await store.deleteOp(key);
+        } else {
+          await store.failOp(key, r['error'] as String? ?? 'rejected', r['retryable'] == true);
+          stop = true;
+        }
+      }
+      await store.markOps(keys.where((k) => !answered.contains(k)).toList(), 'pending');
+      final serverTime = res['serverTime'] as String?;
+      if (serverTime != null) await store.setSetting('last_server_time', serverTime);
+      if (stop || answered.length < ops.length) return;
+    }
+  }
+
+  Future<void> _pull() async {
+    final since = await store.getSetting('pull_cursor') ?? '0';
+    final branch = await store.getSetting('branch_id');
+    final data = await api.call('GET', '/api/v1/sync/pull?since=$since&branchId=$branch') as Map<String, dynamic>;
+    await store.applyPull(data);
+  }
+
+  Future<void> _heartbeat() async {
+    final deviceId = await store.getSetting('device_id');
+    final r = await api.call('POST', '/api/v1/devices/$deviceId/heartbeat', body: {'appVersion': '0.1.0'}) as Map<String, dynamic>;
+    await store.setSetting('license_token', r['licenseToken'] as String);
+    await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
+    await store.setSetting('last_server_time', r['serverTime'] as String);
+  }
+}

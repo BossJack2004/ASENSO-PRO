@@ -192,3 +192,16 @@ test("external order status ordering and stock", () => {
   assert.equal(stockActionFor("on_accept", "accepted", "cancelled", true), "restore");
   assert.equal(formatDocNumber("SI", "T01", 42), "SI-T01-00000042");
 });
+
+test("shared cart fixtures still match this engine (the Dart POS reads the same file)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const cases = JSON.parse(readFileSync(new URL("../fixtures/cart-cases.json", import.meta.url), "utf8"));
+  assert.ok(cases.length >= 10);
+  for (const c of cases) {
+    const t = computeCart(c.input, c.config);
+    assert.equal(t.total, c.expected.total, c.name);
+    assert.equal(t.vatAmount, c.expected.vatAmount, c.name);
+    assert.equal(t.vatExemptSales, c.expected.vatExemptSales, c.name);
+    assert.deepEqual(t.lines.map((l) => l.net), c.expected.lines.map((l: { net: number }) => l.net), c.name);
+  }
+});

@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
+import '../../core/money.dart';
+import '../../core/rules.dart';
+import '../../data/store.dart';
+import '../../receipts/receipt_pdf.dart';
+import '../widgets/common.dart';
+import 'receipt_screen.dart';
+
+class HistoryScreen extends StatefulWidget {
+  const HistoryScreen({super.key});
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  String day = manilaDate();
+  List<Map<String, Object?>> sales = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    var rows = await app.store.salesOn(day);
+    // Cashiers see their own sales only (sales.view.own).
+    if (!app.can('reports.branch')) rows = rows.where((r) => r['cashier_id'] == app.staff!.id).toList();
+    if (mounted) setState(() => sales = rows);
+  }
+
+  Future<void> _pickDay() async {
+    final d = await showDatePicker(context: context, firstDate: DateTime(2024), lastDate: DateTime.now(), initialDate: DateTime.parse(day));
+    if (d != null) {
+      day = d.toIso8601String().substring(0, 10);
+      _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      ListTile(title: Text('Sales on $day'), trailing: IconButton(icon: const Icon(Icons.calendar_month), onPressed: _pickDay)),
+      Expanded(
+        child: sales.isEmpty
+            ? const Center(child: Text('No sales'))
+            : ListView.separated(
+                itemCount: sales.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final s = sales[i];
+                  final status = s['status'] as String;
+                  return ListTile(
+                    title: Text(s['doc_number'] as String),
+                    subtitle: Text('${receiptTime(DateTime.parse(s['local_created_at'] as String))} · ${status.replaceAll('_', ' ')}'),
+                    trailing: Text(formatPHP(s['total'] as int), style: TextStyle(decoration: status == 'voided' ? TextDecoration.lineThrough : null)),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SaleDetailScreen(saleId: s['id'] as String)));
+                      _load();
+                    },
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
+}
+
+class SaleDetailScreen extends StatefulWidget {
+  const SaleDetailScreen({super.key, required this.saleId});
+  final String saleId;
+  @override
+  State<SaleDetailScreen> createState() => _SaleDetailScreenState();
+}
+
+class _SaleDetailScreenState extends State<SaleDetailScreen> {
+  Map<String, Object?>? sale;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final s = await context.read<AppState>().store.saleDetail(widget.saleId);
+    if (mounted) setState(() => sale = s);
+  }
+
+  Future<void> _refund() async {
+    final app = context.read<AppState>();
+    final items = (sale!['items'] as List).cast<Map<String, Object?>>();
+    final qty = {for (final i in items) i['id'] as String: 0.0};
+    final reason = TextEditingController();
+    var method = 'cash';
+    var toStock = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Refund'),
+          content: SizedBox(
+            width: 420,
+            child: ListView(shrinkWrap: true, children: [
+              for (final i in items)
+                () {
+                  final left = (i['quantity'] as num) - (i['refunded_qty'] as num);
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(i['name'] as String),
+                    subtitle: Text('Can refund ${left.toStringAsFixed(left == left.roundToDouble() ? 0 : 3)}'),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(icon: const Icon(Icons.remove), onPressed: qty[i['id']]! > 0 ? () => set(() => qty[i['id'] as String] = qty[i['id']]! - 1) : null),
+                      Text(qty[i['id']]!.toStringAsFixed(0)),
+                      IconButton(icon: const Icon(Icons.add), onPressed: qty[i['id']]! + 1 <= left ? () => set(() => qty[i['id'] as String] = qty[i['id']]! + 1) : null),
+                    ]),
+                  );
+                }(),
+              TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField(value: method, decoration: const InputDecoration(labelText: 'Pay back by'), items: [for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(paymentLabels[m]!))], onChanged: (v) => set(() => method = v!)),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Return items to stock'), value: toStock, onChanged: (v) => set(() => toStock = v)),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final lines = [for (final e in qty.entries) if (e.value > 0) (saleItemId: e.key, quantity: e.value)];
+    if (lines.isEmpty || reason.text.trim().isEmpty) return toast(context, 'Pick items and enter a reason', error: true);
+    final approver = await requireApproval(context, 'refunds.approve', 'refund');
+    if (approver == null || !mounted) return;
+    try {
+      final amount = await app.store.refund(saleId: widget.saleId, lines: lines, method: method, reason: reason.text.trim(), approver: approver, by: app.staff!, business: app.business!, returnToStock: toStock);
+      if (mounted) toast(context, 'Refunded ${formatPHP(amount)}');
+      app.sync.run();
+      _load();
+    } on StateError catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _void() async {
+    final app = context.read<AppState>();
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Void sale'), content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Void'))]));
+    if (ok != true || reason.text.trim().isEmpty || !mounted) return;
+    final approver = await requireApproval(context, 'voids.approve', 'void');
+    if (approver == null || !mounted) return;
+    try {
+      await app.store.voidSale(saleId: widget.saleId, reason: reason.text.trim(), approver: approver, by: app.staff!);
+      app.sync.run();
+      _load();
+    } on StateError catch (e) {
+      if (mounted) toast(context, e.message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = sale;
+    final app = context.read<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: Text(s?['doc_number'] as String? ?? '')),
+      body: s == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              Text('Status: ${(s['status'] as String).replaceAll('_', ' ')}'),
+              Text('Total: ${formatPHP(s['total'] as int)}'),
+              const SectionTitle('Items'),
+              for (final i in (s['items'] as List).cast<Map<String, Object?>>())
+                ListTile(contentPadding: EdgeInsets.zero, title: Text(i['name'] as String), subtitle: Text('${i['quantity']} × ${formatPHP(i['unit_price'] as int)}${(i['refunded_qty'] as num) > 0 ? ' · refunded ${i['refunded_qty']}' : ''}'), trailing: Text(formatPHP(i['net'] as int))),
+              const SectionTitle('Payments'),
+              for (final p in (s['payments'] as List).cast<Map<String, Object?>>()) Text('${paymentLabels[p['method']]} ${formatPHP(p['amount'] as int)}${p['reference'] != null ? ' · ref ${p['reference']}' : ''}'),
+              if ((s['refunds'] as List).isNotEmpty) ...[
+                const SectionTitle('Refunds'),
+                for (final r in (s['refunds'] as List).cast<Map<String, Object?>>()) Text('${r['doc_number']} · ${formatPHP(r['amount'] as int)} · ${r['reason']}'),
+              ],
+              const SizedBox(height: 24),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.receipt),
+                  label: const Text('Reprint / share'),
+                  onPressed: () async {
+                    final r = await app.store.reprintReceipt(widget.saleId);
+                    if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(receipt: r)));
+                  },
+                ),
+                if (s['status'] != 'voided' && s['status'] != 'refunded') OutlinedButton.icon(icon: const Icon(Icons.undo), label: const Text('Refund'), onPressed: _refund),
+                if (s['status'] == 'completed') OutlinedButton.icon(icon: const Icon(Icons.block), label: const Text('Void'), onPressed: _void),
+              ]),
+            ]),
+    );
+  }
+}

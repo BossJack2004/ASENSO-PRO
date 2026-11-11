@@ -35,7 +35,8 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
   r.post("/api/v1/categories", async (req, ctx) => {
     const a = requireTenant(ctx, "products.manage");
     const b = await readJson(req);
-    const id = uuid();
+    const id = v.str(b, "id", { optional: true, max: 100 }) ?? uuid();
+    if (await first(ctx.db, "SELECT id FROM product_categories WHERE id = ? AND tenant_id = ?", id, a.tenantId)) return json({ id, duplicate: true });
     try {
       await ctx.db.batch([
         stmt(ctx.db, "INSERT INTO product_categories (id, tenant_id, name, sort_order, updated_at) VALUES (?,?,?,?,?)", id, a.tenantId, v.str(b, "name", { max: 80 }), v.int(b, "sortOrder", { optional: true }) ?? 0, nowIso()),

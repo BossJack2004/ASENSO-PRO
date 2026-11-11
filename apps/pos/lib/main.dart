@@ -1,0 +1,52 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'app_state.dart';
+import 'data/store.dart';
+import 'sync/api_client.dart';
+import 'sync/sync_service.dart';
+import 'ui/screens/home_shell.dart';
+import 'ui/screens/pin_screen.dart';
+import 'ui/screens/setup_screen.dart';
+import 'ui/theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+  final store = await LocalStore.open();
+  final sync = SyncService(store, ApiClient(store));
+  final app = AppState(store, sync);
+  await app.load();
+  await sync.start();
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: app),
+      ChangeNotifierProvider.value(value: sync),
+    ],
+    child: const PrecodesPosApp(),
+  ));
+}
+
+class PrecodesPosApp extends StatelessWidget {
+  const PrecodesPosApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final Widget home;
+    if (app.business == null) {
+      home = const SetupScreen();
+    } else if (app.staff == null) {
+      home = const PinScreen();
+    } else {
+      home = const HomeShell();
+    }
+    return MaterialApp(title: 'Precodes POS', theme: buildTheme(), debugShowCheckedModeBanner: false, home: home);
+  }
+}

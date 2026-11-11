@@ -6,11 +6,13 @@ import { requireTenant, type Ctx } from "../context.js";
 
 export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
 
-const ENTITIES: EntityKind[] = ["sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product"];
+const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product"];
 
 /** Which API call replays each offline operation. All validation lives in those routes. */
 function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
   switch (entity) {
+    case "category":
+      return { method: "POST", path: "/api/v1/categories", body: { ...p, id: op.entityId } };
     case "sale":
       return { method: "POST", path: "/api/v1/sales", body: { ...p, idempotencyKey: op.idempotencyKey } };
     case "refund":

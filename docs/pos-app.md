@@ -1,0 +1,121 @@
+# Precodes POS app (Flutter)
+
+`apps/pos` is the cashier app for Android tablets and phones, iOS, and Windows/macOS/Linux desktops. One tablet with no other hardware runs the whole basic POS (PRD section 8). Cloud sync is optional and can be turned on later without losing anything recorded before.
+
+> Build status: this code was written without a Flutter SDK available, so it has not been compiled or run yet. The business rules are checked against the server by shared fixtures (see Tests below), but expect a round of compile fixes on the first `flutter analyze`. Report anything that fails and it will be fixed.
+
+## First build
+
+```bash
+cd apps/pos
+# Generates android/, ios/, windows/, macos/, linux/ folders. Run once.
+flutter create --org ph.precodes --project-name precodes_pos --platforms=android,ios,windows,macos,linux .
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Android release builds need internet permission for cloud sync. Add to `android/app/src/main/AndroidManifest.xml`, above `<application>`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET"/>
+```
+
+Build with the API's license public key so devices can verify license tokens offline:
+
+```bash
+flutter build apk --release --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP","crv":"Ed25519","x":"..."}'
+flutter build windows --release --dart-define=LICENSE_PUBLIC_JWK='...'
+```
+
+Without the key, the app runs on a 14-day local trial and cannot validate cloud licenses.
+
+Requirements: Flutter 3.27+, Dart 3.6+. Desktop tests need the SQLite library on the machine (preinstalled on macOS; `apt install libsqlite3-dev` on Linux; Windows uses the DLL bundled by `sqflite_common_ffi`).
+
+## Layout
+
+```
+lib/
+  main.dart                 Starts SQLite (FFI on desktop), opens the store, starts sync
+  app_state.dart            Signed-in staff, cart, checkout
+  core/                     Dart port of packages/core: money, cart (VAT, SC/PWD), payments, shifts, license, sync rules
+  data/
+    schema.dart             Local SQLite schema (same column names as the server)
+    store.dart              Every local read and write; each sync-bound write queues its pending op in the same transaction
+    models.dart             Business, Staff, Product, Customer, CartItem
+    crypto_util.dart        PIN hashing (server-compatible PBKDF2), Ed25519 license verification
+  sync/
+    api_client.dart         HTTP client with single-use refresh tokens
+    sync_service.dart       Push, pull, heartbeat, connect/disconnect, license evaluation
+  receipts/receipt_pdf.dart Receipt as PDF: on-screen preview, share, print (58 mm / 80 mm)
+  ui/screens/               Setup, PIN, Sell, Payment, Receipt, Sales, Shift, Products, Stock, Reports, Settings
+test/
+  core_test.dart            Cart parity with TypeScript, payments, shifts, license
+  store_test.dart           LocalStore against real SQLite
+```
+
+## What a cashier can do
+
+| Screen | Functions |
+|---|---|
+| Setup | Business name, address, type, VAT status, TIN, receipt message, owner name and PIN. No hardware questions. |
+| PIN | Staff sign in with a 4 to 6 digit PIN. Works offline. |
+| Sell | Product grid with categories and search; barcode scanners that type into the search box work (USB or Bluetooth HID); cart with quantity buttons; long-press a line for a line discount; order discount; Senior/PWD with ID number and group-meal share; order type; hold and resume orders. |
+| Payment | Cash with quick bills and change, GCash, Maya, bank transfer (reference required), debit/credit card (last 4 digits only), split payments. |
+| Receipt | Shown after every sale. Share as PDF (Messenger, Viber, email, Files) or print to any printer the OS knows. Never blocks the sale. |
+| Sales | Day's sales, sale detail, reprint (marked as reprint #n), refund with manager PIN, void with manager PIN. Cashiers see only their own sales. |
+| Shift | Open with starting cash, cash in/out with reason, close with counted cash, shows over/short. No cash drawer needed. |
+| Products | Add, edit, archive; categories; SKU, barcode, unit, cost, low-stock level; VAT-exempt flag; ingredients and recipes (a milk tea deducts pearls and a cup). |
+| Stock | On-hand list with low-stock filter; stock in, stock out, damaged, expired, corrections. |
+| Reports | Daily totals, payment breakdown, top products, expenses, X-reading, Z-reading (once per day, running grand total). |
+| Settings | Business details, staff with roles and PINs, cloud connection and sync status, backup and restore. |
+
+Roles on the tablet follow the server's system roles. Owners can do everything. Managers approve refunds, voids and shifts, and manage products and stock. Cashiers sell, hold orders, run shifts and take X-readings.
+
+## Offline behaviour
+
+The tablet is the source of truth for its own sales. Completing a sale writes the sale, items, payments, discounts, stock movements, cash movement, receipt number, journal entry and pending sync operation in one SQLite transaction. If the power goes out, either all of it is saved or none of it.
+
+- Receipt numbers come from a local counter per document type (`SI-T01-00000001`). They are never reused.
+- Pending operations stay until the server answers `applied`, `duplicate` or `conflict` for each one. Operations interrupted mid-sync go back to pending on the next start.
+- Stock shown is the last cloud figure plus this device's unsynced movements. In standalone mode it is the device's full ledger.
+- License: the app checks its signed token offline. In restricted mode the Charge button is disabled; history, reports, backup and sync still work.
+- The device clock is compared with the last server time. A clock set back by more than an hour pauses selling until it is fixed.
+
+The full protocol is in [offline-sync.md](offline-sync.md).
+
+## From one tablet to the cloud
+
+Settings → Cloud & sync:
+
+- **New cloud account** registers the business on the server using the tablet's business details, registers the tablet with its existing terminal code, links the local owner to the cloud owner, then uploads everything recorded so far. Categories and products go first, then shifts, sales, refunds and the rest, in the order they happened.
+- **Join existing account** registers this device under an existing business (a second terminal or a new branch).
+
+Staff created only on the tablet have no cloud login. Their sales upload under the owner's account; the receipt stored on the tablet keeps the original cashier name. Staff created in the dashboard sync down with their PIN hashes and can sign in on the tablet offline.
+
+## Printing
+
+`receipts/receipt_pdf.dart` builds one PDF used for preview, sharing and printing, so every copy matches. Printing goes through the OS print system (`printing` package): Android print services (many thermal printer vendors ship one), AirPrint, and desktop USB or network printers.
+
+Not built yet: direct Bluetooth ESC/POS printing for printers with no OS driver, cash drawer kick, and customer display. The receipt code is separated so an ESC/POS adapter can be added without touching checkout.
+
+## Backup and restore
+
+Backup copies the SQLite file after a WAL checkpoint, writes a SHA-256 next to it, and opens the share sheet (Google Drive, email, another phone). Restore checks that the file is a Precodes database and passes `PRAGMA integrity_check`, saves a safety copy of the current data, replaces the database, and asks for an app restart.
+
+## Tests
+
+| File | What it proves |
+|---|---|
+| `test/core_test.dart` | The Dart cart engine produces the same totals, VAT, SC/PWD amounts and per-line splits as the TypeScript engine for every case in `packages/core/fixtures/cart-cases.json`. Payment, shift and license rules match. |
+| `test/store_test.dart` | A sale writes totals, stock, cash, numbering and its pending op together; numbers never repeat; refunds need an approver and cannot exceed what was sold; voids reverse stock and keep the original amounts; held orders and pending ops survive closing the database; the retry limit moves an op to requires-attention without deleting it; Z-reading once per day; backups validate. |
+
+The TypeScript suite also checks the fixture file (`packages/core/test/core.test.ts`), so a change to the TS engine that is not mirrored in Dart shows up as a failing Dart test after regenerating fixtures with `npx tsx scripts/gen-cart-fixtures.ts`.
+
+## Not in this version
+
+- iOS-specific polish and App Store packaging; desktop installers; Shorebird OTA updates.
+- Product images, variants and modifier picking on the sell screen (the server supports them; the tablet sells base products and recipes).
+- Camera barcode scanning.
+- Customer list screen (customers can be created through sync; SC/PWD details are typed at checkout).
+- Kitchen tickets, tables and other industry modules.

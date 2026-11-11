@@ -153,7 +153,7 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
     ...productIds,
   );
   const byId = new Map(products.map((p) => [p.id, p]));
-  const lines: (CartLine & { variantId?: string; modifiers: Obj[]; unitCost: number })[] = rawLines.map((l, i) => {
+  const lines: (CartLine & { itemId: string; variantId?: string; modifiers: Obj[]; unitCost: number })[] = rawLines.map((l, i) => {
     const productId = v.str(l, "productId");
     const p = byId.get(productId);
     if (!p) throw new HttpError(409, "product_not_synced", `product ${productId} is not on the server`);
@@ -162,6 +162,8 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
     if (discount && !a.permissions.has("pos.discount.apply")) throw forbidden("missing permission pos.discount.apply");
     return {
       lineId: v.str(l, "lineId", { optional: true }) ?? String(i),
+      // Devices send their own sale item IDs so an offline refund can reference them.
+      itemId: v.str(l, "itemId", { optional: true, max: 100 }) ?? uuid(),
       productId,
       variantId: v.str(l, "variantId", { optional: true }),
       name: v.str(l, "name", { optional: true }) ?? p.name,
@@ -241,7 +243,7 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
       stmt(
         ctx.db,
         "INSERT INTO sale_items (id, tenant_id, sale_id, product_id, variant_id, name, quantity, unit_price, unit_cost, modifiers, gross, discount, net) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        uuid(),
+        l.itemId,
         a.tenantId,
         saleId,
         l.productId,
