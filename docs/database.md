@@ -101,3 +101,42 @@ Adds `businesses.industry` and `businesses.industry_label`, and copies `business
 | `pos_templates` | Saved setups: name, description, industry, modules, tablet layout |
 
 It also adds `provider.builder.manage` and grants it to provider admin roles.
+
+
+## Migration 0010: people and payroll
+
+| Table | Purpose |
+|---|---|
+| `employee_profiles` | One row per staff member: branch, position, employment type, rate type and rate, pay schedule, allowance, grace minutes, government numbers |
+| `work_schedules` | A shift for one person on one date: start, end, break, branch, assignment |
+| `attendance` | Time in and out per person per date, source (web or tablet), approved overtime minutes, note |
+| `leave_types`, `leave_requests` | Leave kinds with days per year; requests with status and decision |
+| `holidays` | Regular and special days, national or the business's own |
+| `cash_advances` | Amount, payment per payday, balance, status |
+| `payroll_runs`, `payslips` | A run per cutoff with totals; one payslip per person with the full breakdown in `detail` (JSON) |
+
+Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner).
+
+## Migration 0011: hourly pay and staff accounts
+
+| Column | Purpose |
+|---|---|
+| `employee_profiles.rate_type` | Now `hourly`, `daily` or `monthly`. The table is rebuilt because SQLite cannot change a CHECK in place; all rows are kept |
+| `employee_profiles.hours_per_day` | Paid hours in a working day, default 8 |
+| `users.must_change_password` | 1 after the owner makes the account or resets the password |
+
+## Migration 0012: business login link
+
+| Table or column | Purpose |
+|---|---|
+| `businesses.slug` | Unique link name in `app.asensopro.com/<slug>/login`. Older businesses got `shop-<8 characters>` |
+| `business_slug_history` | Old link names, so they keep working after a rename |
+| `businesses.brand_locked` | 1 when Precodes stops the owner changing the logo and colors |
+
+## Migration 0013: insights and tax
+
+| Column | Purpose |
+|---|---|
+| `businesses.tax_regime` | `graduated`, `eight_percent` or `corporate`, for the income tax estimate |
+| `expenses.input_vat`, `supplier_name`, `supplier_tin` | VAT on a supplier's receipt, for VAT payable |
+| index `idx_expenses_tenant_date` | Expenses by date for the dashboard and tax page |

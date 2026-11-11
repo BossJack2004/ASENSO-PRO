@@ -392,3 +392,81 @@ Industry endpoints (tables, kitchen, appointments, commissions, batches, rooms, 
 | PUT | /users/:id/access | employees.manage | Body `{ permissions: [...] }`, the full list the person should have. 403 for owner-only permissions, for the owner's own account, and for anything a manager does not have; 400 for unknown codes |
 
 Sync pull returns staff with their effective permissions (role plus per-person changes) and `exact: true`.
+
+
+## People and payroll (migrations 0010 and 0011)
+
+Guide: [guides/staff-and-payroll.md](guides/staff-and-payroll.md). Amounts are centavos, dates are Manila dates.
+
+Every signed-in staff member (no extra permission):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /me/work?from&to | Own profile, today, next 7 days of shifts, DTR days and totals, leave balances and requests, cash advances, released payslips |
+| POST | /me/clock | `{ action: "in" \| "out", branchId? }` |
+| POST | /me/leave | `{ leaveTypeId, startDate, endDate, halfDay?, reason? }`. 409 when over the balance or overlapping |
+| POST | /me/leave/:id/cancel | Pending requests only |
+| POST | /me/cash-advance | `{ amount, reason? }`, waits for approval |
+| GET | /me/payslips/:id | Own released payslip; payroll staff can open any |
+| POST | /me/password | `{ currentPassword, newPassword }`. Signs out other sessions and clears `mustChangePassword` |
+
+Managers (`people.manage`, own branches) and payroll staff (`payroll.manage`):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /people | people.manage | Staff with profiles. Rates only with payroll.manage |
+| PUT | /people/:userId/profile | people.manage | Position, branch, employment type, government numbers. `rateType` (`hourly`, `daily`, `monthly`), `rate`, `hoursPerDay` (quarter hours, up to 16), `daysPerYear`, `paySchedule`, `allowance` need payroll.manage |
+| GET | /people/staff/:userId | people.manage | One person's DTR and leave |
+| GET, PUT | /people/schedule | people.manage | Shifts by date with branch and assignment |
+| GET | /people/attendance | people.manage | Totals per person for a period |
+| PUT | /people/:userId/attendance/:date | people.manage | Fix times, approve overtime minutes, add a note |
+| GET | /people/leave | people.manage | Requests |
+| POST | /people/leave/:id/decide | people.manage | `{ approve, note? }`. Nobody approves their own |
+| GET, POST | /people/leave-types | people.manage | Leave kinds and days per year |
+| GET, POST, DELETE | /people/holidays | people.manage | Regular and special days |
+| GET, POST | /payroll/cash-advances | payroll.manage | List, give, approve or decline |
+| GET, POST | /payroll/runs | payroll.manage | `POST { periodStart, periodEnd, payDate?, paySchedule? }` computes a draft from the DTR |
+| GET, DELETE | /payroll/runs/:id | payroll.manage | Draft with payslips; delete a draft |
+| POST | /payroll/runs/:id/release | payroll.manage | Staff can now see payslips; cash advance balances go down |
+| GET | /payroll/thirteenth-month?year | payroll.manage | Basic pay so far and 13th month per person |
+| GET | /payroll/remittances?month | payroll.manage | SSS, PhilHealth, Pag-IBIG and withholding tax, employee and employer shares |
+
+Shared devices:
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | /attendance/punch | From a registered device: `{ userId, action, at, branchId?, id? }`. Replays are answered `duplicate: true`. Sync entity `attendance_punch` |
+| POST | /kiosk/me | Device token only. `{ method, path, userId, pin, body? }` runs one of the `/me` routes above (not `/me/clock` or `/me/password`) as that staff member after checking the PIN. 30 calls a minute per IP |
+
+Staff accounts:
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /users | employees.manage | `password` is optional. Without it the API makes a temporary one, returns it once as `tempPassword`, sets `must_change_password`, and emails the person (`sendEmail`, default true, needs Brevo) |
+| POST | /users/:id/password | employees.manage | Reset: new temporary password, all sessions ended, email sent. 403 for the owner and for a manager resetting a manager; 400 for yourself |
+| GET | /auth/me | signed in | Now includes `mustChangePassword` |
+
+## Business login link and look (migration 0012)
+
+Guide: [guides/business-login-link.md](guides/business-login-link.md).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /public/business/:slug | none | `{ slug, moved, name, brand }` for the login page. Old names answer with the current `slug` and `moved: true`. 120 calls a minute per IP |
+| GET | /business/link | signed in | `{ slug, loginUrl, name, brand, brandLocked }` |
+| PUT | /business/link | owner | `{ slug }`. 400 for a bad or reserved name, 409 when taken |
+| PUT | /business/brand | owner | `{ brand: { displayName?, primary?, accent?, logo? } }`. 400 for a main color too light for white text, 403 when Precodes locked the look |
+| POST | /auth/login | none | Accepts `business` (the link name). Staff without it get 403 `use_business_link` with `details.loginUrl` and `details.loginPath`. A link of another business answers 401 like a wrong password. Logins with `deviceId` skip this check |
+| POST | /auth/register | none | Accepts `slug`; otherwise one is made from the business name. Returns `slug` |
+| PUT | /provider/businesses/:tenantId/config | provider.builder.manage | Also accepts `brandLocked` |
+
+## Owner insights and taxes (migration 0013)
+
+Guide: [guides/owner-insights-and-tax.md](guides/owner-insights-and-tax.md).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /insights?from&to&branchId | reports.financial | 1 to 400 days. `kpis` and `previousKpis` (net sales, transactions, average sale, gross profit, expenses, payroll, profit, margin), `series` per day, `heat` (7 days by 24 hours), `products`, `payments`, `expenseCategories`, `today`, `updatedAt`. One D1 batch |
+| GET | /tax/overview?year | reports.financial, all branches | Per quarter: sales, output and input VAT, VAT payable or percentage tax, form and due date, costs, taxable income. Year to date income tax estimate, tax withheld by month, VAT threshold, deadlines for the next 120 days |
+| PUT | /tax/settings | owner | `{ regime: "graduated" \| "eight_percent" \| "corporate" }` |
+| POST | /expenses | expenses.manage | Also accepts `inputVat` (not above the amount), `supplierName`, `supplierTin` |

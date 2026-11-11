@@ -18,16 +18,17 @@ Prices are in Philippine pesos and stored as integer centavos. Business dates fo
 
 ## What is in this repository today
 
-Phases 1 to 3 of the build are here: the shared business rules, the database, the cloud API, the Flutter POS app for a standalone Android tablet, and the Next.js dashboards with a web POS.
+Phases 1 to 3 of the build are here, plus the business-management features added since: the shared business rules, the database, the cloud API, the Flutter POS app, the Next.js dashboards with a web POS, staff and payroll, each business's own login page, the owner dashboard with taxes, and the public website.
 
 | Part | Status | Location |
 |---|---|---|
-| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules) | Done, 18 tests, shared fixtures | `packages/core` |
-| Database schema, 81 tables covering PRD section 29 | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, 125 endpoints | Done, 26 end-to-end tests | `apps/api` |
+| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 37 tests, shared fixtures | `packages/core` |
+| Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
+| Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 66 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
 | Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
-| Next.js dashboards: Provider, Owner, Branch Manager, web POS | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked | `apps/web` |
+| Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked, screens checked in a preview harness | `apps/web` |
+| Public website for asensopro.com (one static page) | Done | `apps/site` |
 
 [docs/roadmap.md](docs/roadmap.md) maps every PRD section to what exists and what does not.
 
@@ -97,6 +98,10 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/guides/staff-and-payroll.md](docs/guides/staff-and-payroll.md) | For owners: staff accounts and passwords, schedules, time in and out, DTR, leave, payroll, payslips, My work for staff |
+| [docs/guides/business-login-link.md](docs/guides/business-login-link.md) | Each business's own staff login page, link name, logo and colors, and who signs in where |
+| [docs/guides/owner-insights-and-tax.md](docs/guides/owner-insights-and-tax.md) | For owners: live dashboard and how each number is worked out, expense tracker, price calculator, taxes page |
+| [apps/site/README.md](apps/site/README.md) | The public website: sections, the invoice printer, what to replace before going live |
 | [docs/guides/staff-access.md](docs/guides/staff-access.md) | For owners: dragging features on or off for each cashier and staff member |
 | [docs/guides/business-builder.md](docs/guides/business-builder.md) | For Precodes: switching features per business, arranging tablet tabs, white label and templates |
 | [docs/guides/platform-setup.md](docs/guides/platform-setup.md) | For Precodes: entering Google, Brevo and HitPay keys in the provider console |
