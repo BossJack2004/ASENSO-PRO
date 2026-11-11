@@ -1,8 +1,9 @@
 import { all, first, stmt, uuid, nowIso } from "../db.js";
-import { HttpError, badRequest, json, notFound, type Router } from "../http.js";
+import { d1Bucket } from "../d1-bucket.js";
+import { badRequest, json, notFound, type Router } from "../http.js";
 import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
 
-const bucket = (ctx: Ctx) => ctx.env.MEDIA ?? ctx.env.BACKUPS;
+const bucket = (ctx: Ctx) => ctx.env.MEDIA ?? ctx.env.BACKUPS ?? d1Bucket(ctx.db);
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // the apps resize to ~800 px before upload
 const MAX_IMAGES_PER_PRODUCT = 5;
@@ -31,7 +32,6 @@ export function registerMediaRoutes(r: Router<Ctx>) {
   r.post("/api/v1/products/:id/images", async (req, ctx, p) => {
     const a = requireTenant(ctx, "products.manage");
     const store = bucket(ctx);
-    if (!store) throw new HttpError(503, "storage_unavailable", "file storage is not configured");
     if (!(await first(ctx.db, "SELECT id FROM products WHERE id = ? AND tenant_id = ?", p.id, a.tenantId))) throw notFound("product");
     const count = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM product_images WHERE product_id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (count!.n >= MAX_IMAGES_PER_PRODUCT) throw badRequest(`a product can have up to ${MAX_IMAGES_PER_PRODUCT} photos`);
@@ -61,7 +61,7 @@ export function registerMediaRoutes(r: Router<Ctx>) {
     const a = requireTenant(ctx, "products.view");
     const row = await first<{ r2_key: string; content_type: string }>(ctx.db, "SELECT r2_key, content_type FROM product_images WHERE id = ? AND product_id = ? AND tenant_id = ?", p.imageId, p.id, a.tenantId);
     const store = bucket(ctx);
-    if (!row || !store) throw notFound("image");
+    if (!row) throw notFound("image");
     const obj = await store.get(row.r2_key);
     if (!obj) throw notFound("image file");
     // Image ids never change content, so clients may cache them for a long time.

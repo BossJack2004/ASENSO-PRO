@@ -267,7 +267,7 @@ export default function ProductsPage() {
         <div className="border-t border-stone-200 pt-3">
           <div className="mb-2 text-sm font-medium">Sizes, sugar level, add-ons</div>
           <p className="mb-2 text-xs text-stone-500">The cashier picks these when ringing up the item. Prices here are added to the selling price.</p>
-          <OptionsEditor variants={variants} modifiers={modifiers} ingredients={ingredients} onChange={(v, m) => (setVariants(v), setModifiers(m), setOptionsDirty(true))} />
+          <OptionsEditor variants={variants} modifiers={modifiers} ingredients={ingredients as { id: string; name: string; unit: string }[]} onChange={(v, m) => (setVariants(v), setModifiers(m), setOptionsDirty(true))} />
         </div>
         <ErrorText>{error}</ErrorText>
       </Modal>

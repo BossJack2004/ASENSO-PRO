@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { API_URL, setTokens } from "@/lib/session";
+import { apiFetch, setTokens } from "@/lib/session";
 
 /**
  * Google sends the browser back here with a code. The API swaps it for the
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (!code || !state) return fail("Google sign-in did not finish; try again");
-  const res = await fetch(`${API_URL}/api/v1/auth/google`, {
+  const res = await apiFetch("/api/v1/auth/google", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": req.headers.get("x-forwarded-for")?.split(",")[0] ?? "" },
     body: JSON.stringify({ code, state }),

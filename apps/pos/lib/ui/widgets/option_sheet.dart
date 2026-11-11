@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Thumb;
 
 import '../../core/money.dart';
 import '../theme.dart';

@@ -287,8 +287,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <a class="hide-sm" href="#devices">Download</a>
     <a class="hide-sm" href="#businesses">Businesses</a>
     <a class="hide-sm" href="#faq">Questions</a>
-    <a href="https://app.asensopro.com/login">Log in</a>
-    <a class="btn btn-go" href="https://app.asensopro.com/register">Start free trial</a>
+    <a data-app="/login" href="/login">Log in</a>
+    <a class="btn btn-go" data-app="/register" href="/register">Start free trial</a>
   </nav>
 </div></header>
 
@@ -298,7 +298,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <h1>Run your whole business from one app.</h1>
     <p class="lead">Sell at the counter, take bookings, schedule and pay your staff, track expenses and see what you owe the BIR. AsensoPro keeps all of it in one account, and it keeps selling during a brownout.</p>
     <div class="actions">
-      <a class="btn btn-go" href="https://app.asensopro.com/register">Start 14-day free trial</a>
+      <a class="btn btn-go" data-app="/register" href="/register">Start 14-day free trial</a>
       <a class="btn btn-line" href="#contact">Book a demo</a>
     </div>
     <p class="fine">No credit card. Set up for your kind of business in one afternoon.</p>
@@ -451,28 +451,28 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
         <h3>AsensoPro for Windows</h3>
         <p>For the counter computer or the owner's laptop.</p>
         <ul><li>Windows 10 or 11, 64-bit</li><li>USB and Bluetooth receipt printers, scanners, cash drawers</li><li>Sells offline and syncs when back online</li></ul>
-        <a class="btn btn-go" href="https://app.asensopro.com/downloads#windows">Download for Windows</a>
-        <small>Also works in any browser at app.asensopro.com</small>
+        <a class="btn btn-go" data-app="/downloads#windows" href="/downloads#windows">Download for Windows</a>
+        <small>Also works in any browser</small>
       </div>
       <div class="dl dl-panel" role="tabpanel" id="dl-mac" aria-labelledby="tab-mac" hidden>
         <h3>AsensoPro for Mac</h3>
         <p>For owners and managers who work on a MacBook or iMac.</p>
         <ul><li>macOS 12 Monterey or later, Apple silicon and Intel</li><li>Same sell screen as the tablet</li><li>Reports, stock and staff in the same app</li></ul>
-        <a class="btn btn-go" href="https://app.asensopro.com/downloads#mac">Download for Mac</a>
-        <small>Also works in Safari or Chrome at app.asensopro.com</small>
+        <a class="btn btn-go" data-app="/downloads#mac" href="/downloads#mac">Download for Mac</a>
+        <small>Also works in Safari or Chrome</small>
       </div>
       <div class="dl dl-panel" role="tabpanel" id="dl-android" aria-labelledby="tab-android" hidden>
         <h3>AsensoPro for Android</h3>
         <p>The main counter app. One Android tablet is all a store needs.</p>
         <ul><li>Android 8 or later, tablets and phones</li><li>Built-in camera barcode scanning</li><li>Works through brownouts and slow internet</li></ul>
-        <a class="btn btn-go" href="https://app.asensopro.com/downloads#android">Get it for Android</a>
+        <a class="btn btn-go" data-app="/downloads#android" href="/downloads#android">Get it for Android</a>
         <small>Google Play listing and direct APK from the download center</small>
       </div>
       <div class="dl dl-panel" role="tabpanel" id="dl-ios" aria-labelledby="tab-ios" hidden>
         <h3>AsensoPro for iPhone and iPad</h3>
         <p>For waiters taking orders at the table and owners on the go.</p>
         <ul><li>iOS and iPadOS 15 or later</li><li>Tables, kitchen orders and bookings on the phone</li><li>Owner reports from anywhere</li></ul>
-        <a class="btn btn-go" href="https://app.asensopro.com/downloads#ios">Get it for iPhone and iPad</a>
+        <a class="btn btn-go" data-app="/downloads#ios" href="/downloads#ios">Get it for iPhone and iPad</a>
         <small>App Store listing linked from the download center</small>
       </div>
     </div>
@@ -560,11 +560,47 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </div></footer>
 
 <script>
+// Point app links and API calls to localhost during local dev, or relative on unified Cloudflare Pages.
+(function () {
+  var host = window.location.hostname;
+  var isLocal = host === 'localhost' || host === '127.0.0.1' || window.location.protocol === 'file:';
+  var appBase = isLocal ? 'http://' + (host || 'localhost') + ':3000' : '';
+  var apiBase = isLocal ? 'http://' + (host || '127.0.0.1') + ':8787' : '';
+  window.__AP_API_BASE__ = apiBase;
+  if (appBase) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-app]'), function (el) {
+      el.setAttribute('href', appBase + el.getAttribute('data-app'));
+    });
+  }
+})();
+
 document.getElementById('y').textContent = new Date().getFullYear();
 document.getElementById('f').addEventListener('submit', function (e) {
   e.preventDefault();
-  document.getElementById('sent').style.display = 'inline';
-  e.target.querySelector('button').disabled = true;
+  var form = e.target;
+  var btn = form.querySelector('button');
+  var sent = document.getElementById('sent');
+  btn.disabled = true;
+  var payload = {
+    name: form.elements.name.value.trim(),
+    businessName: form.elements.biz.value.trim(),
+    businessType: form.elements.type.value,
+    contact: form.elements.contact.value.trim()
+  };
+  fetch((window.__AP_API_BASE__ || '') + '/api/v1/public/demo-requests', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function (r) {
+    if (!r.ok) throw new Error('Request failed');
+    sent.textContent = 'Request received. We will call or email you within one business day.';
+    sent.style.display = 'inline';
+    form.reset();
+  }).catch(function () {
+    sent.textContent = 'Could not send right now. Please try again or email hello@asensopro.com.';
+    sent.style.display = 'inline';
+    btn.disabled = false;
+  });
 });
 
 // Sticky header gets a line once the page scrolls.

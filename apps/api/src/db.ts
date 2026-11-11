@@ -30,12 +30,30 @@ export function isUniqueViolation(err: unknown): boolean {
   return /UNIQUE constraint failed/i.test(String((err as Error)?.message ?? err));
 }
 
+const normVal = (p: unknown) => (p === undefined ? null : typeof p === "boolean" ? (p ? 1 : 0) : p);
+
+function bindSql(db: D1Database, sql: string, params: unknown[]): D1PreparedStatement {
+  if (!/\?\d/.test(sql)) return db.prepare(sql).bind(...params.map(normVal));
+  const expanded: unknown[] = [];
+  let pos = 0;
+  const rewritten = sql.replace(/'(?:''|[^'])*'|\?(\d+)|\?/g, (match, num?: string) => {
+    if (match.startsWith("'")) return match;
+    if (num !== undefined) {
+      expanded.push(normVal(params[Number(num) - 1]));
+    } else {
+      expanded.push(normVal(params[pos++]));
+    }
+    return "?";
+  });
+  return db.prepare(rewritten).bind(...expanded);
+}
+
 export async function all<T = Record<string, unknown>>(db: D1Database, sql: string, ...params: unknown[]): Promise<T[]> {
-  return (await db.prepare(sql).bind(...params).all<T>()).results;
+  return (await bindSql(db, sql, params).all<T>()).results;
 }
 export async function first<T = Record<string, unknown>>(db: D1Database, sql: string, ...params: unknown[]): Promise<T | null> {
-  return db.prepare(sql).bind(...params).first<T>();
+  return bindSql(db, sql, params).first<T>();
 }
 export function stmt(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement {
-  return db.prepare(sql).bind(...params.map((p) => (p === undefined ? null : typeof p === "boolean" ? (p ? 1 : 0) : p)));
+  return bindSql(db, sql, params);
 }

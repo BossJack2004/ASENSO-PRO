@@ -1,9 +1,11 @@
 import { all, first, stmt, uuid, nowIso } from "../db.js";
-import { HttpError, badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
+import { d1Bucket } from "../d1-bucket.js";
+import { badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { sha256Hex, redact } from "../crypto.js";
 import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.js";
 
 const MAX_BACKUP_BYTES = 95 * 1024 * 1024; // under the Workers request body limit
+const MAX_D1_BACKUP_BYTES = 1_800_000; // safe D1 statement limit when R2 is not bound
 
 export function registerSystemRoutes(r: Router<Ctx>) {
   r.get("/api/v1/health", async (_req, ctx) => {
@@ -37,18 +39,19 @@ export function registerSystemRoutes(r: Router<Ctx>) {
    */
   r.post("/api/v1/backups", async (req, ctx) => {
     const a = requireTenant(ctx, "backups.manage");
-    if (!ctx.env.BACKUPS) throw new HttpError(503, "backups_unavailable", "cloud backup storage is not configured");
+    const store = ctx.env.BACKUPS ?? d1Bucket(ctx.db);
+    const maxBytes = ctx.env.BACKUPS ? MAX_BACKUP_BYTES : MAX_D1_BACKUP_BYTES;
     const deviceId = new URL(req.url).searchParams.get("deviceId");
     const claimed = req.headers.get("x-sha256");
     if (!claimed) throw badRequest("x-sha256 header is required");
     const buf = await req.arrayBuffer();
     if (buf.byteLength === 0) throw badRequest("empty backup");
-    if (buf.byteLength > MAX_BACKUP_BYTES) throw badRequest("backup is too large; use the chunked upload in a later version");
+    if (buf.byteLength > maxBytes) throw badRequest("backup is too large; enable R2 storage for large backups");
     const digest = await sha256Hex(new Uint8Array(buf));
     if (digest !== claimed.toLowerCase()) throw badRequest("checksum mismatch; upload was incomplete");
     const id = uuid();
     const key = `tenants/${a.tenantId}/backups/${id}.sqlite`;
-    await ctx.env.BACKUPS.put(key, buf);
+    await store.put(key, buf);
     await ctx.db.batch([
       stmt(ctx.db, "INSERT INTO backups (id, tenant_id, device_id, kind, r2_key, size_bytes, sha256, status, created_at) VALUES (?,?,?, 'device_upload', ?,?,?, 'verified', ?)", id, a.tenantId, deviceId, key, buf.byteLength, digest, nowIso()),
       auditStmt(ctx, "backup.uploaded", { type: "backup", id, after: { size: buf.byteLength } }),
@@ -63,12 +66,35 @@ export function registerSystemRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/backups/:id/download", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "backups.manage");
+    const store = ctx.env.BACKUPS ?? d1Bucket(ctx.db);
     const row = await first<{ r2_key: string; sha256: string }>(ctx.db, "SELECT r2_key, sha256 FROM backups WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
-    if (!row || !ctx.env.BACKUPS) throw notFound("backup");
-    const obj = await ctx.env.BACKUPS.get(row.r2_key);
+    if (!row) throw notFound("backup");
+    const obj = await store.get(row.r2_key);
     if (!obj) throw notFound("backup file");
     await auditStmt(ctx, "backup.downloaded", { type: "backup", id: p.id }).run();
     return new Response(await obj.arrayBuffer(), { headers: { "content-type": "application/vnd.sqlite3", "x-sha256": row.sha256 } });
+  });
+
+  /** Public demo request form on the marketing website. */
+  r.post("/api/v1/public/demo-requests", async (req, ctx) => {
+    const b = await readJson(req);
+    const id = uuid();
+    await stmt(
+      ctx.db,
+      "INSERT INTO demo_requests (id, name, business_name, business_type, contact, status, created_at) VALUES (?,?,?,?,?, 'new', ?)",
+      id,
+      v.str(b, "name", { max: 120 }),
+      v.str(b, "businessName", { max: 140 }),
+      v.str(b, "businessType", { max: 80 }),
+      v.str(b, "contact", { max: 160 }),
+      nowIso(),
+    ).run();
+    return json({ id, ok: true }, 201);
+  });
+
+  r.get("/api/v1/provider/demo-requests", async (_req, ctx) => {
+    requireProvider(ctx, "provider.businesses.view");
+    return json(await all(ctx.db, "SELECT id, name, business_name, business_type, contact, status, created_at FROM demo_requests ORDER BY created_at DESC LIMIT 200"));
   });
 
   // Support ---------------------------------------------------------------

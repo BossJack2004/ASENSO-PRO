@@ -5,6 +5,7 @@ node_modules/
 .DS_Store
 dist/
 coverage/
+*.tsbuildinfo
 *.sqlite
 *.sqlite-journal
 # Flutter
@@ -16,5 +17,6 @@ apps/pos/pubspec.lock
 
 # Next.js
 apps/web/.next/
+apps/web/.open-next/
 apps/web/.env*.local
 apps/web/next-env.d.ts.bak

@@ -8,6 +8,7 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
+    "deploy": "opennextjs-cloudflare build && wrangler deploy",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts"
@@ -15,11 +16,12 @@
   "dependencies": {
     "@precodes/core": "*",
     "next": "^15.1.0",
-    "server-only": "^0.0.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.16",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",

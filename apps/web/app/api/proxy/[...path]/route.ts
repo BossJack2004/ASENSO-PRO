@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { ACCESS_COOKIE, API_URL, refreshTokens } from "@/lib/session";
+import { ACCESS_COOKIE, apiFetch, refreshTokens } from "@/lib/session";
 
 /**
  * Forwards /api/proxy/<path> to <API_URL>/api/v1/<path> with the session's
@@ -10,11 +10,11 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
   const { path } = await ctx.params;
   if (path.some((p) => p === ".." || p.includes("/"))) return new Response("bad path", { status: 400 });
   const url = new URL(req.url);
-  const target = `${API_URL}/api/v1/${path.map(encodeURIComponent).join("/")}${url.search}`;
+  const target = `/api/v1/${path.map(encodeURIComponent).join("/")}${url.search}`;
   const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
 
   const send = (token?: string) =>
-    fetch(target, {
+    apiFetch(target, {
       method: req.method,
       headers: {
         "content-type": req.headers.get("content-type") ?? "application/json",

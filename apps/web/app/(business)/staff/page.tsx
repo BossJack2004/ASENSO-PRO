@@ -74,7 +74,7 @@ export default function StaffPage() {
 
   const assignable = roles.data?.filter((r) => r.system_role !== "owner") ?? [];
   // Group permission codes by their first segment for the editor.
-  const groups = PERMISSIONS.reduce<Record<string, string[]>>((g, p) => ((g[p.split(".")[0]] ??= []).push(p), g), {});
+  const groups = PERMISSIONS.reduce<Record<string, (typeof PERMISSIONS)[number][]>>((g, p) => ((g[p.split(".")[0]] ??= []).push(p), g), {});
 
   return (
     <div className="space-y-6">

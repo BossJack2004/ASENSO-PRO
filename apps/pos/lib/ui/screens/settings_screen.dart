@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -164,7 +165,12 @@ class _CloudTab extends StatefulWidget {
 }
 
 class _CloudTabState extends State<_CloudTab> {
-  final url = TextEditingController(text: 'https://api.asensopro.com');
+  final url = TextEditingController(
+    text: const String.fromEnvironment(
+      'DEFAULT_API_URL',
+      defaultValue: kDebugMode ? 'http://127.0.0.1:8787' : 'https://asensopro.pages.dev',
+    ),
+  );
   final email = TextEditingController();
   final password = TextEditingController();
   final owner = TextEditingController();

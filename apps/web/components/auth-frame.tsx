@@ -1,6 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+function useSiteUrl() {
+  const [site, setSite] = useState({ href: "/?site=1", label: "AsensoPro Home" });
+  useEffect(() => {
+    const h = window.location.hostname;
+    if (h === "localhost" || h === "127.0.0.1") setSite({ href: `http://${h}:8080`, label: `${h}:8080` });
+    else if (h === "app.asensopro.com") setSite({ href: "https://asensopro.com", label: "asensopro.com" });
+    else setSite({ href: "/?site=1", label: window.location.host });
+  }, []);
+  return site;
+}
 
 /**
  * Shared frame for login, sign-up, forgot and reset. Navy brand panel with a
@@ -8,6 +19,7 @@ import type { ReactNode } from "react";
  * panel shrinks to a header strip.
  */
 export function AuthFrame({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  const site = useSiteUrl();
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <aside className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -29,7 +41,7 @@ export function AuthFrame({ children, wide = false }: { children: ReactNode; wid
           <path d="M0 190 C 70 180, 110 150, 160 158 S 250 120, 300 128 S 390 70, 440 82 S 540 30, 600 20 L600 220 L0 220 Z" fill="url(#ap-fill)" className="ap-fade" />
           <path d="M0 190 C 70 180, 110 150, 160 158 S 250 120, 300 128 S 390 70, 440 82 S 540 30, 600 20" fill="none" stroke="#fc5e00" strokeWidth="4" strokeLinecap="round" className="ap-draw" style={{ ["--len" as string]: 720 }} />
         </svg>
-        <a href="https://asensopro.com" className="relative z-10 text-sm text-white/60 hover:text-white">asensopro.com</a>
+        <a href={site.href} className="relative z-10 text-sm text-white/60 hover:text-white">{site.label}</a>
       </aside>
       <main className="flex flex-col">
         <div className="flex items-center gap-3 bg-navy px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-white lg:hidden">
@@ -112,8 +124,9 @@ export function BusinessAuthFrame({ name, brand, children }: { name: string; bra
 
 /** The small AsensoPro line every white-labeled screen keeps. */
 export function PoweredBy({ light = false }: { light?: boolean }) {
+  const site = useSiteUrl();
   return (
-    <a href="https://asensopro.com" className={`inline-flex items-center gap-2 text-xs ${light ? "text-white/60 hover:text-white" : "text-stone-500 hover:text-navy"}`}>
+    <a href={site.href} className={`inline-flex items-center gap-2 text-xs ${light ? "text-white/60 hover:text-white" : "text-stone-500 hover:text-navy"}`}>
       <img src="/mark-192.png" alt="" width={16} height={16} className="h-4 w-4 rounded" />
       Powered by AsensoPro, by Precodes IT Solutions
     </a>

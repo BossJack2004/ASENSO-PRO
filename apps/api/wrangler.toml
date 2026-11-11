@@ -1,22 +1,23 @@
-name = "precodes-pos-api"
+name = "asensopro-api"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "precodes-pos"
-# Replace with the ID printed by: wrangler d1 create precodes-pos
-database_id = "00000000-0000-0000-0000-000000000000"
+database_name = "asensopro-db"
+database_id = "d2f75036-9ae2-45a6-8633-c3e579e39cc7"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "BACKUPS"
-bucket_name = "precodes-pos-backups"
-
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "precodes-pos-media"
+# Optional R2 buckets (uncomment after enabling R2 in the Cloudflare Dashboard;
+# until then, product photos and small backups automatically use D1 stored_blobs):
+# [[r2_buckets]]
+# binding = "BACKUPS"
+# bucket_name = "asensopro-backups"
+#
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "asensopro-media"
 
 [triggers]
 # Every 5 minutes: retry integration jobs and failed webhooks, expire licenses.
@@ -24,10 +25,6 @@ bucket_name = "precodes-pos-media"
 crons = ["*/5 * * * *", "0 1 * * *"]
 
 [vars]
-ALLOWED_ORIGINS = "http://localhost:3000"
-
-# Secrets (set with `wrangler secret put NAME`, never commit them):
-#   JWT_SECRET, LICENSE_PRIVATE_JWK, LICENSE_PUBLIC_JWK, CREDENTIALS_KEY,
-#   MOCK_WEBHOOK_SECRET, GRABFOOD_WEBHOOK_SECRET, FOODPANDA_WEBHOOK_SECRET
-# Google, Brevo and HitPay keys are entered in the provider console (Settings),
-# stored encrypted in D1. Secrets with the same names also work as a fallback.
+ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:8080,http://127.0.0.1:3000,http://127.0.0.1:8080,https://asensopro.pages.dev"
+WEB_URL = "https://asensopro.pages.dev"
+API_URL = "https://asensopro.pages.dev"

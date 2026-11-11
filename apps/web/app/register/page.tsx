@@ -32,12 +32,14 @@ function RegisterForm() {
   const params = useSearchParams();
   const googleToken = params.get("google");
   const [googleOn, setGoogleOn] = useState(false);
+  const [host, setHost] = useState("asensopro.pages.dev");
   useEffect(() => {
+    setHost(window.location.host);
     fetch("/api/auth/options").then((r) => r.json()).then((d) => setGoogleOn(!!d.google)).catch(() => undefined);
   }, []);
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
-  const [hasSite, setHasSite] = useState<boolean | null>(null);
+  const [hasSite, setHasSite] = useState<boolean>(false);
   const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "", slug: "" });
   // Follows the business name until the owner types their own.
   const [slugEdited, setSlugEdited] = useState(false);
@@ -47,7 +49,13 @@ function RegisterForm() {
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
-  const canNext = [role === "owner", !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2), !!f.businessName && !slugIssue && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
+  const normalizedWebsite = f.website.trim() ? (/^https?:\/\//i.test(f.website.trim()) ? f.website.trim() : `https://${f.website.trim()}`) : "";
+  const canNext = [
+    role === "owner",
+    !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2),
+    !!f.businessName.trim() && !slugIssue && !!f.address.trim() && !!f.contactNumber.trim() && (!hasSite || /^https?:\/\/[^\s.]+\.\S+$/i.test(normalizedWebsite)),
+    !!f.ownerName.trim() && (!!googleToken || (f.email.includes("@") && f.password.length >= 8)),
+  ][step];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +65,7 @@ function RegisterForm() {
     }
     setBusy(true);
     setError(null);
-    const body = { ...f, slug: slug || undefined, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
+    const body = { ...f, slug: slug || undefined, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? normalizedWebsite : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -127,7 +135,7 @@ function RegisterForm() {
             {f.businessName && (
               <Field label="Staff login link" hint={slugIssue ?? "Your cashiers and staff sign in here. You can change it later in Settings."}>
                 <div className="flex items-center rounded-xl border border-stone-300 bg-white pl-3 text-sm focus-within:border-navy">
-                  <span className="shrink-0 text-stone-500">app.asensopro.com/</span>
+                  <span className="shrink-0 text-stone-500">{host}/</span>
                   <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCapitalize="off" spellCheck={false} aria-label="Link name" />
                   <span className="shrink-0 pr-3 text-stone-500">/login</span>
                 </div>

@@ -4,6 +4,14 @@ const config: NextConfig = {
   // @precodes/core ships TypeScript source; Next compiles it with the app.
   transpilePackages: ["@precodes/core"],
   poweredByHeader: false,
+  webpack(cfg) {
+    cfg.resolve.extensionAlias = {
+      ...(cfg.resolve.extensionAlias ?? {}),
+      ".js": [".ts", ".tsx", ".js"],
+      ".mjs": [".mts", ".mjs"],
+    };
+    return cfg;
+  },
   async headers() {
     return [
       {

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { API_URL, BUSINESS_COOKIE, setTokens } from "@/lib/session";
+import { apiFetch, BUSINESS_COOKIE, setTokens } from "@/lib/session";
 
 /** Signs in through the API and stores tokens as httpOnly cookies. */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const res = await fetch(`${API_URL}/api/v1/auth/login`, {
+  const res = await apiFetch("/api/v1/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": req.headers.get("x-forwarded-for")?.split(",")[0] ?? "" },
     body: JSON.stringify({ email: body.email, password: body.password, totpCode: body.totpCode || undefined, business: typeof body.business === "string" ? body.business : undefined }),
