@@ -2,6 +2,22 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.9.0, 2026-11-11: Phone-first dashboards (PR #9)
+
+### Added
+- Bottom tab bar on phones with the four pages each role uses most, plus More for the full menu.
+- Phone top bar with the page name, branch and user initials.
+- "View cart" bar on the web POS for phones.
+- Line icons in `components/icons.tsx`.
+
+### Changed
+- Tables turn into cards on phones across every page that uses `Table`.
+- Dialogs open as bottom sheets on phones.
+- Number tiles show two per row on phones.
+- Larger touch targets: 44 px buttons, 36 px quantity buttons, 16 px input text.
+- Fixed multi-column form grids on Licenses, Rooms, Purchases, Integrations, Products and Subscription now stack on phones.
+- Softer card corners and a frosted top bar.
+
 ## 0.8.0, 2026-11-11: Logo and colors (PR #8)
 
 ### Added

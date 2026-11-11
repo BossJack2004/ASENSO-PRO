@@ -216,7 +216,7 @@ export default function ProductsPage() {
           <Field label="foodpanda price (₱, optional)"><Input inputMode="decimal" value={form.foodpanda} onChange={f("foodpanda")} /></Field>
         </div>
         <Field label="Category"><Select value={form.category_id} onChange={f("category_id")}><option value="">None</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="SKU"><Input value={form.sku} onChange={f("sku")} /></Field>
           <Field label="Barcode"><Input value={form.barcode} onChange={f("barcode")} /></Field>
           <Field label="Unit"><Input value={form.unit} onChange={f("unit")} /></Field>

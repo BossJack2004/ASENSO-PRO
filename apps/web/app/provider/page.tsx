@@ -30,7 +30,7 @@ export default function ProviderOverview() {
       {o.error && <p className="text-sm text-red-700">{o.error}</p>}
       {d && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
             <Stat label="Paying businesses" value={d.paying_businesses} note={`${d.businesses_total} accounts in total`} href="/provider/businesses" />
             <Stat label="On free trial" value={d.trials_active} note={`${d.trials_ending.filter((t: any) => days(t.expires_at) >= 0).length} end within 7 days`} />
             <Stat label="Monthly recurring revenue" value={peso(d.monthly_recurring_revenue)} note="Monthly plans at list price" />

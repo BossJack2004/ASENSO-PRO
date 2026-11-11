@@ -76,15 +76,15 @@ export default function ProviderLicenses() {
               {(sel.status === "suspended" || sel.status === "expired") && sel.tenant_id && <Button onClick={() => act("reactivate")}>Reactivate</Button>}
               {sel.status !== "cancelled" && <Button variant="ghost" onClick={() => confirm("Revoke permanently?") && act("revoke")}>Revoke</Button>}
             </div>
-            <div className="grid grid-cols-3 items-end gap-2">
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
               <Field label="Extend by days"><Input type="number" value={days} onChange={(e) => setDays(e.target.value)} /></Field>
               <Button variant="secondary" onClick={() => act("extend", { days: Number(days) })}>Extend</Button>
             </div>
-            <div className="grid grid-cols-3 items-end gap-2">
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
               <div className="col-span-2"><Field label="Change plan"><Select value={planId} onChange={(e) => setPlanId(e.target.value)}><option value="">Choose…</option>{plans.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field></div>
               <Button variant="secondary" disabled={!planId} onClick={() => act("change_plan", { planId })}>Apply</Button>
             </div>
-            <div className="grid grid-cols-4 items-end gap-2">
+            <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
               <Field label="Branches"><Input type="number" placeholder={String(sel.max_branches)} value={limits.maxBranches} onChange={(e) => setLimits({ ...limits, maxBranches: e.target.value })} /></Field>
               <Field label="Terminals"><Input type="number" placeholder={String(sel.max_terminals)} value={limits.maxTerminals} onChange={(e) => setLimits({ ...limits, maxTerminals: e.target.value })} /></Field>
               <Field label="Users"><Input type="number" placeholder={String(sel.max_users)} value={limits.maxUsers} onChange={(e) => setLimits({ ...limits, maxUsers: e.target.value })} /></Field>

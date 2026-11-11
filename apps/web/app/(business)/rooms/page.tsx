@@ -69,7 +69,7 @@ export default function RoomsPage() {
         {sel?.status === "available" && (
           <>
             <Field label="Guest name"><Input value={guest.guestName} onChange={(e) => setGuest({ ...guest, guestName: e.target.value })} /></Field>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Field label="Phone"><Input value={guest.guestPhone} onChange={(e) => setGuest({ ...guest, guestPhone: e.target.value })} /></Field>
               <Field label="Guests"><Input type="number" min={1} value={guest.guests} onChange={(e) => setGuest({ ...guest, guests: e.target.value })} /></Field>
               <Field label="Nights"><Input type="number" min={1} value={guest.nights} onChange={(e) => setGuest({ ...guest, nights: e.target.value })} /></Field>

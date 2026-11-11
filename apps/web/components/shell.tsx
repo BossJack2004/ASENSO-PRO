@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 import { useMe } from "./me";
 import { Select } from "./ui";
 import { TrialBanner } from "@/components/onboarding";
@@ -83,6 +84,22 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
+/** Bottom tab bar on phones: the four pages each role opens most, then More. */
+const TABS: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/pos", label: "Sell", icon: "cart" },
+  { href: "/sales", label: "Sales", icon: "receipt" },
+  { href: "/tables", label: "Tables", icon: "table" },
+  { href: "/appointments", label: "Bookings", icon: "calendar" },
+  { href: "/rooms", label: "Rooms", icon: "bed" },
+  { href: "/products", label: "Products", icon: "box" },
+  { href: "/reports", label: "Reports", icon: "chart" },
+  { href: "/provider", label: "Home", icon: "home" },
+  { href: "/provider/businesses", label: "Businesses", icon: "store" },
+  { href: "/provider/licenses", label: "Licenses", icon: "key" },
+  { href: "/provider/support", label: "Support", icon: "chat" },
+];
+
 export function Shell({ children, area }: { children: ReactNode; area: "business" | "provider" }) {
   const { me, branches, branchId, setBranchId, isProvider, modules } = useMe();
   const path = usePathname();
@@ -95,12 +112,17 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     if (area === "business" && isProvider && path !== "/account") router.replace("/provider");
     if (area === "provider" && !isProvider) router.replace("/");
   }, [me, isProvider, area, path, router]);
+  useEffect(() => setOpen(false), [path]);
 
-  if (!me) return <div className="p-8 text-sm text-stone-500">Loading…</div>;
+  if (!me) return <div className="grid min-h-screen place-items-center text-sm text-stone-500">Loading…</div>;
 
   const nav = (isProvider ? PROVIDER_NAV : BUSINESS_NAV)
     .map((g) => ({ ...g, items: g.items.filter((i) => (!i.any || i.any.some((p) => me.permissions.includes(p))) && (!i.module || i.module.some((m) => modules.includes(m)))) }))
     .filter((g) => g.items.length);
+  const allowed = new Set(nav.flatMap((g) => g.items.map((i) => i.href)));
+  const tabs = TABS.filter((t) => allowed.has(t.href)).slice(0, 4);
+  const isActive = (href: string) => (href === "/" || href === "/provider" ? path === href : path.startsWith(href));
+  const current = nav.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? "AsensoPro";
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -110,69 +132,91 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
   const role = isProvider ? "Precodes admin" : me.isOwner ? "Owner" : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
   const initials = me.user.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
+  const brand = (
+    <div className="flex items-center gap-3">
+      <img src="/mark-192.png" alt="" width={40} height={40} className="h-10 w-10" />
+      <div>
+        <div className="text-xl font-extrabold tracking-tight">Asenso<span className="text-accent">Pro</span></div>
+        <div className="text-xs text-white/60">{isProvider ? "Precodes IT Solutions console" : "by Precodes IT Solutions"}</div>
+      </div>
+    </div>
+  );
+
+  const branchPicker = !isProvider && branches.length > 1 && (
+    <Select value={branchId ?? ""} onChange={(e) => setBranchId(e.target.value || null)} aria-label="Branch">
+      <option value="">All branches</option>
+      {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+    </Select>
+  );
+
   return (
-    <div className="flex min-h-screen text-stone-900">
-      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`${open ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-64 flex-col overflow-y-auto bg-navy text-white md:static md:flex`}>
-        <div className="flex items-center gap-3 px-5 pb-5 pt-6">
-          <img src="/mark-192.png" alt="" width={40} height={40} className="h-10 w-10" />
-          <div>
-          <div className="text-xl font-extrabold tracking-tight">Asenso<span className="text-accent">Pro</span></div>
-          <div className="text-xs text-white/60">{isProvider ? "Precodes IT Solutions console" : "by Precodes IT Solutions"}</div>
-          </div>
-        </div>
+    <div className="min-h-screen text-stone-900 md:flex">
+      {/* Navigation: full-screen sheet on phones (More), fixed sidebar from md up */}
+      {open && <div className="fixed inset-0 z-40 bg-navy/50 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} />}
+      <aside className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-[86%] max-w-xs flex-col overflow-y-auto bg-navy text-white transition-transform duration-200 md:sticky md:top-0 md:h-screen md:w-64 md:max-w-none md:translate-x-0`}>
+        <div className="px-5 pb-5 pt-[max(1.5rem,env(safe-area-inset-top))]">{brand}</div>
+        {branchPicker && <div className="px-4 pb-4 md:hidden">{branchPicker}</div>}
         <nav className="flex-1 space-y-5 px-3 pb-6">
           {nav.map((g) => (
             <div key={g.group}>
-              {g.group && <div className="px-2 pb-1 text-xs text-white/45">{g.group}</div>}
-              {g.items.map((i) => {
-                const active = i.href === "/" || i.href === "/provider" ? path === i.href : path.startsWith(i.href);
-                return (
-                  <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`block rounded-lg px-3 py-2 text-[15px] ${active ? "bg-white font-semibold text-navy" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
-                    {i.label}
-                  </Link>
-                );
-              })}
+              {g.group && <div className="px-3 pb-1 text-xs text-white/45">{g.group}</div>}
+              {g.items.map((i) => (
+                <Link key={i.href} href={i.href} className={`block rounded-xl px-3 py-2.5 text-[15px] md:py-2 ${isActive(i.href) ? "bg-white font-semibold text-navy" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
+                  {i.label}
+                </Link>
+              ))}
             </div>
           ))}
         </nav>
-        <div className="flex items-center gap-3 border-t border-white/10 px-5 py-4">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-sm font-bold text-navy">{initials}</span>
+        <div className="flex items-center gap-3 border-t border-white/10 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-navy">{initials}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{me.user.full_name}</div>
             <div className="text-xs text-white/60">{role}</div>
           </div>
-          <button onClick={logout} className="text-xs text-white/70 hover:text-white">Sign out</button>
+          <button onClick={logout} className="rounded-lg px-2 py-1 text-xs text-white/70 hover:bg-white/10 hover:text-white">Sign out</button>
         </div>
       </aside>
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-3 md:px-6">
-          <button className="rounded-md border border-stone-300 px-2 py-1 md:hidden" onClick={() => setOpen(!open)} aria-label="Open menu">
-            Menu
-          </button>
-          {!isProvider && branches.length > 1 && (
-            <div className="w-56">
-              <Select value={branchId ?? ""} onChange={(e) => setBranchId(e.target.value || null)} aria-label="Branch">
-                <option value="">All branches</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
+        {/* Phone top bar */}
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-stone-200/70 bg-white/85 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md md:hidden">
+          <img src="/mark-192.png" alt="" width={32} height={32} className="h-8 w-8" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[17px] font-bold text-navy">{current}</div>
+            <div className="truncate text-xs text-stone-500">{isProvider ? "All businesses" : branchId ? branches.find((b) => b.id === branchId)?.name : branches.length === 1 ? branches[0].name : "All branches"}</div>
+          </div>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-sm font-bold text-navy" aria-label={`${me.user.full_name}, ${role}`}>{initials}</span>
+        </header>
+        {/* Desktop top bar */}
+        <header className="sticky top-0 z-30 hidden items-center gap-3 border-b border-stone-200/70 bg-white/85 px-8 py-3 backdrop-blur-md md:flex">
+          {branchPicker && <div className="w-56">{branchPicker}</div>}
           {!isProvider && branches.length === 1 && <span className="text-sm font-medium text-stone-700">{branches[0].name}</span>}
           {isProvider && <span className="text-sm font-medium text-stone-700">All AsensoPro businesses</span>}
           <div className="ml-auto text-sm text-stone-500">{me.user.email}</div>
         </header>
         {area === "provider" && !me.user.has_2fa && (
-          <div className="bg-amber-100 px-6 py-2 text-sm text-amber-900">
+          <div className="bg-amber-100 px-4 py-2 text-sm text-amber-900 md:px-8">
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
       </div>
+
+      {/* Phone bottom tab bar */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden" aria-label="Main">
+        {tabs.map((t) => (
+          <Link key={t.href} href={t.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive(t.href) ? "text-navy" : "text-stone-500"}`}>
+            <span className={`grid h-8 w-12 place-items-center rounded-full ${isActive(t.href) ? "bg-emerald-100" : ""}`}><Icon name={t.icon} /></span>
+            {t.label}
+          </Link>
+        ))}
+        {Array.from({ length: 4 - tabs.length }).map((_, i) => <span key={i} />)}
+        <button onClick={() => setOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-stone-500" aria-label="More pages">
+          <span className="grid h-8 w-12 place-items-center rounded-full"><Icon name="menu" /></span>
+          More
+        </button>
+      </nav>
     </div>
   );
 }

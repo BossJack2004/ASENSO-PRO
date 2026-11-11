@@ -64,7 +64,7 @@ export default function IntegrationsPage() {
         <ErrorText>{error}</ErrorText>
         <h3 className="text-sm font-semibold">Stores</h3>
         <ul className="text-sm">{(JSON.parse(sel?.stores ?? "[]") as any[]).filter((s) => s.externalStoreId).map((s) => <li key={s.externalStoreId}>{s.externalStoreId} → {branches.find((b) => b.id === s.branchId)?.name}</li>)}</ul>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Input placeholder="Platform store ID" value={store.externalStoreId} onChange={(e) => setStore({ ...store, externalStoreId: e.target.value })} />
           <Select value={store.branchId} onChange={(e) => setStore({ ...store, branchId: e.target.value })}><option value="">Branch…</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
           <Button variant="secondary" onClick={() => act(() => api(`/integrations/${sel.id}/stores`, { body: store }), "Store linked")}>Link</Button>
@@ -76,7 +76,7 @@ export default function IntegrationsPage() {
             {unmapped.data.internalWithoutExternal.length} product(s) not on the platform menu · {unmapped.data.externalWithoutInternal.length} platform item(s) not linked
           </p>
         )}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Input placeholder="Platform item ID" value={mapping.externalProductId} onChange={(e) => setMapping({ ...mapping, externalProductId: e.target.value })} />
           <Input placeholder="Name on platform" value={mapping.name} onChange={(e) => setMapping({ ...mapping, name: e.target.value })} />
           <Select value={mapping.productId} onChange={(e) => setMapping({ ...mapping, productId: e.target.value })}><option value="">Product…</option>{products.data?.items.filter((p) => !p.is_ingredient).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>

@@ -37,7 +37,7 @@ export default function SubscriptionPage() {
     <div className="space-y-6">
       <PageHeader title="Subscription" description="Buy a license key from Precodes IT Solutions and enter it here. Your products, sales and reports stay intact when a trial or subscription ends; only selling pauses." />
       {ob.data && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 sm:grid-cols-3">
           <Stat label="Status" value={<Badge tone={ob.data.locked ? "bad" : ob.data.trial ? "warn" : "good"}>{ob.data.locked ? "Ended" : ob.data.trial ? "Free trial" : "Active"}</Badge>} note={ob.data.locked ? "Selling is paused" : `${ob.data.daysLeft} day(s) left`} />
           <Stat label="Plan" value={sub.data?.plan_name ?? lic.data?.plan_code ?? ob.data.plan} note={sub.data ? `${peso(sub.data.price)} · ${label(sub.data.status)}` : undefined} />
           <Stat label="Ends" value={String(ob.data.expiresAt).slice(0, 10)} note={lic.data ? `Devices keep working offline up to ${lic.data.offline_grace_days} days` : undefined} />
@@ -46,7 +46,7 @@ export default function SubscriptionPage() {
       {can("subscriptions.manage") && (
         <Card title="Enter a license key">
           <form onSubmit={activate} className="flex flex-wrap items-end gap-3">
-            <Field label="License key" hint="Format PCPOS-XXXX-XXXX-XXXX-XXXX"><Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="PCPOS-" required className="w-80 font-mono uppercase" /></Field>
+            <Field label="License key" hint="Format PCPOS-XXXX-XXXX-XXXX-XXXX"><Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="PCPOS-" required className="w-full font-mono uppercase sm:w-80" /></Field>
             <Button type="submit" disabled={busy || key.trim().length < 10}>{busy ? "Activating…" : "Activate"}</Button>
           </form>
           <ErrorText>{error}</ErrorText>

@@ -11,16 +11,16 @@ export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttri
     danger: "bg-red-700 text-white hover:bg-red-800 disabled:opacity-50",
     ghost: "text-stone-700 hover:bg-stone-100 disabled:opacity-50",
   }[variant];
-  return <button {...p} className={cx("inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed", styles, className)} />;
+  return <button {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold md:min-h-10 md:text-sm transition-colors disabled:cursor-not-allowed", styles, className)} />;
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx("w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20", className)} />;
+  return <input {...p} className={cx("w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base md:py-2 md:text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20", className)} />;
 }
 
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...p} className={cx("w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-700", className)}>
+    <select {...p} className={cx("w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base md:py-2 md:text-sm outline-none focus:border-emerald-700", className)}>
       {children}
     </select>
   );
@@ -38,9 +38,9 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-xl border border-stone-200 bg-white", className)}>
+    <section className={cx("rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(2,32,95,0.04)]", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
           {title && <h2 className="font-semibold text-navy">{title}</h2>}
           <div className="flex gap-2">{actions}</div>
         </header>
@@ -53,16 +53,16 @@ export function Card({ title, actions, children, className }: { title?: string; 
 export function Stat({ label, value, note, href }: { label: string; value: ReactNode; note?: string; href?: string }) {
   const body = (
     <>
-      <div className="text-sm text-stone-500">{label}</div>
-      <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-navy">{value}</div>
+      <div className="text-[13px] text-stone-500 md:text-sm">{label}</div>
+      <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-navy md:text-3xl">{value}</div>
       {note && <div className="mt-1 text-xs text-stone-500">{note}</div>}
     </>
   );
-  if (href) return <a href={href} className="block rounded-xl border border-stone-200 bg-white p-4 hover:border-emerald-700">{body}</a>;
+  if (href) return <a href={href} className="block rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(2,32,95,0.04)] hover:border-emerald-700">{body}</a>;
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-4">
-      <div className="text-sm text-stone-500">{label}</div>
-      <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-navy">{value}</div>
+    <div className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(2,32,95,0.04)]">
+      <div className="text-[13px] text-stone-500 md:text-sm">{label}</div>
+      <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-navy md:text-3xl">{value}</div>
       {note && <div className="mt-1 text-xs text-stone-500">{note}</div>}
     </div>
   );
@@ -91,8 +91,29 @@ export interface Column<T> {
 export function Table<T extends Record<string, any>>({ rows, columns, onRowClick, empty = "Nothing here yet" }: { rows: T[] | undefined; columns: Column<T>[]; onRowClick?: (r: T) => void; empty?: string }) {
   if (!rows) return <p className="text-sm text-stone-500">Loading…</p>;
   if (rows.length === 0) return <p className="text-sm text-stone-500">{empty}</p>;
+  const [first, ...rest] = columns;
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* Phones: each row is a card. The first column is the title, the rest are label and value pairs. */}
+    <ul className="divide-y divide-stone-100 md:hidden">
+      {rows.map((r, i) => (
+        <li key={(r.id as string) ?? i} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx("py-3", onRowClick && "cursor-pointer active:bg-stone-50")}>
+          <div className="text-[15px] font-medium">{first.render ? first.render(r) : String(r[first.key] ?? "–")}</div>
+          <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {rest.map((c) => {
+              const v = c.render ? c.render(r) : String(r[c.key] ?? "–");
+              if (v === null || v === undefined || v === false || v === "") return null;
+              return c.header ? (
+                <div key={c.key} className="contents"><dt className="text-stone-500">{c.header}</dt><dd className="text-right tabular-nums">{v}</dd></div>
+              ) : (
+                <dd key={c.key} className="col-span-2">{v}</dd>
+              );
+            })}
+          </dl>
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-stone-200 text-left text-xs text-stone-500">
@@ -116,14 +137,15 @@ export function Table<T extends Record<string, any>>({ rows, columns, onRowClick
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
 export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/40 backdrop-blur-[2px] md:items-center md:p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl md:rounded-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
           <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="text-stone-500 hover:text-stone-800">
@@ -141,7 +163,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-navy">{title}</h1>
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight text-navy md:text-3xl">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-stone-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -169,9 +191,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[60] space-y-2" aria-live="polite">
+      <div className="fixed inset-x-4 bottom-24 z-[60] space-y-2 md:inset-x-auto md:bottom-4 md:right-4" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={cx("rounded-md px-4 py-2 text-sm text-white shadow-lg", t.error ? "bg-red-700" : "bg-stone-900")}>
+          <div key={t.id} className={cx("rounded-xl px-4 py-3 text-sm text-white shadow-lg", t.error ? "bg-red-700" : "bg-navy")}>
             {t.text}
           </div>
         ))}

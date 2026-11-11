@@ -91,7 +91,7 @@ export default function PurchasesPage() {
       <Modal open={poOpen} title="New purchase order" onClose={() => setPoOpen(false)} footer={<><Button variant="secondary" onClick={() => savePo(false)}>Save draft</Button><Button onClick={() => savePo(true)}>Save and mark ordered</Button></>}>
         <Field label="Supplier"><Select value={poSupplier} onChange={(e) => setPoSupplier(e.target.value)}><option value="">Choose…</option>{suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         {poLines.map((l, i) => (
-          <div key={i} className="grid grid-cols-5 gap-2">
+          <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             <div className="col-span-3"><Select value={l.productId} onChange={(e) => setPoLines(poLines.map((x, j) => (j === i ? { ...x, productId: e.target.value } : x)))}><option value="">Product…</option>{products.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></div>
             <Input placeholder="Qty" type="number" step="any" value={l.quantity} onChange={(e) => setPoLines(poLines.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} />
             <Input placeholder="Unit cost ₱" inputMode="decimal" value={l.unitCost} onChange={(e) => setPoLines(poLines.map((x, j) => (j === i ? { ...x, unitCost: e.target.value } : x)))} />
