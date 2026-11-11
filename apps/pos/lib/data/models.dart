@@ -14,6 +14,10 @@ class Business {
   final String? receiptHeader;
   final String? receiptFooter;
   final String terminalCode;
+  /// Industry modules. Defaults come from the business type; the cloud setting replaces them once synced.
+  final List<String> modules;
+
+  bool has(String module) => modules.contains(module);
 
   const Business({
     required this.name,
@@ -27,7 +31,18 @@ class Business {
     this.receiptHeader,
     this.receiptFooter,
     this.terminalCode = 'T01',
+    this.modules = const [],
   });
+
+  static List<String> defaultModules(String type) => switch (type) {
+        'restaurant' => const ['tables', 'kitchen_tickets', 'modifiers'],
+        'fast_food' => const ['kitchen_tickets', 'pickup_numbers'],
+        'cafe' => const ['modifiers', 'recipes', 'order_queue', 'kitchen_tickets'],
+        'pharmacy' => const ['batches', 'expiry'],
+        'salon' => const ['appointments'],
+        'hotel' => const ['rooms'],
+        _ => const [],
+      };
 
   TaxConfig get tax => TaxConfig(vatRegistered: vatRegistered, vatRateBps: vatRateBps, scPwdDiscountBps: scPwdDiscountBps, scPwdVatExempt: scPwdVatExempt);
 
@@ -43,6 +58,7 @@ class Business {
         'receiptHeader': receiptHeader,
         'receiptFooter': receiptFooter,
         'terminalCode': terminalCode,
+        'modules': modules,
       };
 
   factory Business.fromJson(Map<String, dynamic> j) => Business(
@@ -57,9 +73,10 @@ class Business {
         receiptHeader: j['receiptHeader'] as String?,
         receiptFooter: j['receiptFooter'] as String?,
         terminalCode: j['terminalCode'] as String? ?? 'T01',
+        modules: (j['modules'] as List?)?.cast<String>() ?? defaultModules(j['businessType'] as String),
       );
 
-  Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode}) => Business(
+  Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode, List<String>? modules}) => Business(
         name: name ?? this.name,
         address: address ?? this.address,
         tin: tin ?? this.tin,
@@ -71,6 +88,7 @@ class Business {
         receiptHeader: receiptHeader ?? this.receiptHeader,
         receiptFooter: receiptFooter ?? this.receiptFooter,
         terminalCode: terminalCode ?? this.terminalCode,
+        modules: modules ?? this.modules,
       );
 }
 
@@ -78,8 +96,8 @@ class Business {
 /// packages/core/src/permissions.ts for the actions the tablet offers.
 const rolePermissions = <String, Set<String>>{
   'owner': {'*'},
-  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint'},
-  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x'},
+  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint', 'tables.serve', 'kitchen.view'},
+  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x', 'tables.serve', 'kitchen.view'},
 };
 
 class Staff {
@@ -170,6 +188,8 @@ class Product {
   final double minStock;
   final bool vatExempt;
   final bool isIngredient;
+  final bool rxRequired;
+  final bool isService;
   final int version;
   final List<({String ingredientId, double quantity})> recipe;
   final List<ProductVariant> variants;
@@ -192,6 +212,8 @@ class Product {
     this.minStock = 0,
     this.vatExempt = false,
     this.isIngredient = false,
+    this.rxRequired = false,
+    this.isService = false,
     this.version = 1,
     this.recipe = const [],
     this.variants = const [],
@@ -212,6 +234,8 @@ class Product {
         minStock: (r['min_stock'] as num).toDouble(),
         vatExempt: r['vat_exempt'] == 1,
         isIngredient: r['is_ingredient'] == 1,
+        rxRequired: r['rx_required'] == 1,
+        isService: r['is_service'] == 1,
         version: r['version'] as int,
         recipe: recipe,
         variants: variants,
@@ -255,7 +279,9 @@ class CartItem {
   final List<ProductModifier> modifiers;
   double quantity;
   Discount? discount;
-  CartItem({required this.lineId, required this.product, this.variant, this.modifiers = const [], this.quantity = 1, this.discount});
+  /// How many of this line are already in the kitchen.
+  double sent;
+  CartItem({required this.lineId, required this.product, this.variant, this.modifiers = const [], this.quantity = 1, this.discount, this.sent = 0});
 
   /// Base price plus size. Add-ons are carried separately as modifierTotal, as the server expects.
   int get unitPrice => product.sellingPrice + (variant?.priceDelta ?? 0);
@@ -266,7 +292,7 @@ class CartItem {
 
   CartLine toLine() => CartLine(lineId: lineId, productId: product.id, name: displayName, unitPrice: unitPrice, quantity: quantity, modifierTotal: modifierTotal, vatExempt: product.vatExempt, discount: discount);
 
-  Map<String, Object?> toJson() => {'lineId': lineId, 'productId': product.id, 'variantId': variant?.id, 'modifierIds': [for (final m in modifiers) m.id], 'quantity': quantity, 'discount': discount?.toJson()};
+  Map<String, Object?> toJson() => {'lineId': lineId, 'productId': product.id, 'variantId': variant?.id, 'modifierIds': [for (final m in modifiers) m.id], 'quantity': quantity, 'discount': discount?.toJson(), 'sent': sent};
 }
 
 Discount? discountFromJson(Map<String, dynamic>? j) {

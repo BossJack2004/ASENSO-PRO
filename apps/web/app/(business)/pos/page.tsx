@@ -1,7 +1,8 @@
 "use client";
 
 import { applyPayments, computeCart, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { label, peso, toCentavos } from "@/lib/format";
 import { useBranchRequired, useMe } from "@/components/me";
@@ -9,38 +10,60 @@ import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, useTo
 import { OptionPicker, type Picked } from "@/components/options";
 import { imageUrl } from "@/lib/image";
 
+type Line = CartLine & { variantId?: string; modifiers?: { modifierId: string; name: string; priceDelta: number }[]; staffId?: string };
+/** A cart entry. `sent` counts how many of this line have gone to the kitchen already. */
+interface Item {
+  line: Line;
+  product: { id: string; name: string; selling_price: number; vat_exempt?: number; rx_required?: number; is_service?: number };
+  sent?: number;
+}
+
 /**
- * Browser POS for counters with a PC and internet. It uses the same cart
- * engine as the tablet and the server. Unlike the tablet app it does not
- * work offline: if the connection drops, the sale is not recorded and the
- * cashier is told so. Use the tablet or desktop app where internet is unreliable.
+ * Browser POS. Also the checkout step for tables, hotel folios and salon
+ * appointments (opened with ?table=, ?held=, ?stay= or ?appointment=).
+ * It needs internet: if the connection drops the cashier is told the sale
+ * was not recorded. A retry reuses the same idempotency key and receipt number.
  */
-export default function WebPos() {
+function WebPos() {
   const { branchId, prompt } = useBranchRequired();
   const { can } = useMe();
   const toast = useToast();
+  const router = useRouter();
+  const params = useSearchParams();
+  const tableId = params.get("table");
+  const stayId = params.get("stay");
+  const appointmentId = params.get("appointment");
+  const [heldId, setHeldId] = useState<string | null>(params.get("held"));
   const biz = useApi("/businesses/me");
+  const staffDir = useApi<any[]>(branchId ? `/staff/directory${qs({ branchId })}` : null);
+  const table = useApi<any[]>(tableId && branchId ? `/tables/board${qs({ branchId })}` : null);
   const [q, setQ] = useState("");
   const products = useApi<{ items: any[] }>(`/products${qs({ q, limit: 200 })}`);
   const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [cart, setCart] = useState<{ line: CartLine; product: any }[]>([]);
+  const [cart, setCart] = useState<Item[]>([]);
+  const [split, setSplit] = useState<Set<string> | null>(null);
   const [sc, setSc] = useState<ScPwdClaim | null>(null);
   const [scForm, setScForm] = useState<{ type: "SC" | "PWD"; idNumber: string; name: string; party: number } | null>(null);
-  const [channel, setChannel] = useState("takeout");
+  const [channel, setChannel] = useState(tableId ? "dine_in" : "takeout");
   const [payOpen, setPayOpen] = useState(false);
   const [payments, setPayments] = useState<PaymentInput[]>([]);
   const [pm, setPm] = useState<PaymentMethod>("cash");
   const [amt, setAmt] = useState("");
   const [ref, setRef] = useState("");
+  const [rx, setRx] = useState("");
+  const [guests, setGuests] = useState("2");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<any | null>(null);
+  const [picking, setPicking] = useState<any | null>(null);
   const attemptKey = useRef<string | null>(null);
-  // The receipt number reserved for the current attempt, reused on retry so numbers have no gaps.
   const attemptDoc = useRef<string | null>(null);
   const lineSeq = useRef(0);
+  const loaded = useRef(false);
 
+  const tableRow = table.data?.find((t) => t.id === tableId);
   const storageKey = branchId ? `pc_web_device_${branchId}` : null;
+
   useEffect(() => {
     if (!storageKey) return;
     try {
@@ -50,10 +73,35 @@ export default function WebPos() {
     }
   }, [storageKey]);
 
+  /** Load whatever this checkout is for: a table's open order, a hotel folio, or an appointment. */
+  useEffect(() => {
+    if (!branchId || loaded.current) return;
+    loaded.current = true;
+    const productInfo = async (id: string) => (await api(`/products/${id}`)) as Item["product"];
+    (async () => {
+      if (heldId) {
+        const held = (await api<any[]>(`/pos/held-orders${qs({ branchId })}`)).find((h) => h.id === heldId);
+        if (held) {
+          const c = JSON.parse(held.cart);
+          setCart(c.items ?? []);
+          lineSeq.current = Math.max(0, ...(c.items ?? []).map((i: Item) => Number(i.line.lineId) || 0));
+          if (held.guests) setGuests(String(held.guests));
+        }
+      } else if (stayId) {
+        const folio = await api(`/stays/${stayId}/folio`);
+        setChannel("other");
+        setCart(await Promise.all(folio.lines.map(async (l: Line) => ({ line: { ...l, lineId: String(++lineSeq.current) }, product: { ...(await productInfo(l.productId)), name: l.name } }))));
+      } else if (appointmentId) {
+        const ap = await api(`/appointments/${appointmentId}`);
+        const p = await productInfo(ap.service_id);
+        setCart([{ product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt, staffId: ap.staff_id ?? undefined } }]);
+      }
+    })().catch((e) => toast((e as Error).message, true));
+  }, [branchId, heldId, stayId, appointmentId, toast]);
+
   const registerBrowser = async () => {
     try {
-      const fp = `web-${crypto.randomUUID()}`;
-      const r = await api("/devices", { body: { branchId, name: `Web POS ${navigator.platform || ""}`.trim(), platform: "web", hardwareFingerprint: fp } });
+      const r = await api("/devices", { body: { branchId, name: "Web POS", platform: "web", hardwareFingerprint: `web-${crypto.randomUUID()}` } });
       localStorage.setItem(storageKey!, r.deviceId);
       setDeviceId(r.deviceId);
       toast(`This browser is terminal ${r.terminalCode}`);
@@ -63,51 +111,75 @@ export default function WebPos() {
   };
 
   const tax: TaxConfig | null = biz.data ? { vatRegistered: !!biz.data.vat_registered, vatRateBps: biz.data.vat_rate_bps, scPwdDiscountBps: biz.data.sc_pwd_discount_bps, scPwdVatExempt: !!biz.data.sc_pwd_vat_exempt } : null;
+  /** Lines being paid now: everything, or the ones ticked for a split bill. */
+  const paying = split ? cart.filter((c) => split.has(c.line.lineId)) : cart;
   const totals = useMemo(() => {
-    if (!tax || cart.length === 0) return null;
+    if (!tax || paying.length === 0) return null;
     try {
-      return computeCart({ lines: cart.map((c) => c.line), scPwd: sc ? [sc] : [] }, tax);
+      return computeCart({ lines: paying.map((c) => c.line), scPwd: sc ? [sc] : [] }, tax);
     } catch {
       return null;
     }
-  }, [cart, sc, tax]);
-
-  const [picking, setPicking] = useState<any | null>(null);
-
-  /** Products with sizes or add-ons open the picker first. Each combination is its own cart line. */
-  const add = async (p: any) => {
-    if (p.option_count > 0) {
-      setPicking(await api(`/products/${p.id}`));
-      return;
-    }
-    addLine(p);
-  };
-  const addPicked = (p: any, pick: Picked) => {
-    setPicking(null);
-    setCart((c) => [
-      ...c,
-      {
-        product: { ...p, name: pick.label ? `${p.name} (${pick.label})` : p.name },
-        line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: pick.unitPrice, quantity: 1, vatExempt: !!p.vat_exempt, modifierTotal: pick.modifiers.reduce((a, m) => a + m.price_delta, 0), variantId: pick.variant?.id, modifiers: pick.modifiers.map((m) => ({ modifierId: m.id, name: m.name, priceDelta: m.price_delta })) } as CartLine,
-      },
-    ]);
+  }, [paying, sc, tax]);
+  const changed = () => {
     attemptKey.current = null;
   };
-  const addLine = (p: any) => {
+
+  const add = async (p: any) => {
+    if (p.option_count > 0) return setPicking(await api(`/products/${p.id}`));
     setCart((c) => {
-      const i = c.findIndex((x) => x.product.id === p.id);
+      const i = c.findIndex((x) => x.product.id === p.id && !x.line.modifiers && !x.line.variantId && !x.product.is_service);
       if (i >= 0) return c.map((x, j) => (j === i ? { ...x, line: { ...x.line, quantity: x.line.quantity + 1 } } : x));
       return [...c, { product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt } }];
     });
-    attemptKey.current = null;
+    changed();
   };
-  const setQty = (lineId: string, q: number) => {
-    setCart((c) => (q <= 0 ? c.filter((x) => x.line.lineId !== lineId) : c.map((x) => (x.line.lineId === lineId ? { ...x, line: { ...x.line, quantity: q } } : x))));
-    attemptKey.current = null;
+  const addPicked = (p: any, pick: Picked) => {
+    setPicking(null);
+    setCart((c) => [...c, { product: { ...p, name: pick.label ? `${p.name} (${pick.label})` : p.name }, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: pick.unitPrice, quantity: 1, vatExempt: !!p.vat_exempt, modifierTotal: pick.modifiers.reduce((a, m) => a + m.price_delta, 0), variantId: pick.variant?.id, modifiers: pick.modifiers.map((m) => ({ modifierId: m.id, name: m.name, priceDelta: m.price_delta })) } }]);
+    changed();
+  };
+  const setQty = (lineId: string, qn: number) => {
+    setCart((c) => (qn <= 0 ? c.filter((x) => x.line.lineId !== lineId || (x.sent ?? 0) > 0) : c.map((x) => (x.line.lineId === lineId ? { ...x, line: { ...x.line, quantity: Math.max(qn, x.sent ?? 0) } } : x))));
+    changed();
+  };
+  const setStaff = (lineId: string, staffId: string) => setCart((c) => c.map((x) => (x.line.lineId === lineId ? { ...x, line: { ...x.line, staffId: staffId || undefined } } : x)));
+
+  /** Table orders are kept on the server as held orders so any terminal can continue them. */
+  const saveToTable = async (items: Item[] = cart): Promise<string> => {
+    const id = heldId ?? crypto.randomUUID();
+    await api("/pos/held-orders", { body: { id, branchId, deviceId, tableId, label: tableRow?.label, guests: Number(guests) || undefined, cart: { items } } });
+    setHeldId(id);
+    return id;
+  };
+
+  const sendToKitchen = async () => {
+    const pending = cart.filter((c) => c.line.quantity > (c.sent ?? 0));
+    if (!pending.length) return toast("Everything is already in the kitchen");
+    try {
+      const sourceId = tableId ? await saveToTable() : crypto.randomUUID();
+      const r = await api("/kitchen/tickets", {
+        body: {
+          branchId,
+          sourceType: tableId ? "held_order" : "sale",
+          sourceId,
+          tableLabel: tableRow?.label,
+          channel,
+          items: pending.map((c) => ({ name: c.product.name, quantity: c.line.quantity - (c.sent ?? 0), modifiers: c.line.modifiers ?? [] })),
+        },
+      });
+      const next = cart.map((c) => ({ ...c, sent: c.line.quantity }));
+      setCart(next);
+      if (tableId) await saveToTable(next);
+      toast(`Sent to kitchen as #${r.ticketNumber}`);
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
   };
 
   const tendered = payments.reduce((a, p) => a + p.amount, 0);
   const remaining = totals ? Math.max(0, totals.total - tendered) : 0;
+  const needsRx = paying.some((c) => c.product.rx_required);
 
   const addPayment = () => {
     setError(null);
@@ -122,32 +194,40 @@ export default function WebPos() {
 
   const charge = async () => {
     if (!totals || !deviceId) return;
+    if (needsRx && !rx.trim()) return setError("Enter the prescription reference");
     setBusy(true);
     setError(null);
     try {
       applyPayments(totals.total, payments);
-      // One idempotency key per attempt: a retry after a timeout cannot double-record the sale.
       attemptKey.current ??= crypto.randomUUID();
       attemptDoc.current ??= (await api("/pos/doc-number", { body: { deviceId, docType: "SI" } })).docNumber as string;
-      const docNumber = attemptDoc.current;
       const r = await api("/sales", {
         body: {
           idempotencyKey: attemptKey.current,
           branchId,
           deviceId,
-          docNumber,
+          docNumber: attemptDoc.current,
           channel,
           localCreatedAt: new Date().toISOString(),
-          lines: cart.map((c) => ({ ...c.line })),
+          lines: paying.map((c) => c.line),
           scPwd: sc ? [sc] : undefined,
           clientTotal: totals.total,
           payments,
+          rxReference: rx.trim() || undefined,
         },
       });
-      setDone({ ...r, docNumber: r.docNumber });
-      setCart([]);
+      const left = split ? cart.filter((c) => !split.has(c.line.lineId)) : [];
+      // Close whatever this checkout was for.
+      if (stayId) await api(`/stays/${stayId}/checkout`, { body: { saleId: r.saleId } });
+      if (appointmentId) await api(`/appointments/${appointmentId}`, { method: "PATCH", body: { status: "done", saleId: r.saleId } });
+      if (heldId && left.length === 0) await api(`/pos/held-orders/${heldId}/resume`, { method: "POST", body: {} });
+      if (heldId && left.length > 0) await saveToTable(left);
+      setDone(r);
+      setCart(left);
+      setSplit(null);
       setSc(null);
       setPayments([]);
+      setRx("");
       setPayOpen(false);
       attemptKey.current = null;
       attemptDoc.current = null;
@@ -167,12 +247,14 @@ export default function WebPos() {
       </div>
     );
 
+  const title = tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+    <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
       <div>
         <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {products.data?.items.filter((p) => !p.is_ingredient).map((p) => (
+          {products.data?.items.filter((p) => !p.is_ingredient && !String(p.sku ?? "").startsWith("ROOM-")).map((p) => (
             <button key={p.id} onClick={() => add(p)} className="rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-emerald-700">
               {p.image_id && <img src={imageUrl(p.id, p.image_id)} alt="" loading="lazy" className="mb-2 aspect-square w-full rounded object-cover" />}
               <div className="font-medium">{p.name}</div>
@@ -181,21 +263,34 @@ export default function WebPos() {
           ))}
         </div>
       </div>
-      <Card title="Cart" actions={<Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["takeout", "dine_in", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select>}>
+      <Card title={title ?? "Cart"} actions={!stayId ? <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select> : undefined}>
+        {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
         {cart.length === 0 && <p className="text-sm text-stone-500">Click a product to add it.</p>}
-        {cart.map((c, i) => (
-          <div key={c.line.lineId} className="flex items-center justify-between border-b border-stone-100 py-2 text-sm">
-            <div>{c.product.name}<div className="text-xs text-stone-500">{peso(c.line.unitPrice)}</div></div>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less">−</button>
-              <span className="w-6 text-center">{c.line.quantity}</span>
-              <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More">+</button>
-              <span className="w-20 text-right tabular-nums">{totals ? peso(totals.lines[i].net) : ""}</span>
+        {cart.map((c) => (
+          <div key={c.line.lineId} className="border-b border-stone-100 py-2 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              {split && <input type="checkbox" checked={split.has(c.line.lineId)} onChange={(e) => { const n = new Set(split); e.target.checked ? n.add(c.line.lineId) : n.delete(c.line.lineId); setSplit(n); changed(); }} aria-label={`Pay ${c.product.name} now`} />}
+              <div className="flex-1">{c.product.name}{(c.sent ?? 0) > 0 && <span className="ml-1 text-xs text-emerald-700">· {c.sent} in kitchen</span>}<div className="text-xs text-stone-500">{peso(c.line.unitPrice + (c.line.modifierTotal ?? 0))}</div></div>
+              {!stayId && (
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less">−</button>
+                  <span className="w-6 text-center">{c.line.quantity}</span>
+                  <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More">+</button>
+                </div>
+              )}
+              <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
             </div>
+            {!!c.product.is_service && (
+              <Select className="mt-1" value={c.line.staffId ?? ""} onChange={(e) => setStaff(c.line.lineId, e.target.value)} aria-label="Done by">
+                <option value="">Done by…</option>
+                {staffDir.data?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+              </Select>
+            )}
           </div>
         ))}
         {totals && (
           <div className="mt-3 space-y-1 text-sm">
+            {split && <div className="text-xs text-stone-500">Paying {paying.length} of {cart.length} line(s)</div>}
             <div className="flex justify-between"><span>Subtotal</span><span>{peso(totals.grossSales)}</span></div>
             {totals.scPwdDiscount > 0 && <div className="flex justify-between"><span>SC/PWD (VAT removed + 20%)</span><span>-{peso(totals.scPwdDiscount + totals.scPwdVatRemoved)}</span></div>}
             {tax?.vatRegistered && <div className="flex justify-between text-stone-500"><span>VAT included</span><span>{peso(totals.vatAmount)}</span></div>}
@@ -203,15 +298,18 @@ export default function WebPos() {
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>
-          <Button className="flex-1" disabled={!totals} onClick={() => { setPayOpen(true); setAmt(totals ? (totals.total / 100).toFixed(2) : ""); }}>Charge {totals ? peso(totals.total) : ""}</Button>
+          {can("kitchen.view") && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
+          {tableId && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
+          {cart.length > 1 && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
+          <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>
+          <Button className="flex-1" disabled={!totals} onClick={() => { setPayOpen(true); setError(null); setAmt(totals ? (totals.total / 100).toFixed(2) : ""); }}>Charge {totals ? peso(totals.total) : ""}</Button>
         </div>
-        {done && <p className="mt-4 rounded bg-emerald-50 p-2 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a></p>}
+        {done && <p className="mt-4 rounded bg-emerald-50 p-2 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
       </Card>
 
       {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
 
-      <Modal open={!!scForm} title="Senior Citizen / PWD" onClose={() => setScForm(null)} footer={<Button disabled={!scForm?.idNumber} onClick={() => { setSc({ type: scForm!.type, idNumber: scForm!.idNumber, name: scForm!.name, share: 1 / scForm!.party }); setScForm(null); }}>Apply</Button>}>
+      <Modal open={!!scForm} title="Senior Citizen / PWD" onClose={() => setScForm(null)} footer={<Button disabled={!scForm?.idNumber} onClick={() => { setSc({ type: scForm!.type, idNumber: scForm!.idNumber, name: scForm!.name, share: 1 / scForm!.party }); setScForm(null); changed(); }}>Apply</Button>}>
         {scForm && (
           <>
             <Field label="Type"><Select value={scForm.type} onChange={(e) => setScForm({ ...scForm, type: e.target.value as "SC" | "PWD" })}><option value="SC">Senior Citizen</option><option value="PWD">PWD</option></Select></Field>
@@ -223,6 +321,7 @@ export default function WebPos() {
       </Modal>
 
       <Modal open={payOpen} title={`Charge ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : "Complete sale"}</Button>}>
+        {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
         <div className="grid grid-cols-3 gap-2">
           <Select value={pm} onChange={(e) => setPm(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
@@ -235,5 +334,13 @@ export default function WebPos() {
         <ErrorText>{error}</ErrorText>
       </Modal>
     </div>
+  );
+}
+
+export default function WebPosPage() {
+  return (
+    <Suspense>
+      <WebPos />
+    </Suspense>
   );
 }

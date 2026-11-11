@@ -312,3 +312,27 @@ License actions: `suspend`, `reactivate`, `extend` (`days`), `change_plan` (`pla
 | GET | `/support/tickets` | any | |
 | POST | `/support/tickets/:id/grant-access` | business.manage | `{ hours }` (1 to 72) |
 | GET | `/notifications?branchId=` | any | New delivery orders and alerts. |
+
+## Industry modules (migration 0004)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /tables | tables.manage | Upsert by id |
+| DELETE | /tables/:id | tables.manage | Refused while the table has an open order |
+| GET | /tables/board | tables.serve | Tables with their open order |
+| POST | /tables/:id/transfer | tables.serve | Move the open order to another table |
+| POST | /kitchen/tickets | tables.serve | Idempotent by id; assigns the daily number |
+| GET | /kitchen/tickets | kitchen.view | Open tickets for a branch |
+| POST | /kitchen/tickets/:id/status | kitchen.view | Forward-only status change |
+| POST, GET, PATCH | /appointments | appointments.manage | Overlap check per staff member |
+| GET | /reports/commissions | reports.view | Commission per staff member |
+| POST, GET | /inventory/batches | inventory.adjust | Batches with lot and expiry |
+| POST | /inventory/batches/:id/dispose | inventory.adjust | Writes off what is left |
+| POST, PATCH | /rooms | rooms.manage | Also creates the night product |
+| GET | /rooms/board | stays.manage | Rooms with current stay |
+| POST | /stays | stays.manage | Check in |
+| POST, DELETE | /stays/:id/charges | stays.manage | Folio charges |
+| GET | /stays/:id/folio | stays.manage | Lines in sale format |
+| POST | /stays/:id/checkout | stays.manage | Needs the saleId of the paid folio |
+
+POST /sales also accepts `staffId` per line and `rxReference`. It returns 400 when a product needs a prescription and no reference is sent.

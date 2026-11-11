@@ -10,7 +10,7 @@ import { CSV_TEMPLATE, csvToRows, type ImportRow } from "@/lib/csv";
 import { useMe } from "@/components/me";
 
 type Product = Record<string, any>;
-const empty = { name: "", selling_price: "", cost_price: "", category_id: "", sku: "", barcode: "", unit: "pc", min_stock: "0", track_stock: true, vat_exempt: false, is_ingredient: false, grabfood: "", foodpanda: "" };
+const empty = { name: "", selling_price: "", cost_price: "", category_id: "", sku: "", barcode: "", unit: "pc", min_stock: "0", track_stock: true, vat_exempt: false, is_ingredient: false, grabfood: "", foodpanda: "", is_service: false, duration_min: "", commission_pct: "", rx_required: false, track_batches: false, classification: "" };
 
 export default function ProductsPage() {
   const toast = useToast();
@@ -53,7 +53,7 @@ export default function ProductsPage() {
     const cp = p ? JSON.parse(p.channel_prices || "{}") : {};
     setForm(
       p
-        ? { name: p.name, selling_price: (p.selling_price / 100).toFixed(2), cost_price: (p.cost_price / 100).toFixed(2), category_id: p.category_id ?? "", sku: p.sku ?? "", barcode: p.barcode ?? "", unit: p.unit, min_stock: String(p.min_stock), track_stock: !!p.track_stock, vat_exempt: !!p.vat_exempt, is_ingredient: !!p.is_ingredient, grabfood: cp.grabfood ? (cp.grabfood / 100).toFixed(2) : "", foodpanda: cp.foodpanda ? (cp.foodpanda / 100).toFixed(2) : "" }
+        ? { name: p.name, selling_price: (p.selling_price / 100).toFixed(2), cost_price: (p.cost_price / 100).toFixed(2), category_id: p.category_id ?? "", sku: p.sku ?? "", barcode: p.barcode ?? "", unit: p.unit, min_stock: String(p.min_stock), track_stock: !!p.track_stock, vat_exempt: !!p.vat_exempt, is_ingredient: !!p.is_ingredient, grabfood: cp.grabfood ? (cp.grabfood / 100).toFixed(2) : "", foodpanda: cp.foodpanda ? (cp.foodpanda / 100).toFixed(2) : "", is_service: !!p.is_service, duration_min: p.duration_min ? String(p.duration_min) : "", commission_pct: p.commission_bps ? String(p.commission_bps / 100) : "", rx_required: !!p.rx_required, track_batches: !!p.track_batches, classification: p.classification ?? "" }
         : empty,
     );
   };
@@ -79,6 +79,12 @@ export default function ProductsPage() {
       vat_exempt: form.vat_exempt,
       is_ingredient: form.is_ingredient,
       channel_prices,
+      is_service: form.is_service,
+      duration_min: form.is_service && form.duration_min ? Number(form.duration_min) : null,
+      commission_bps: Math.round((Number(form.commission_pct) || 0) * 100),
+      rx_required: form.rx_required,
+      track_batches: form.track_batches,
+      classification: form.classification || null,
     };
     try {
       let id = editing?.id as string | undefined;
@@ -220,7 +226,22 @@ export default function ProductsPage() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_stock} onChange={f("track_stock")} /> Track stock</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.vat_exempt} onChange={f("vat_exempt")} /> VAT-exempt item</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_ingredient} onChange={f("is_ingredient")} /> Ingredient (hidden from POS, used in recipes)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_service} onChange={f("is_service")} /> Service (haircut, massage): can be booked and credited to staff</label>
         </div>
+        {form.is_service && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Duration (minutes)"><Input type="number" min={5} step={5} value={form.duration_min} onChange={f("duration_min")} /></Field>
+            <Field label="Staff commission (%)"><Input type="number" min={0} max={100} step="any" value={form.commission_pct} onChange={f("commission_pct")} /></Field>
+          </div>
+        )}
+        <details className="text-sm">
+          <summary className="cursor-pointer text-stone-700">Pharmacy</summary>
+          <div className="mt-2 space-y-1">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={form.rx_required} onChange={f("rx_required")} /> Prescription required (cashier must enter the Rx reference)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_batches} onChange={f("track_batches")} /> Track batches and expiry (sell earliest expiry first)</label>
+            <Field label="Classification"><Input value={form.classification} onChange={f("classification")} placeholder="OTC, Rx, Dangerous drug" /></Field>
+          </div>
+        </details>
         <div className="border-t border-stone-200 pt-3">
           <div className="mb-2 text-sm font-medium">Photos</div>
           {!editing?.id ? (

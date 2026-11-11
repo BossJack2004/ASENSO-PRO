@@ -3,7 +3,7 @@ import { badRequest, conflict, json, notFound, readJson, v, type Router } from "
 import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
 import { ledgerStatements } from "../ledger.js";
 
-const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices"] as const;
+const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices", "is_service", "duration_min", "commission_bps", "track_batches", "rx_required", "classification"] as const;
 
 function productInput(b: Record<string, unknown>, partial: boolean) {
   const o: Record<string, unknown> = {};
@@ -17,7 +17,10 @@ function productInput(b: Record<string, unknown>, partial: boolean) {
   if (has("cost_price")) o.cost_price = v.int(b, "cost_price", { min: 0 });
   if (has("discount_price")) o.discount_price = v.int(b, "discount_price", { optional: true, min: 0 });
   if (has("min_stock")) o.min_stock = v.num(b, "min_stock");
-  for (const k of ["track_stock", "vat_exempt", "is_ingredient"]) if (has(k)) o[k] = v.bool(b, k) ? 1 : 0;
+  for (const k of ["track_stock", "vat_exempt", "is_ingredient", "is_service", "track_batches", "rx_required"]) if (has(k)) o[k] = v.bool(b, k) ? 1 : 0;
+  if (has("duration_min")) o.duration_min = v.int(b, "duration_min", { optional: true, min: 5, max: 1440 });
+  if (has("commission_bps")) o.commission_bps = v.int(b, "commission_bps", { min: 0, max: 10000 });
+  if (has("classification")) o.classification = v.str(b, "classification", { optional: true, max: 60 });
   if (has("channel_prices")) {
     const cp = b.channel_prices as Record<string, unknown>;
     if (typeof cp !== "object" || cp === null) throw badRequest("channel_prices must be an object");

@@ -231,6 +231,13 @@ class SyncService extends ChangeNotifier {
     final branch = await store.getSetting('branch_id');
     final data = await api.call('GET', '/api/v1/sync/pull?since=$since&branchId=$branch') as Map<String, dynamic>;
     await store.applyPull(data);
+    // Modules switched on in the dashboard (Settings → Modules) apply here too.
+    final biz = data['business'] as Map<String, dynamic>?;
+    final local = await store.business();
+    if (biz != null && local != null && biz['enabled_modules'] != null) {
+      final mods = (jsonDecode(biz['enabled_modules'] as String) as List).cast<String>();
+      await store.saveBusiness(local.copyWith(modules: mods));
+    }
   }
 
   /// Photos move outside the JSON sync: upload new ones, remove deleted ones,

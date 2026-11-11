@@ -131,3 +131,7 @@ Every `applied`, `duplicate` and `conflict` is recorded in `sync_queue` by idemp
 ## Tests
 
 `apps/api/test/api.test.ts`, test "offline sync push", covers: first push applied, same push again duplicate, stock moved once, a sale whose shift is missing returns retryable and stops the batch.
+
+## Industry entities
+
+Push accepts `table`, `kitchen_ticket` (append-only) and `kitchen_ticket_status`. When a payload has no branchId, the server uses the device's registered branch. Pull returns the branch's tables.

@@ -22,6 +22,8 @@ interface MeState {
   branches: Branch[];
   /** Branch picked in the top bar; null means all branches the user can see. */
   branchId: string | null;
+  /** Industry modules turned on for the business (Settings → Modules). */
+  modules: string[];
   setBranchId: (id: string | null) => void;
   can: (permission: string) => boolean;
   isProvider: boolean;
@@ -34,6 +36,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchIdState] = useState<string | null>(null);
+  const [modules, setModules] = useState<string[]>([]);
 
   const reloadBranches = async () => {
     const b = await api<Branch[]>("/branches");
@@ -45,7 +48,11 @@ export function MeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api<Me>("/auth/me").then(async (m) => {
       setMe(m);
-      if (m.user.tenant_id) await reloadBranches();
+      if (m.user.tenant_id) {
+        await reloadBranches();
+        const biz = await api<{ enabled_modules: string }>("/businesses/me").catch(() => null);
+        if (biz) setModules(JSON.parse(biz.enabled_modules || "[]"));
+      }
       try {
         const saved = localStorage.getItem("pc_branch");
         if (saved) setBranchIdState(saved);
@@ -69,6 +76,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
     branches,
     branchId: branchId && branches.some((b) => b.id === branchId) ? branchId : branches.length === 1 ? branches[0].id : null,
     setBranchId,
+    modules,
     can: (p) => !!me?.permissions.includes(p),
     isProvider: !!me && me.user.tenant_id === null,
     reloadBranches,

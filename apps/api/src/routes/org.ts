@@ -157,6 +157,25 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     return json(list);
   });
 
+  /** Names only, for picking who did a service or who an appointment is with. */
+  r.get("/api/v1/staff/directory", async (req, ctx) => {
+    const a = requireTenant(ctx);
+    if (!a.permissions.has("appointments.manage") && !a.permissions.has("pos.sell")) throw forbidden();
+    const branchId = new URL(req.url).searchParams.get("branchId");
+    return json(
+      await all(
+        ctx.db,
+        `SELECT u.id, u.full_name FROM users u WHERE u.tenant_id = ? AND u.status = 'active'
+           AND (? IS NULL OR EXISTS (SELECT 1 FROM user_branch_assignments b WHERE b.user_id = u.id AND b.branch_id = ?)
+                OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.system_role = 'owner'))
+          ORDER BY u.full_name`,
+        a.tenantId,
+        branchId,
+        branchId,
+      ),
+    );
+  });
+
   r.post("/api/v1/users", async (req, ctx) => {
     const a = requireTenant(ctx, "employees.manage");
     const b = await readJson(req);

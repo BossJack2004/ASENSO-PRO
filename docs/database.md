@@ -68,3 +68,7 @@ Adds `content_type`, `size_bytes`, `created_at` to `product_images`; `archived_a
 ## Migrations
 
 New changes go in a new numbered file (`0003_….sql`). Never edit an applied migration. Apply with `npm run db:migrate:local` or `db:migrate:remote` in `apps/api`.
+
+## Migrations 0004 and 0005
+
+0004 adds daily_counters, appointments, product_batches, rooms, stays and stay_charges, plus new columns on tables, held_orders, kitchen_tickets, products, sale_items, sales and inventory_ledger. A unique index allows one in-house stay per room. 0005 adds the module permissions and grants them to system roles. The tablet schema is version 3.
