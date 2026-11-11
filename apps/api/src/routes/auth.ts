@@ -6,6 +6,7 @@ import { badRequest, conflict, forbidden, json, readJson, unauthorized, v, type 
 import { hashPassword, verifyPassword, randomToken, sha256Hex, signJwt, encryptSecret, decryptSecret } from "../crypto.js";
 import { newTotpSecret, verifyTotp } from "../totp.js";
 import { auditStmt, requireAuth, type Ctx } from "../context.js";
+import { checkLoginPlace, slugIfFree } from "./business-link.js";
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 86_400_000;
@@ -114,6 +115,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     const expires = new Date(Date.now() + periodDays * 86_400_000).toISOString();
     const roles = systemRoleStatements(ctx, tenantId);
 
+    // The staff login link: the owner's pick from sign-up, or one made from the business name.
+    const slug = await slugIfFree(ctx, v.str(b, "slug", { optional: true, max: 40 }), v.str(b, "businessName", { max: 120 }));
     const stmts = [
       stmt(ctx.db, "INSERT INTO tenants (id, status, created_at) VALUES (?, 'active', ?)", tenantId, now),
       stmt(
@@ -169,6 +172,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     );
 
     try {
+      stmts.push(stmt(ctx.db, "UPDATE businesses SET slug = ? WHERE tenant_id = ?", slug, tenantId));
       const results = await ctx.db.batch(stmts);
       if (license) {
         const upd = results[results.length - 3];
@@ -182,7 +186,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (plan!.billing_period === "trial") {
       await sendLater(ctx, sendEmail(ctx, { to: email, toName: v.str(b, "ownerName"), tenantId, template: "welcome", data: { name: v.str(b, "ownerName").split(" ")[0], business: v.str(b, "businessName"), trialEnds: expires.slice(0, 10) } }));
     }
-    return json({ tenantId, userId, branchId, ...tokens }, 201);
+    return json({ tenantId, userId, branchId, slug, ...tokens }, 201);
   });
 
   r.post("/api/v1/auth/login", async (req, ctx) => {
@@ -206,6 +210,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       throw unauthorized("email or password is incorrect");
     }
     if (user.status !== "active") throw unauthorized("account is disabled");
+    // Staff use their business's link. Tablets and desktop apps sign in with a device instead.
+    if (!deviceId) await checkLoginPlace(ctx, user, v.str(b, "business", { optional: true, max: 60 })?.toLowerCase() ?? null);
 
     if (user.totp_secret_enc) {
       const code = v.str(b, "totpCode", { optional: true });

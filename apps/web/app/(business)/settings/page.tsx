@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { label } from "@/lib/format";
+import { LoginLinkCard } from "@/components/login-link-card";
+import { useMe } from "@/components/me";
 import { Button, Card, ErrorText, Field, Input, PageHeader, Select, useToast, Skeleton } from "@/components/ui";
 
 const MODULES = ["barcode", "bulk_pricing", "purchasing", "variants", "modifiers", "recipes", "order_queue", "tables", "kitchen_tickets", "split_bill", "combos", "pickup_numbers", "transfers", "batches", "expiry", "appointments", "rooms", "delivery"];
@@ -32,6 +34,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="Business settings" />
+      <OwnerOnly><LoginLinkCard /></OwnerOnly>
       <Card title="Business and receipts">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name"><Input value={f.name} onChange={set("name")} /></Field>
@@ -60,4 +63,9 @@ export default function SettingsPage() {
       <Button onClick={save}>Save settings</Button>
     </div>
   );
+}
+
+function OwnerOnly({ children }: { children: React.ReactNode }) {
+  const { me } = useMe();
+  return me?.isOwner ? <>{children}</> : null;
 }

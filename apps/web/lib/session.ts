@@ -13,6 +13,9 @@ export const API_URL = (process.env.API_URL ?? "http://localhost:8787").replace(
 
 const secure = process.env.NODE_ENV === "production";
 
+/** Last business login page used on this browser. Not a secret: only the link name. */
+export const BUSINESS_COOKIE = "ap_biz";
+
 export async function setTokens(t: { accessToken: string; refreshToken: string; expiresIn: number }) {
   const jar = await cookies();
   jar.set(ACCESS_COOKIE, t.accessToken, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: t.expiresIn });

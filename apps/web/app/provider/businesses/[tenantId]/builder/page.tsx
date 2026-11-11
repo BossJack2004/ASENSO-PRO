@@ -13,6 +13,8 @@ interface Config {
   tabletLayout: string[] | null;
   tabs: TabId[];
   brand: Brand;
+  brandLocked?: boolean;
+  slug?: string;
 }
 interface Template { id: string; name: string; description: string | null; industry: string | null; modules: string[]; tablet_layout: string[] | null }
 
@@ -34,6 +36,7 @@ export default function BusinessBuilder() {
   const [modules, setModules] = useState<string[]>([]);
   const [layout, setLayout] = useState<TabId[]>([]);
   const [brand, setBrand] = useState<Brand>({});
+  const [locked, setLocked] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [over, setOver] = useState<"on" | "off" | null>(null);
@@ -46,6 +49,7 @@ export default function BusinessBuilder() {
     setModules(cfg.data.modules);
     setLayout(cfg.data.tabs);
     setBrand(cfg.data.brand ?? {});
+    setLocked(!!cfg.data.brandLocked);
     setDirty(false);
   }, [cfg.data]);
 
@@ -90,7 +94,7 @@ export default function BusinessBuilder() {
   const save = async () => {
     setSaving(true);
     try {
-      await api(`/provider/businesses/${tenantId}/config`, { method: "PUT", body: { modules, tabletLayout: tabs, brand } });
+      await api(`/provider/businesses/${tenantId}/config`, { method: "PUT", body: { modules, tabletLayout: tabs, brand, brandLocked: locked } });
       toast("Saved. The business's tablets pick it up at their next sync.");
       setDirty(false);
       cfg.reload();
@@ -288,6 +292,8 @@ export default function BusinessBuilder() {
                 </label>
                 {(brand.logo || brand.primary || brand.accent || brand.displayName) && <button className="text-sm text-stone-500 underline" onClick={() => { setBrand({}); touch(); }}>Use AsensoPro look</button>}
               </div>
+              <label className="mt-3 flex min-h-11 items-center gap-3 rounded-xl bg-page px-3 text-sm"><input type="checkbox" className="size-5" checked={locked} onChange={(e) => { setLocked(e.target.checked); touch(); }} /> Lock the look so the owner cannot change it</label>
+              {cfg.data?.slug && <p className="mt-2 text-xs text-stone-500">Staff login: app.asensopro.com/{cfg.data.slug}/login</p>}
               <p className="text-xs text-stone-500">Receipts and screens still say "Powered by AsensoPro".</p>
             </div>
           </Card>

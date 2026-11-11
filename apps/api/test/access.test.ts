@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, client } from "./setup.ts";
+import { makeEnv, client, slugOf } from "./setup.ts";
 
 const { env, d1 } = await makeEnv();
 const call = client(env);
@@ -13,7 +13,7 @@ const roles = (await call("GET", "/api/v1/roles", undefined, T)).data;
 const role = (sys: string) => roles.find((r: any) => r.system_role === sys).id;
 const cashier = await call("POST", "/api/v1/users", { email: "cash@shop.ph", fullName: "Carl Cashier", password: "cashier-pass-1", pin: "1111", roleId: role("cashier"), branchIds: [branchId] }, T);
 const manager = await call("POST", "/api/v1/users", { email: "mgr@shop.ph", fullName: "Mia Manager", password: "manager-pass-1", roleId: role("branch_manager"), branchIds: [branchId] }, T);
-const login = async (email: string, password: string) => (await call("POST", "/api/v1/auth/login", { email, password })).data.accessToken as string;
+const login = async (email: string, password: string) => (await call("POST", "/api/v1/auth/login", { email, password, business: slugOf(d1, email) })).data.accessToken as string;
 
 test("owner gives a cashier stock access and takes away discounts", async () => {
   const C = await login("cash@shop.ph", "cashier-pass-1");

@@ -11,3 +11,4 @@ export * from "./industries.js";
 export * from "./modules.js";
 export * from "./access.js";
 export * from "./payroll.js";
+export * from "./slug.js";

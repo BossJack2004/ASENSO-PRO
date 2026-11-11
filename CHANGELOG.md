@@ -2,6 +2,18 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.18.0 - 2026-11-11
+
+### Added
+- Each business's own staff login page at `app.asensopro.com/<link-name>/login`, with the business's logo, name and colors and a small "Powered by AsensoPro, by Precodes IT Solutions" line.
+- Staff sign in only on their business's page. The main login is for owners and Precodes admins and sends staff to their page. Enforced by the API for password and Google sign-in.
+- Link name picked at sign-up and changeable in Settings. Old names keep working and redirect.
+- **Staff login page** card in Settings for owners: share or copy the link, change it, upload a logo, set the name staff see and two colors, with a phone preview. Colors too light for white text are refused.
+- Business Builder: **Lock the look** so the owner cannot change it, and the business's staff login link.
+- Staff account and password reset emails link to the business's page.
+- Signing out or an expired session takes staff back to their business's page.
+- Migration 0012, `packages/core/src/slug.ts` with tests, `docs/guides/business-login-link.md`. Tests: core 31, API 65.
+
 ## 0.17.0 - 2026-11-11
 
 ### Added

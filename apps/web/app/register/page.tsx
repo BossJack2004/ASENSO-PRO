@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { INDUSTRIES } from "@precodes/core";
+import { INDUSTRIES, slugify, slugProblem } from "@precodes/core";
 import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
@@ -38,12 +38,16 @@ function RegisterForm() {
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
   const [hasSite, setHasSite] = useState<boolean | null>(null);
-  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
+  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "", slug: "" });
+  // Follows the business name until the owner types their own.
+  const [slugEdited, setSlugEdited] = useState(false);
+  const slug = slugEdited ? f.slug : f.businessName ? slugify(f.businessName) : "";
+  const slugIssue = slug ? slugProblem(slug) : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
-  const canNext = [role === "owner", !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2), !!f.businessName && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
+  const canNext = [role === "owner", !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2), !!f.businessName && !slugIssue && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +57,7 @@ function RegisterForm() {
     }
     setBusy(true);
     setError(null);
-    const body = { ...f, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
+    const body = { ...f, slug: slug || undefined, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -120,6 +124,15 @@ function RegisterForm() {
         {step === 2 && (
           <div className="space-y-4">
             <Field label="Business name"><Input value={f.businessName} onChange={set("businessName")} required /></Field>
+            {f.businessName && (
+              <Field label="Staff login link" hint={slugIssue ?? "Your cashiers and staff sign in here. You can change it later in Settings."}>
+                <div className="flex items-center rounded-xl border border-stone-300 bg-white pl-3 text-sm focus-within:border-navy">
+                  <span className="shrink-0 text-stone-500">app.asensopro.com/</span>
+                  <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCapitalize="off" spellCheck={false} aria-label="Link name" />
+                  <span className="shrink-0 pr-3 text-stone-500">/login</span>
+                </div>
+              </Field>
+            )}
             <Field label="Address (printed on receipts)"><Input value={f.address} onChange={set("address")} required /></Field>
             <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
             <div className="space-y-2">

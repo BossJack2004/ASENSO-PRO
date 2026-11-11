@@ -28,9 +28,9 @@ function cleanLayout(v: unknown): string[] | null {
 }
 
 async function configOf(ctx: Ctx, tenantId: string) {
-  const b = await first<{ name: string; business_type: string; industry: string | null; industry_label: string | null; enabled_modules: string | null; tablet_layout: string | null; brand: string | null }>(
+  const b = await first<{ name: string; business_type: string; industry: string | null; industry_label: string | null; enabled_modules: string | null; tablet_layout: string | null; brand: string | null; brand_locked: number; slug: string | null }>(
     ctx.db,
-    "SELECT name, business_type, industry, industry_label, enabled_modules, tablet_layout, brand FROM businesses WHERE tenant_id = ?",
+    "SELECT name, business_type, industry, industry_label, enabled_modules, tablet_layout, brand, brand_locked, slug FROM businesses WHERE tenant_id = ?",
     tenantId,
   );
   if (!b) throw notFound("business");
@@ -42,6 +42,8 @@ async function configOf(ctx: Ctx, tenantId: string) {
     tabletLayout: layout,
     tabs: resolveTabs(modules, layout),
     brand: b.brand ? JSON.parse(b.brand) : {},
+    brandLocked: !!b.brand_locked,
+    slug: b.slug,
   };
 }
 
@@ -71,6 +73,10 @@ export function registerBuilderRoutes(r: Router<Ctx>) {
       if (b.brand && typeof b.brand === "object" && typeof (b.brand as { logo?: unknown }).logo === "string" && (b.brand as { logo: string }).logo && !br.logo) throw badRequest("logo must be a PNG, JPEG or WebP image under 200 KB");
       sets.push("brand = ?");
       vals.push(Object.keys(br).length ? JSON.stringify(br) : null);
+    }
+    if ("brandLocked" in b) {
+      sets.push("brand_locked = ?");
+      vals.push(b.brandLocked ? 1 : 0);
     }
     if (!sets.length) throw badRequest("nothing to change");
     const res = await ctx.db.batch([
