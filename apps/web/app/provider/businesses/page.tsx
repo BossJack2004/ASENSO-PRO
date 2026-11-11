@@ -47,13 +47,13 @@ export default function ProviderBusinesses() {
   return (
     <div className="space-y-6">
       <PageHeader title="Businesses" description="Click a business to see its contact details, extend its license or suspend it." />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 [&>button]:shrink-0">
         {FILTERS.map(([f, t]) => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-full border px-3 py-1.5 text-sm ${filter === f ? "border-navy bg-navy text-white" : "border-stone-300 bg-white text-stone-700 hover:border-navy"}`}>
             {t} <span className="tabular-nums opacity-70">{count(f)}</span>
           </button>
         ))}
-        <Input className="ml-auto max-w-xs" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search businesses" />
+        <Input className="w-full sm:ml-auto sm:max-w-xs" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search businesses" />
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-2">
         <Table

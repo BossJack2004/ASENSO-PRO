@@ -36,7 +36,7 @@ export default function Overview() {
     <div className="space-y-6">
       <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description={`${biz.data?.name ?? ""}${branchId ? `, ${branchName(branchId)}` : ""}. Figures are for today, ${today}, Manila time.`} actions={can("pos.sell") ? <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">Open the sell screen</Link> : undefined} />
       {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
         {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}
         {fin.data && <Stat label="Estimated profit today" value={peso(fin.data.estimated_profit)} note="Net of VAT, cost of goods and expenses" />}

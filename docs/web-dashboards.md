@@ -87,6 +87,22 @@ The app uses the colors from the AsensoPro logo, set in `app/globals.css`. See [
 | `accent` | #FC5E00 | "Pro" in the wordmark, today's bar, progress bars, user initials. Tailwind `emerald-700` is remapped to orange. |
 | Font | Bricolage Grotesque via `next/font/google` | All text |
 
+### Phones first
+
+Every page is built for a phone screen first, then widens for tablets and desktops.
+
+| Part | On phones (under 768 px) | From 768 px up |
+|---|---|---|
+| Navigation | Top bar with the page name, branch and user initials. Bottom tab bar with four pages and More. More opens the full menu as a side sheet. | Fixed navy sidebar |
+| Bottom tabs | The first four of Home, Sell, Sales, Tables, Bookings, Rooms, Products, Reports that the user's role can open. Providers get Home, Businesses, Licenses, Support. | Not shown |
+| Tables (`Table` in `components/ui.tsx`) | Each row becomes a card: the first column is the title, the other columns are label and value pairs | Normal table |
+| Dialogs (`Modal`) | Slide up from the bottom as a sheet | Centered dialog |
+| Number tiles (`Stat`) | Two per row | Four per row |
+| Web POS | A "View cart" bar with the item count and total stays above the tab bar and jumps to the cart. Quantity buttons are 36 px circles. | Cart sits beside the products |
+| Forms | Inputs use 16 px text so iPhones do not zoom in. Buttons are at least 44 px tall. | 14 px text, 40 px buttons |
+
+Safe-area insets keep the top bar and tab bar clear of the iPhone notch and home indicator.
+
 The sidebar shows the logo mark, the user's name and role (Owner, Manager, Cashier or Precodes admin). The login page shows the full logo. Labels use sentence case.
 
 ## Web POS limits

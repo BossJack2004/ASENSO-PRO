@@ -253,16 +253,23 @@ function WebPos() {
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
       <div>
         <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 pb-20 sm:grid-cols-3 lg:pb-0 xl:grid-cols-4">
           {products.data?.items.filter((p) => !p.is_ingredient && !String(p.sku ?? "").startsWith("ROOM-")).map((p) => (
-            <button key={p.id} onClick={() => add(p)} className="rounded-lg border border-stone-200 bg-white p-3 text-left hover:border-emerald-700">
+            <button key={p.id} onClick={() => add(p)} className="rounded-2xl border border-stone-200/80 bg-white p-3 text-left shadow-[0_1px_2px_rgba(2,32,95,0.04)] transition active:scale-[0.98] hover:border-emerald-700">
               {p.image_id && <img src={imageUrl(p.id, p.image_id)} alt="" loading="lazy" className="mb-2 aspect-square w-full rounded object-cover" />}
               <div className="font-medium">{p.name}</div>
-              <div className="text-sm text-stone-600">{peso(p.selling_price)}</div>
+              <div className="text-sm font-semibold text-navy">{peso(p.selling_price)}</div>
             </button>
           ))}
         </div>
       </div>
+      {cart.length > 0 && (
+        <a href="#cart" className="fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between rounded-2xl bg-navy px-5 py-3.5 text-white shadow-xl lg:hidden">
+          <span className="font-semibold">View cart <span className="font-normal text-white/70">{cart.reduce((n, c) => n + c.line.quantity, 0)} item(s)</span></span>
+          <span className="font-bold tabular-nums">{totals ? peso(totals.total) : ""}</span>
+        </a>
+      )}
+      <div id="cart" className="scroll-mt-20">
       <Card title={title ?? "Cart"} actions={!stayId ? <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select> : undefined}>
         {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
         {cart.length === 0 && <p className="text-sm text-stone-500">Click a product to add it.</p>}
@@ -273,9 +280,9 @@ function WebPos() {
               <div className="flex-1">{c.product.name}{(c.sent ?? 0) > 0 && <span className="ml-1 text-xs text-emerald-700">· {c.sent} in kitchen</span>}<div className="text-xs text-stone-500">{peso(c.line.unitPrice + (c.line.modifierTotal ?? 0))}</div></div>
               {!stayId && (
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less">−</button>
+                  <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">−</button>
                   <span className="w-6 text-center">{c.line.quantity}</span>
-                  <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More">+</button>
+                  <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">+</button>
                 </div>
               )}
               <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
@@ -304,8 +311,9 @@ function WebPos() {
           <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>
           <Button className="flex-1" disabled={!totals} onClick={() => { setPayOpen(true); setError(null); setAmt(totals ? (totals.total / 100).toFixed(2) : ""); }}>Charge {totals ? peso(totals.total) : ""}</Button>
         </div>
-        {done && <p className="mt-4 rounded bg-emerald-50 p-2 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
+        {done && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
       </Card>
+      </div>
 
       {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
 
@@ -322,7 +330,7 @@ function WebPos() {
 
       <Modal open={payOpen} title={`Charge ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : "Complete sale"}</Button>}>
         {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Select value={pm} onChange={(e) => setPm(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>

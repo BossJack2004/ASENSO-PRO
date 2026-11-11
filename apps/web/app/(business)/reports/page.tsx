@@ -34,7 +34,7 @@ export default function ReportsPage() {
       </Card>
 
       {fin.data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           <Stat label="Gross sales" value={peso(fin.data.gross_sales)} />
           <Stat label="Discounts (regular + SC/PWD)" value={peso(fin.data.discounts + fin.data.sc_pwd_discounts)} note={`SC/PWD VAT exemption ${peso(fin.data.sc_pwd_vat_exemption)}`} />
           <Stat label="Refunds" value={peso(fin.data.refunds)} />
