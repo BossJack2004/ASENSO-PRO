@@ -67,7 +67,7 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
 
 const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "Precodes",
+    group: "",
     items: [
       { href: "/provider", label: "Overview", any: ["provider.monitoring.view"] },
       { href: "/provider/businesses", label: "Businesses", any: ["provider.businesses.view"] },
@@ -107,18 +107,25 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     window.location.href = "/login";
   };
 
+  const role = isProvider ? "Precodes admin" : me.isOwner ? "Owner" : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
+  const initials = me.user.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
   return (
-    <div className="flex min-h-screen bg-stone-50 text-stone-900">
-      <aside className={`${open ? "block" : "hidden"} fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto border-r border-stone-200 bg-white md:static md:block`}>
-        <div className="px-4 py-4 text-lg font-semibold text-emerald-900">AsensoPro<div className="text-xs font-normal text-stone-500">by Precodes IT Solutions</div></div>
-        <nav className="space-y-4 px-2 pb-6">
+    <div className="flex min-h-screen text-stone-900">
+      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
+      <aside className={`${open ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-64 flex-col overflow-y-auto bg-navy text-white md:static md:flex`}>
+        <div className="px-5 pb-5 pt-6">
+          <div className="text-xl font-extrabold tracking-tight">AsensoPro</div>
+          <div className="text-xs text-white/60">{isProvider ? "Precodes IT Solutions console" : "by Precodes IT Solutions"}</div>
+        </div>
+        <nav className="flex-1 space-y-5 px-3 pb-6">
           {nav.map((g) => (
             <div key={g.group}>
-              {g.group && <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-stone-400">{g.group}</div>}
+              {g.group && <div className="px-2 pb-1 text-xs text-white/45">{g.group}</div>}
               {g.items.map((i) => {
                 const active = i.href === "/" || i.href === "/provider" ? path === i.href : path.startsWith(i.href);
                 return (
-                  <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`block rounded-md px-2 py-1.5 text-sm ${active ? "bg-emerald-50 font-medium text-emerald-900" : "text-stone-700 hover:bg-stone-100"}`}>
+                  <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`block rounded-lg px-3 py-2 text-[15px] ${active ? "bg-white font-semibold text-navy" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
                     {i.label}
                   </Link>
                 );
@@ -126,11 +133,19 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             </div>
           ))}
         </nav>
+        <div className="flex items-center gap-3 border-t border-white/10 px-5 py-4">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-mango text-sm font-bold text-navy">{initials}</span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">{me.user.full_name}</div>
+            <div className="text-xs text-white/60">{role}</div>
+          </div>
+          <button onClick={logout} className="text-xs text-white/70 hover:text-white">Sign out</button>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-2">
-          <button className="md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
-            ☰
+        <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-4 py-3 md:px-6">
+          <button className="rounded-md border border-stone-300 px-2 py-1 md:hidden" onClick={() => setOpen(!open)} aria-label="Open menu">
+            Menu
           </button>
           {!isProvider && branches.length > 1 && (
             <div className="w-56">
@@ -144,20 +159,16 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
               </Select>
             </div>
           )}
-          {!isProvider && branches.length === 1 && <span className="text-sm text-stone-600">{branches[0].name}</span>}
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-stone-600">{me.user.full_name}</span>
-            <button onClick={logout} className="text-stone-500 hover:text-stone-900">
-              Sign out
-            </button>
-          </div>
+          {!isProvider && branches.length === 1 && <span className="text-sm font-medium text-stone-700">{branches[0].name}</span>}
+          {isProvider && <span className="text-sm font-medium text-stone-700">All AsensoPro businesses</span>}
+          <div className="ml-auto text-sm text-stone-500">{me.user.email}</div>
         </header>
         {area === "provider" && !me.user.has_2fa && (
-          <div className="bg-amber-100 px-4 py-2 text-sm text-amber-900">
+          <div className="bg-amber-100 px-6 py-2 text-sm text-amber-900">
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{area === "business" && <TrialBanner />}{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
       </div>
     </div>
   );
