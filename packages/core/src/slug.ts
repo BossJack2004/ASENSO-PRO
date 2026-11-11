@@ -7,7 +7,7 @@
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "account", "admin", "api", "app", "appointments", "audit", "batches", "billing", "branches", "customers", "dashboard", "downloads",
   "expenses", "forgot", "help", "integrations", "inventory", "kitchen", "login", "logout", "me", "orders", "people", "pos",
-  "precodes", "asensopro", "pricing", "products", "provider", "purchases", "readings", "register", "reports", "reset", "rooms",
+  "precodes", "asensopro", "pricing", "price-calculator", "tax", "insights", "products", "provider", "purchases", "readings", "register", "reports", "reset", "rooms",
   "sales", "settings", "shifts", "signup", "staff", "static", "subscription", "support", "tables", "www", "_next",
 ]);
 

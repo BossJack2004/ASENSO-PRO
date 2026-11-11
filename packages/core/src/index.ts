@@ -12,3 +12,4 @@ export * from "./modules.js";
 export * from "./access.js";
 export * from "./payroll.js";
 export * from "./slug.js";
+export * from "./tax.js";

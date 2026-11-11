@@ -566,3 +566,32 @@ test("provider admin must enrol 2FA, sees no sales data, and controls licenses",
   const audit = await call("GET", "/api/v1/provider/audit", undefined, P);
   assert.ok(audit.data.some((x: any) => x.action === "provider.license_suspend"));
 });
+
+test("owner insights match the financial report, and the tax page adds up", async () => {
+  const day = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const e = await call("POST", "/api/v1/expenses", { branchId: biz.branchId, category: "Supplies", amount: 112000, inputVat: 12000, supplierName: "Puregold", expenseDate: day, paymentMethod: "cash" }, T);
+  assert.equal(e.status, 201, JSON.stringify(e.data));
+  assert.equal((await call("POST", "/api/v1/expenses", { branchId: biz.branchId, category: "Supplies", amount: 100, inputVat: 500, expenseDate: day, paymentMethod: "cash" }, T)).status, 400);
+  const q = `from=${day}&to=${day}`;
+  const ins = await call("GET", `/api/v1/insights?${q}`, undefined, T);
+  assert.equal(ins.status, 200, JSON.stringify(ins.data));
+  const fin = await call("GET", `/api/v1/reports/financial?${q}`, undefined, T);
+  assert.equal(ins.data.kpis.netSales, fin.data.net_sales);
+  assert.equal(ins.data.kpis.expenses, fin.data.expenses);
+  assert.equal(ins.data.kpis.grossProfit, fin.data.gross_profit);
+  assert.equal(ins.data.series.length, 1);
+  assert.equal(ins.data.series[0].sales, ins.data.kpis.netSales);
+  assert.equal(ins.data.heat.length, 7);
+  assert.equal(ins.data.today.transactions, ins.data.kpis.transactions);
+  assert.ok(ins.data.products.length > 0);
+
+  const tax = await call("GET", `/api/v1/tax/overview?year=${day.slice(0, 4)}`, undefined, T);
+  assert.equal(tax.status, 200, JSON.stringify(tax.data));
+  assert.equal(tax.data.quarters.length, 4);
+  const qq = tax.data.quarters.find((x: any) => x.state === "open");
+  assert.ok(qq.inputVat >= 12000);
+  assert.ok(tax.data.deadlines.length > 0);
+  assert.equal((await call("PUT", "/api/v1/tax/settings", { regime: "eight_percent" }, T)).status, 200);
+  assert.equal((await call("GET", `/api/v1/tax/overview?year=${day.slice(0, 4)}`, undefined, T)).data.regime, "eight_percent");
+  await call("PUT", "/api/v1/tax/settings", { regime: "graduated" }, T);
+});

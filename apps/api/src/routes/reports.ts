@@ -6,9 +6,9 @@ import { assertBranch, auditStmt, branchFilter, requireTenant, type Auth, type C
  * Business dates follow Asia/Manila (UTC+8, no daylight saving). Timestamps are
  * stored in UTC, so SQL shifts them by +8 hours before taking the date.
  */
-const BIZ_DATE = (col: string) => `date(${col}, '+8 hours')`;
+export const BIZ_DATE = (col: string) => `date(${col}, '+8 hours')`;
 
-interface Filters {
+export interface Filters {
   from: string;
   to: string;
   branchId: string | null;
@@ -16,7 +16,7 @@ interface Filters {
   channel: string | null;
 }
 
-function filters(req: Request): Filters {
+export function filters(req: Request): Filters {
   const u = new URL(req.url).searchParams;
   const from = u.get("from");
   const to = u.get("to");
@@ -24,7 +24,7 @@ function filters(req: Request): Filters {
   return { from, to, branchId: u.get("branchId"), cashierId: u.get("cashierId"), channel: u.get("channel") };
 }
 
-function where(a: Auth & { tenantId: string }, f: Filters, alias = "s") {
+export function where(a: Auth & { tenantId: string }, f: Filters, alias = "s") {
   const bf = branchFilter(a, `${alias}.branch_id`);
   return {
     sql: `${alias}.tenant_id = ? AND ${bf.sql} AND ${BIZ_DATE(`${alias}.local_created_at`)} BETWEEN ? AND ?
@@ -51,7 +51,7 @@ function respond(req: Request, rows: Record<string, unknown>[], name: string) {
 }
 
 /** Sales minus voids. Refunds are reported separately so gross and net stay distinct. */
-const COUNTED = "s.status != 'voided'";
+export const COUNTED = "s.status != 'voided'";
 
 async function readingTotals(ctx: Ctx, tenantId: string, deviceId: string, businessDate: string) {
   const base = `s.tenant_id = ? AND s.device_id = ? AND ${BIZ_DATE("s.local_created_at")} = ?`;

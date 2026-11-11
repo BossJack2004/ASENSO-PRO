@@ -2,6 +2,21 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.19.0 - 2026-11-11
+
+### Added
+- Owner dashboard with live numbers (refreshes every 30 seconds while open): net sales, profit and margin, expenses with payroll, transactions and average sale, each against the period before; charts of sales, expenses and profit over time, best sellers, busiest hours, payment methods and expense kinds. Periods: today, 7 days, 30 days, this month, this year.
+- Chart components (`components/charts.tsx`): time chart with crosshair tooltip, bar list, donut, busy-hours heatmap, KPI tile with count-up, live badge. Plain SVG, animated once, reduced motion respected, palette checked for color blindness.
+- Expense tracker: month view, compared with last month, per day, biggest kind, input VAT, charts by day and kind, quick-pick kinds, VAT receipt with supplier and TIN.
+- Price calculator: cost lines or a product, margin, markup or peso target, VAT, rounding, prices for in-store, e-wallet and delivery apps with fees, break-even count, save the price to the product.
+- Taxes page: next BIR deadline, percentage tax or VAT by quarter, income tax estimate (graduated, 8% or corporate), VAT threshold progress, tax withheld from salaries, coming deadlines.
+- API: `GET /insights`, `GET /tax/overview`, `PUT /tax/settings`; expenses take input VAT and supplier. Migration 0013. Tax and pricing math in `packages/core/src/tax.ts`.
+- `docs/guides/owner-insights-and-tax.md`. Tests: core 37, API 66.
+
+### Fixed
+- `bg-page`, `border-line` and `ring-line` had no color defined, so those backgrounds and borders did not show. They are now in the theme.
+- Link names `price-calculator`, `tax` and `insights` are reserved so no business takes them.
+
 ## 0.18.0 - 2026-11-11
 
 ### Added

@@ -674,9 +674,13 @@ export function registerSalesRoutes(r: Router<Ctx>) {
     await assertBranch(ctx, a, branchId);
     const id = v.str(b, "id", { optional: true }) ?? uuid();
     const row = { category: v.str(b, "category", { max: 60 }), description: v.str(b, "description", { optional: true }), amount: v.int(b, "amount", { min: 1 }), expense_date: v.str(b, "expenseDate"), payment_method: v.str(b, "paymentMethod") };
+    const inputVat = v.int(b, "inputVat", { optional: true, min: 0 }) ?? 0;
+    if (inputVat > row.amount) throw badRequest("input VAT cannot be more than the amount");
+    const supplierName = v.str(b, "supplierName", { optional: true, max: 120 }) ?? null;
+    const supplierTin = v.str(b, "supplierTin", { optional: true, max: 20 }) ?? null;
     try {
       await ctx.db.batch([
-        stmt(ctx.db, "INSERT INTO expenses (id, tenant_id, branch_id, category, description, amount, expense_date, payment_method, attachment_r2_key, recorded_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", id, a.tenantId, branchId, row.category, row.description, row.amount, row.expense_date, row.payment_method, v.str(b, "attachmentKey", { optional: true }), a.userId, nowIso(), nowIso()),
+        stmt(ctx.db, "INSERT INTO expenses (id, tenant_id, branch_id, category, description, amount, input_vat, supplier_name, supplier_tin, expense_date, payment_method, attachment_r2_key, recorded_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", id, a.tenantId, branchId, row.category, row.description, row.amount, inputVat, supplierName, supplierTin, row.expense_date, row.payment_method, v.str(b, "attachmentKey", { optional: true }), a.userId, nowIso(), nowIso()),
         auditStmt(ctx, "expense.created", { type: "expense", id, after: row }),
       ]);
     } catch (e) {

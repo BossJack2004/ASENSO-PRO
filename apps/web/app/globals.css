@@ -9,6 +9,9 @@
   --color-navy-2: #0b2d73;
   --color-accent: #fc5e00;
   --color-accent-dark: #c44a00;
+  /* Page background and hairlines, used as bg-page, border-line, ring-line. */
+  --color-page: #f2f4f8;
+  --color-line: #d5dbe6;
   --color-emerald-50: #eef2fa;
   --color-emerald-100: #dce4f5;
   --color-emerald-700: #fc5e00;
@@ -76,4 +79,16 @@ body {
   body * { visibility: hidden; }
   .payslip, .payslip * { visibility: visible; }
   .payslip { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 24px; }
+}
+
+/* Charts: lines draw in once, fills fade in, the live dot pulses. */
+.ap-chart-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ap-chart-draw 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes ap-chart-draw { to { stroke-dashoffset: 0; } }
+.ap-chart-fade { animation: ap-chart-fade 700ms ease-out both; }
+@keyframes ap-chart-fade { from { opacity: 0; } }
+.ap-live { animation: ap-live 1.8s ease-out infinite; }
+@keyframes ap-live { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ap-chart-draw { animation: none; stroke-dashoffset: 0; }
+  .ap-chart-fade, .ap-live { animation: none; }
 }
