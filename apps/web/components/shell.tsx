@@ -77,7 +77,9 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/provider/devices", label: "Devices", any: ["provider.devices.manage"] },
       { href: "/provider/monitoring", label: "Integrations & sync", any: ["provider.monitoring.view"] },
       { href: "/provider/support", label: "Support tickets", any: ["provider.support.manage"] },
+      { href: "/provider/payments", label: "Payments", any: ["provider.licenses.manage"] },
       { href: "/provider/admin", label: "Staff & app versions", any: ["provider.staff.manage", "provider.versions.manage"] },
+      { href: "/provider/settings", label: "Settings & API keys", any: ["provider.settings.manage"] },
       { href: "/provider/audit", label: "Audit log", any: ["provider.audit.view"] },
       { href: "/account", label: "My account" },
     ],
@@ -114,7 +116,18 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
   }, [me, isProvider, area, path, router]);
   useEffect(() => setOpen(false), [path]);
 
-  if (!me) return <div className="grid min-h-screen place-items-center text-sm text-stone-500">Loading…</div>;
+  if (!me)
+    return (
+      <div className="min-h-screen md:flex" aria-busy="true" aria-label="Loading">
+        <div className="hidden w-64 bg-navy md:block" />
+        <div className="flex-1 space-y-4 p-5 md:p-8">
+          <div className="ap-skeleton h-8 w-56" />
+          <div className="ap-skeleton h-4 w-80 max-w-full" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="ap-skeleton h-28" />)}</div>
+          <div className="ap-skeleton h-64" />
+        </div>
+      </div>
+    );
 
   const nav = (isProvider ? PROVIDER_NAV : BUSINESS_NAV)
     .map((g) => ({ ...g, items: g.items.filter((i) => (!i.any || i.any.some((p) => me.permissions.includes(p))) && (!i.module || i.module.some((m) => modules.includes(m)))) }))
@@ -200,7 +213,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
+        <main key={path} className="ap-page mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
       </div>
 
       {/* Phone bottom tab bar */}

@@ -15,6 +15,9 @@ import { registerIntegrationRoutes } from "./routes/integrations.js";
 import { registerSystemRoutes } from "./routes/system.js";
 import { registerMediaRoutes } from "./routes/media.js";
 import { registerIndustryRoutes } from "./routes/industry.js";
+import { registerAccountRoutes } from "./routes/account.js";
+import { registerBillingRoutes } from "./routes/billing.js";
+import { registerPlatformRoutes, sendTrialReminders } from "./routes/platform.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -30,11 +33,16 @@ registerIntegrationRoutes(router);
 registerSystemRoutes(router);
 registerMediaRoutes(router);
 registerIndustryRoutes(router);
+registerAccountRoutes(router);
+registerBillingRoutes(router);
+registerPlatformRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 
 /** Per-IP limits for unauthenticated endpoints. Counts live in D1 (fixed one-minute windows). */
 const LIMITS: [RegExp, number][] = [
-  [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap)$/, 20],
+  [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap|google)$/, 20],
+  [/^\/api\/v1\/auth\/password\//, 5],
+  [/^\/api\/v1\/billing\/webhooks\//, 120],
   [/^\/api\/v1\/integrations\/webhooks\//, 600],
 ];
 
@@ -109,8 +117,12 @@ export default {
   },
 
   /** Cron trigger (see wrangler.toml): integration retries and license expiry. */
-  async scheduled(_event: unknown, env: Env): Promise<void> {
+  async scheduled(event: { cron?: string } | undefined, env: Env): Promise<void> {
     const ctx: Ctx = { env, db: env.DB, ip: "cron" };
+    if (event?.cron === "0 1 * * *") {
+      await sendTrialReminders(ctx);
+      return;
+    }
     await runIntegrationJobs(ctx, 50);
     await retryFailedWebhooks(ctx, 50);
     await env.DB.batch([

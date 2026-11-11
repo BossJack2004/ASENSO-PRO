@@ -32,7 +32,8 @@ class Stmt implements D1PreparedStatement {
   }
   async run(): Promise<D1Result> {
     const sql = this.sql.trim();
-    if (/\bRETURNING\b/i.test(sql)) {
+    // D1 returns rows for SELECT and RETURNING statements, including inside batch().
+    if (/^(SELECT|WITH)\b/i.test(sql) || /\bRETURNING\b/i.test(sql)) {
       const rows = this.db.prepare(sql).all(...this.args());
       return { results: rows, success: true, meta: { changes: rows.length } };
     }

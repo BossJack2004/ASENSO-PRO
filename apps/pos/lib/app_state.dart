@@ -204,6 +204,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
     // Fire and forget: the sale is already safe on the device.
+    sync.touch();
     sync.run();
     return r;
   }
@@ -248,6 +249,7 @@ class AppState extends ChangeNotifier {
     }
     if (table != null) await saveTable();
     notifyListeners();
+    sync.touch();
     sync.run();
     return n;
   }

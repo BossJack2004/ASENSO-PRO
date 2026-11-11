@@ -11,7 +11,7 @@ export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttri
     danger: "bg-red-700 text-white hover:bg-red-800 disabled:opacity-50",
     ghost: "text-stone-700 hover:bg-stone-100 disabled:opacity-50",
   }[variant];
-  return <button {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold md:min-h-10 md:text-sm transition-colors disabled:cursor-not-allowed", styles, className)} />;
+  return <button {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold md:min-h-10 md:text-sm transition active:scale-[0.98] disabled:cursor-not-allowed", styles, className)} />;
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
@@ -81,6 +81,26 @@ export function statusTone(s: string | null | undefined): "neutral" | "good" | "
   return "neutral";
 }
 
+/** Grey placeholder shown while data loads. */
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cx("ap-skeleton", className ?? "h-4 w-full")} />;
+}
+
+/** A row of number tiles while they load. */
+export function StatSkeleton({ count = 4 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-2xl border border-stone-200/80 bg-white p-4">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="mt-3 h-7 w-28" />
+          <Skeleton className="mt-3 h-3 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export interface Column<T> {
   key: string;
   header: string;
@@ -89,7 +109,18 @@ export interface Column<T> {
 }
 
 export function Table<T extends Record<string, any>>({ rows, columns, onRowClick, empty = "Nothing here yet" }: { rows: T[] | undefined; columns: Column<T>[]; onRowClick?: (r: T) => void; empty?: string }) {
-  if (!rows) return <p className="text-sm text-stone-500">Loading…</p>;
+  if (!rows)
+    return (
+      <div className="space-y-3 py-2" aria-busy="true" aria-label="Loading">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="h-4 flex-[2]" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="hidden h-4 flex-1 md:block" />
+          </div>
+        ))}
+      </div>
+    );
   if (rows.length === 0) return <p className="text-sm text-stone-500">{empty}</p>;
   const [first, ...rest] = columns;
   return (
@@ -144,8 +175,8 @@ export function Table<T extends Record<string, any>>({ rows, columns, onRowClick
 export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/40 backdrop-blur-[2px] md:items-center md:p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl md:rounded-2xl" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="ap-fade fixed inset-0 z-50 flex items-end justify-center bg-navy/40 backdrop-blur-[2px] md:items-center md:p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="ap-sheet max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl md:rounded-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
           <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="text-stone-500 hover:text-stone-800">
@@ -193,7 +224,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed inset-x-4 bottom-24 z-[60] space-y-2 md:inset-x-auto md:bottom-4 md:right-4" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={cx("rounded-xl px-4 py-3 text-sm text-white shadow-lg", t.error ? "bg-red-700" : "bg-navy")}>
+          <div key={t.id} className={cx("ap-toast rounded-xl px-4 py-3 text-sm text-white shadow-lg", t.error ? "bg-red-700" : "bg-navy")}>
             {t.text}
           </div>
         ))}

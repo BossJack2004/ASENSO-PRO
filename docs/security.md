@@ -50,3 +50,11 @@ Responses carry `x-content-type-options: nosniff` and `referrer-policy: no-refer
 - No refresh-token binding to device fingerprint beyond `device_id`.
 - Rate limits are per IP only; a botnet could spread login attempts. The per-account lockout covers that case for a single account.
 - `CREDENTIALS_KEY` rotation needs a re-encryption script (`key_version` column is ready for it).
+
+
+## Platform keys, Google sign-in and password resets
+
+- Google, Brevo and HitPay secrets are encrypted with `CREDENTIALS_KEY` (AES-256-GCM) before they reach D1. The provider console and API never return them; they show the last four characters only. The audit log records which keys changed, not their values.
+- Google sign-in uses the authorization code flow. The state parameter is signed with `JWT_SECRET` and expires in 10 minutes. The API checks the ID token's issuer, audience, expiry and `email_verified`. Provider staff cannot sign in with Google, so their authenticator requirement stays in force.
+- Password reset tokens are 32 random bytes. Only their SHA-256 is stored. They expire in 30 minutes, work once, and a reset ends every session for that user. The forgot-password endpoint answers the same way whether or not the email exists.
+- HitPay webhooks must carry a valid `Hitpay-Signature` (HMAC-SHA256 of the raw body with the salt, compared in constant time), and the amount must match the plan price. Completing a payment is idempotent.

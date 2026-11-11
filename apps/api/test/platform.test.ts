@@ -1,0 +1,187 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeEnv, client } from "./setup.ts";
+import { totpAt } from "../src/totp.ts";
+import { hmacHex } from "../src/crypto.ts";
+import { clearSettingsCache } from "../src/settings.ts";
+import { sendTrialReminders } from "../src/routes/platform.ts";
+
+const { env, d1 } = await makeEnv();
+const call = client(env);
+
+// Every call to Google, Brevo or HitPay goes through this fake.
+const outbound: { url: string; body: string; headers: Record<string, string> }[] = [];
+let brevoFails = false;
+env.OUTBOUND_FETCH = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input);
+  const body = String(init?.body ?? "");
+  outbound.push({ url, body, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
+  const j = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+  if (url.startsWith("https://api.brevo.com")) return brevoFails ? j({ message: "Key not found" }, 401) : j({ messageId: `<m${outbound.length}@brevo>` }, 201);
+  if (url.includes("hit-pay.com/v1/payment-requests")) return j({ id: "hp-req-1", url: "https://securecheckout.sandbox.hit-pay.com/pay/hp-req-1", status: "pending" }, 201);
+  if (url === "https://oauth2.googleapis.com/token") {
+    const code = new URLSearchParams(body).get("code");
+    const claims = code === "new-user" ? { sub: "g-new", email: "newowner@gmail.com", name: "Nora Diaz" } : { sub: "g-ana", email: "ana@shop.ph", name: "Ana" };
+    const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    return j({ id_token: `${enc({ alg: "RS256" })}.${enc({ iss: "https://accounts.google.com", aud: "gid.apps.googleusercontent.com", email_verified: true, exp: Math.floor(Date.now() / 1000) + 600, ...claims })}.sig` });
+  }
+  return j({ message: "unexpected" }, 500);
+}) as typeof fetch;
+
+const sent = (template?: string) => d1.db.prepare(`SELECT * FROM email_log ${template ? "WHERE template = ?" : ""} ORDER BY created_at`).all(...(template ? [template] : [])) as any[];
+
+// Provider admin with 2FA.
+await call("POST", "/api/v1/auth/provider-bootstrap", { email: "admin@asensopro.com", fullName: "JP Admin", password: "provider-password-123" });
+const l1 = await call("POST", "/api/v1/auth/login", { email: "admin@asensopro.com", password: "provider-password-123" });
+const setup = await call("POST", "/api/v1/auth/2fa/setup", {}, l1.data.accessToken);
+await call("POST", "/api/v1/auth/2fa/enable", { pending: setup.data.pending, code: await totpAt(setup.data.secret, Date.now()) }, l1.data.accessToken);
+const P = (await call("POST", "/api/v1/auth/login", { email: "admin@asensopro.com", password: "provider-password-123", totpCode: await totpAt(setup.data.secret, Date.now()) })).data.accessToken;
+
+test("emails are skipped, not failed, before Brevo is set up", async () => {
+  const r = await call("POST", "/api/v1/auth/register", { email: "early@shop.ph", password: "early-pass-1", businessName: "Early", ownerName: "Eli", contactNumber: "1", address: "QC", businessType: "retail" });
+  assert.equal(r.status, 201);
+  assert.equal(sent("welcome")[0].status, "skipped");
+});
+
+test("provider saves keys; secrets are encrypted and never returned", async () => {
+  const save = await call("PUT", "/api/v1/provider/settings", {
+    "app.web_url": "https://app.asensopro.com",
+    "app.api_url": "https://api.asensopro.com",
+    "brevo.api_key": "xkeysib-secret-1234",
+    "brevo.sender_email": "hello@asensopro.com",
+    "google.client_id": "gid.apps.googleusercontent.com",
+    "google.client_secret": "GOCSPX-secret-9876",
+    "hitpay.api_key": "hp-key-5555",
+    "hitpay.salt": "hp-salt-0001",
+    "hitpay.mode": "sandbox",
+  }, P);
+  assert.equal(save.status, 200, JSON.stringify(save.data));
+  assert.equal((await call("PUT", "/api/v1/provider/settings", { "hitpay.mode": "prod" }, P)).status, 400);
+  assert.equal((await call("PUT", "/api/v1/provider/settings", { "nope": "x" }, P)).status, 400);
+
+  const row = d1.db.prepare("SELECT value, value_enc FROM platform_settings WHERE key = 'brevo.api_key'").get() as any;
+  assert.equal(row.value, null);
+  assert.ok(!String(row.value_enc).includes("xkeysib"));
+
+  const get = await call("GET", "/api/v1/provider/settings", undefined, P);
+  const brevo = get.data.items.find((i: any) => i.key === "brevo.api_key");
+  assert.equal(brevo.value, null);
+  assert.equal(brevo.hint, "ends in 1234");
+  assert.ok(!JSON.stringify(get.data).includes("xkeysib-secret"));
+  assert.deepEqual(get.data.status, { google: true, brevo: true, hitpay: true });
+  assert.equal(get.data.copy.hitpayWebhook, "https://api.asensopro.com/api/v1/billing/webhooks/hitpay");
+  assert.equal(get.data.copy.googleRedirectUri, "https://app.asensopro.com/api/auth/google/callback");
+
+  const owner = await call("POST", "/api/v1/auth/login", { email: "early@shop.ph", password: "early-pass-1" });
+  assert.equal((await call("GET", "/api/v1/provider/settings", undefined, owner.data.accessToken)).status, 403, "business owners cannot read platform keys");
+});
+
+test("test email goes through Brevo, and a bad key is reported", async () => {
+  const ok = await call("POST", "/api/v1/provider/settings/test-email", {}, P);
+  assert.equal(ok.data.status, "sent");
+  const req = outbound.find((o) => o.url.includes("brevo"))!;
+  assert.equal(req.headers["api-key"], "xkeysib-secret-1234");
+  assert.equal(JSON.parse(req.body).sender.email, "hello@asensopro.com");
+  brevoFails = true;
+  const bad = await call("POST", "/api/v1/provider/settings/test-email", {}, P);
+  assert.equal(bad.data.status, "failed");
+  assert.match(bad.data.error, /401/);
+  brevoFails = false;
+});
+
+let ownerToken = "";
+let tenantId = "";
+test("sign-up sends the welcome email", async () => {
+  const r = await call("POST", "/api/v1/auth/register", { email: "ana@shop.ph", password: "ana-pass-123", businessName: "Ana Shop", ownerName: "Ana Reyes", contactNumber: "0917", address: "Pasig", businessType: "grocery" });
+  ownerToken = r.data.accessToken;
+  tenantId = r.data.tenantId;
+  const w = sent("welcome").find((e) => e.to_email === "ana@shop.ph");
+  assert.equal(w.status, "sent");
+});
+
+test("Google sign-in links an existing owner, and starts sign-up for a new email", async () => {
+  const opts = await call("GET", "/api/v1/auth/options");
+  assert.equal(opts.data.google, true);
+  const u = await call("GET", "/api/v1/auth/google/url?next=/sales", undefined);
+  const url = new URL(u.data.url);
+  assert.equal(url.searchParams.get("redirect_uri"), "https://app.asensopro.com/api/auth/google/callback");
+  const state = url.searchParams.get("state")!;
+
+  const known = await call("POST", "/api/v1/auth/google", { code: "ana", state });
+  assert.equal(known.status, 200, JSON.stringify(known.data));
+  assert.ok(known.data.accessToken);
+  assert.equal(known.data.next, "/sales");
+  assert.equal((d1.db.prepare("SELECT google_sub FROM users WHERE email = 'ana@shop.ph'").get() as any).google_sub, "g-ana");
+
+  assert.equal((await call("POST", "/api/v1/auth/google", { code: "ana", state: state + "x" })).status, 401, "tampered state is refused");
+
+  const fresh = await call("POST", "/api/v1/auth/google", { code: "new-user", state });
+  assert.ok(fresh.data.signupToken);
+  assert.equal(fresh.data.email, "newowner@gmail.com");
+  const reg = await call("POST", "/api/v1/auth/register", { googleToken: fresh.data.signupToken, businessName: "Nora Cafe", ownerName: "Nora Diaz", contactNumber: "0918", address: "Cebu", businessType: "cafe" });
+  assert.equal(reg.status, 201, JSON.stringify(reg.data));
+  const nu = d1.db.prepare("SELECT email, google_sub FROM users WHERE id = ?").get(reg.data.userId) as any;
+  assert.deepEqual({ ...nu }, { email: "newowner@gmail.com", google_sub: "g-new" });
+  assert.equal((await call("POST", "/api/v1/auth/register", { googleToken: "forged.token", businessName: "X", ownerName: "X", contactNumber: "1", address: "x", businessType: "cafe" })).status, 400);
+});
+
+test("password reset by email: one use, signs out old sessions", async () => {
+  assert.equal((await call("POST", "/api/v1/auth/password/forgot", { email: "nobody@x.ph" })).status, 200, "same answer for unknown emails");
+  await call("POST", "/api/v1/auth/password/forgot", { email: "ana@shop.ph" });
+  const mail = outbound.filter((o) => o.url.includes("brevo")).at(-1)!;
+  const token = /reset\?token=([A-Za-z0-9_\-+/=]+)/.exec(JSON.parse(mail.body).textContent)![1];
+  assert.equal((await call("POST", "/api/v1/auth/password/reset", { token, password: "short" })).status, 400);
+  assert.equal((await call("POST", "/api/v1/auth/password/reset", { token, password: "brand-new-pass-1" })).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/password/reset", { token, password: "again-pass-123" })).status, 400, "link works once");
+  assert.equal((await call("GET", "/api/v1/auth/me", undefined, ownerToken)).status, 401, "old session ended");
+  const l = await call("POST", "/api/v1/auth/login", { email: "ana@shop.ph", password: "brand-new-pass-1" });
+  assert.equal(l.status, 200);
+  ownerToken = l.data.accessToken;
+});
+
+test("HitPay: checkout, signed webhook activates a new license once", async () => {
+  const plans = await call("GET", "/api/v1/billing/plans", undefined, ownerToken);
+  assert.equal(plans.data.onlinePayment, true);
+  const starter = plans.data.plans.find((p: any) => p.code === "starter");
+  const co = await call("POST", "/api/v1/billing/checkout", { planId: starter.id }, ownerToken);
+  assert.equal(co.status, 201, JSON.stringify(co.data));
+  assert.match(co.data.url, /hit-pay\.com/);
+  const req = outbound.find((o) => o.url.includes("payment-requests"))!;
+  assert.equal(req.headers["x-business-api-key"], "hp-key-5555");
+  const form = new URLSearchParams(req.body);
+  assert.equal(form.get("amount"), (starter.price / 100).toFixed(2));
+  assert.equal(form.get("reference_number"), co.data.paymentId);
+
+  const payload = JSON.stringify({ id: "hp-req-1", status: "completed", reference_number: co.data.paymentId, amount: (starter.price / 100).toFixed(2), currency: "PHP", payments: [{ id: "hp-pay-9", status: "succeeded" }] });
+  const hook = (body: string, sig: string) => call("POST", "/api/v1/billing/webhooks/hitpay", body, undefined, { "hitpay-signature": sig });
+  assert.equal((await hook(payload, "bad")).status, 401);
+  const wrongAmount = JSON.stringify({ ...JSON.parse(payload), amount: "1.00" });
+  assert.equal((await hook(wrongAmount, await hmacHex("hp-salt-0001", wrongAmount))).status, 409);
+
+  const sig = await hmacHex("hp-salt-0001", payload);
+  const ok = await hook(payload, sig);
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.duplicate, false);
+  assert.equal((await hook(payload, sig)).data.duplicate, true, "HitPay retries do not make a second license");
+
+  const lic = await call("GET", "/api/v1/licenses/current", undefined, ownerToken);
+  assert.equal(lic.data.plan_code, "starter");
+  assert.equal(lic.data.status, "active");
+  const pays = await call("GET", "/api/v1/billing/payments", undefined, ownerToken);
+  assert.equal(pays.data[0].status, "completed");
+  assert.ok(sent("payment_received").some((e) => e.status === "sent"));
+  assert.ok(sent("license_activated").some((e) => e.status === "sent"));
+  assert.equal(d1.db.prepare("SELECT COUNT(*) AS n FROM license_keys WHERE tenant_id = ? AND status = 'active'").get(tenantId)!.n, 1);
+});
+
+test("trial reminders go out once per stage", async () => {
+  const t = (d1.db.prepare("SELECT tenant_id FROM users WHERE email = 'newowner@gmail.com'").get() as any).tenant_id;
+  d1.db.prepare("UPDATE license_keys SET expires_at = ? WHERE tenant_id = ?").run(new Date(Date.now() + 2.5 * 86_400_000).toISOString(), t);
+  clearSettingsCache();
+  const ctx = { env, db: env.DB, ip: "cron" } as any;
+  assert.equal(await sendTrialReminders(ctx), 1);
+  assert.equal(await sendTrialReminders(ctx), 0, "same day again sends nothing");
+  d1.db.prepare("UPDATE license_keys SET expires_at = ? WHERE tenant_id = ?").run(new Date(Date.now() - 3_600_000).toISOString(), t);
+  assert.equal(await sendTrialReminders(ctx), 1);
+  assert.equal(sent("trial_ended").length, 1);
+});

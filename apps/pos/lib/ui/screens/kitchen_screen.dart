@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../sync/sync_service.dart';
+import '../widgets/common.dart';
 
 const _next = {'queued': 'preparing', 'preparing': 'ready', 'ready': 'served'};
 const _action = {'queued': 'Start', 'preparing': 'Ready', 'ready': 'Picked up'};
@@ -19,7 +21,7 @@ class KitchenScreen extends StatefulWidget {
 }
 
 class _KitchenScreenState extends State<KitchenScreen> {
-  List<Map<String, Object?>> tickets = [];
+  List<Map<String, Object?>>? tickets;
   Timer? timer;
   bool pickupView = false;
 
@@ -27,13 +29,24 @@ class _KitchenScreenState extends State<KitchenScreen> {
   void initState() {
     super.initState();
     _load();
-    timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    // Reads the local database only; new tickets arrive through sync, which
+    // runs at its busy rate while this screen is open.
+    context.read<AppState>().sync.liveScreens = true;
+    timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    _sync?.liveScreens = false;
     super.dispose();
+  }
+
+  SyncService? _sync;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync = context.read<AppState>().sync;
   }
 
   Future<void> _load() async {
@@ -50,6 +63,10 @@ class _KitchenScreenState extends State<KitchenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tickets = this.tickets;
+    if (tickets == null) {
+      return ListView(padding: const EdgeInsets.all(16), children: [for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.only(bottom: 12), child: Skeleton(height: 96, radius: 18))]);
+    }
     if (pickupView) {
       final ready = tickets.where((t) => t['status'] == 'ready');
       return GestureDetector(

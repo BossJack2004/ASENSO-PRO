@@ -1,6 +1,8 @@
 import { signLicense, type LicensePayload, type LicenseStatus } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
+import type { D1PreparedStatement } from "../db.js";
+import { sendEmail, sendLater } from "../email.js";
 import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Ctx } from "../context.js";
 
 export interface LicenseRow {
@@ -30,6 +32,37 @@ export async function currentLicense(ctx: Ctx, tenantId: string): Promise<Licens
   );
   if (!lic) throw forbidden("no license found for this business");
   return lic;
+}
+
+/**
+ * Makes an unused license key the tenant's active license, closes the old
+ * license and subscription, and starts a new subscription period. Used when
+ * an owner types a key and when a HitPay payment completes.
+ */
+export async function activateLicense(ctx: Ctx, tenantId: string, licenseId: string, auditAction: string, extra: D1PreparedStatement[] = []): Promise<LicenseRow> {
+  const lic = await first<{ id: string; plan_id: string; status: string; expires_at: string | null }>(ctx.db, "SELECT id, plan_id, status, expires_at FROM license_keys WHERE id = ?", licenseId);
+  if (!lic) throw notFound("license key");
+  if (lic.status !== "unused") throw conflict("this license key has already been used");
+  const plan = await first<{ billing_period: string }>(ctx.db, "SELECT billing_period FROM subscription_plans WHERE id = ?", lic.plan_id);
+  const now = nowIso();
+  const days = plan?.billing_period === "yearly" ? 365 : 30;
+  const expires = lic.expires_at ?? new Date(Date.now() + days * 86_400_000).toISOString();
+  const res = await ctx.db.batch([
+    stmt(ctx.db, "UPDATE license_keys SET tenant_id = ?, status = 'active', activated_at = ?, expires_at = ?, updated_at = ? WHERE id = ? AND status = 'unused'", tenantId, now, expires, now, lic.id),
+    stmt(ctx.db, "UPDATE license_keys SET status = 'expired', updated_at = ? WHERE tenant_id = ? AND id <> ? AND status = 'active'", now, tenantId, lic.id),
+    stmt(ctx.db, "UPDATE subscriptions SET status = 'expired' WHERE tenant_id = ? AND status IN ('trial','active')", tenantId),
+    stmt(ctx.db, "INSERT INTO subscriptions (id, tenant_id, plan_id, license_id, status, current_period_start, current_period_end, created_at) VALUES (?,?,?,?, 'active', ?,?,?)", uuid(), tenantId, lic.plan_id, lic.id, now, expires, now),
+    auditStmt(ctx, auditAction, { tenantId, type: "license", id: lic.id, actorType: ctx.auth ? undefined : "system" }),
+    ...extra,
+  ]);
+  if ((res[0].meta.changes ?? 0) === 0) throw conflict("this license key has already been used");
+  return currentLicense(ctx, tenantId);
+}
+
+export async function notifyActivated(ctx: Ctx, tenantId: string, lic: LicenseRow) {
+  const b = await first<{ name: string; owner_name: string; email: string }>(ctx.db, "SELECT name, owner_name, email FROM businesses WHERE tenant_id = ?", tenantId);
+  const plan = await first<{ name: string }>(ctx.db, "SELECT name FROM subscription_plans WHERE id = ?", lic.plan_id);
+  if (b) await sendLater(ctx, sendEmail(ctx, { to: b.email, toName: b.owner_name, tenantId, template: "license_activated", data: { name: b.owner_name, business: b.name, plan: plan?.name ?? lic.plan_code, until: lic.expires_at.slice(0, 10) } }));
 }
 
 let cachedKey: CryptoKey | undefined;
@@ -90,22 +123,11 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
   r.post("/api/v1/licenses/activate", async (req, ctx) => {
     const a = requireTenant(ctx, "subscriptions.manage");
     const key = v.str(await readJson(req), "licenseKey", { max: 60 }).trim().toUpperCase();
-    const lic = await first<{ id: string; plan_id: string; status: string; tenant_id: string | null; expires_at: string | null }>(ctx.db, "SELECT id, plan_id, status, tenant_id, expires_at FROM license_keys WHERE license_key = ?", key);
+    const lic = await first<{ id: string }>(ctx.db, "SELECT id FROM license_keys WHERE license_key = ?", key);
     if (!lic) throw notFound("license key");
-    if (lic.status !== "unused") throw conflict("this license key has already been used");
-    const plan = await first<{ billing_period: string }>(ctx.db, "SELECT billing_period FROM subscription_plans WHERE id = ?", lic.plan_id);
-    const now = nowIso();
-    const days = plan?.billing_period === "yearly" ? 365 : 30;
-    const expires = lic.expires_at ?? new Date(Date.now() + days * 86_400_000).toISOString();
-    const res = await ctx.db.batch([
-      stmt(ctx.db, "UPDATE license_keys SET tenant_id = ?, status = 'active', activated_at = ?, expires_at = ?, updated_at = ? WHERE id = ? AND status = 'unused'", a.tenantId, now, expires, now, lic.id),
-      stmt(ctx.db, "UPDATE license_keys SET status = 'expired', updated_at = ? WHERE tenant_id = ? AND id <> ? AND status = 'active'", now, a.tenantId, lic.id),
-      stmt(ctx.db, "UPDATE subscriptions SET status = 'expired' WHERE tenant_id = ? AND status IN ('trial','active')", a.tenantId),
-      stmt(ctx.db, "INSERT INTO subscriptions (id, tenant_id, plan_id, license_id, status, current_period_start, current_period_end, created_at) VALUES (?,?,?,?, 'active', ?,?,?)", uuid(), a.tenantId, lic.plan_id, lic.id, now, expires, now),
-      auditStmt(ctx, "license.activated", { tenantId: a.tenantId, type: "license", id: lic.id }),
-    ]);
-    if ((res[0].meta.changes ?? 0) === 0) throw conflict("this license key has already been used");
-    return json(await currentLicense(ctx, a.tenantId));
+    const out = await activateLicense(ctx, a.tenantId, lic.id, "license.activated");
+    await notifyActivated(ctx, a.tenantId, out);
+    return json(out);
   });
 
   /** Trial countdown and the setup checklist shown on the owner's first screen. */

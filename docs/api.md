@@ -344,3 +344,24 @@ POST /sales also accepts `staffId` per line and `rxReference`. It returns 400 wh
 | POST | /auth/register | public | Also accepts `website` (must start with http:// or https://) |
 | GET | /onboarding | any business user | Trial flag, days left, `locked`, and counts for the setup checklist |
 | POST | /licenses/activate | subscriptions.manage | Body `{ licenseKey }`. 404 if unknown, 409 if already used |
+
+
+## Accounts, platform settings and billing (migration 0007)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /auth/options | public | `{ google }`, cached 5 minutes |
+| GET | /auth/google/url | public | Google consent URL with a signed state that expires in 10 minutes |
+| POST | /auth/google | public, rate-limited | Body `{ code, state }`. Returns tokens for known users, or `{ signupToken, email, name }` for new emails |
+| POST | /auth/register | public | Also accepts `googleToken` in place of email and password |
+| POST | /auth/password/forgot | public, 5 a minute per IP | Always `{ ok: true }` |
+| POST | /auth/password/reset | public, 5 a minute per IP | Body `{ token, password }`. Ends every session of the user |
+| GET | /billing/plans | business user | Paid plans and `onlinePayment` |
+| POST | /billing/checkout | subscriptions.manage | Body `{ planId }`. Returns HitPay `url` |
+| GET | /billing/payments, /billing/payments/:id | subscriptions.manage | This business's online payments |
+| POST | /billing/webhooks/hitpay | HitPay signature | Raw JSON, `Hitpay-Signature` header |
+| GET | /provider/settings | provider.settings.manage | Settings with secrets masked, connection status, values to copy into Google and HitPay |
+| PUT | /provider/settings | provider.settings.manage | Body `{ "<key>": "<value>" }`; empty string or null removes a key |
+| POST | /provider/settings/test-email | provider.settings.manage | Sends a test email to the signed-in admin |
+| GET | /provider/emails | provider.settings.manage | Last 100 emails with status |
+| GET | /provider/payments | provider.licenses.manage | Last 200 online payments |

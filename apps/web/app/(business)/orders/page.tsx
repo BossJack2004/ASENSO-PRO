@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, useApi, qs } from "@/lib/api";
+import { useState } from "react";
+import { api, useApi, usePolling, qs } from "@/lib/api";
 import { label, manilaTime, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, Input, Modal, PageHeader, Select, Table, statusTone, useToast } from "@/components/ui";
@@ -25,10 +25,7 @@ export default function OrdersPage() {
   const [reason, setReason] = useState("");
 
   // New orders appear without a page refresh.
-  useEffect(() => {
-    const t = setInterval(() => orders.reload(), 20_000);
-    return () => clearInterval(t);
-  }, [orders.reload]);
+  usePolling(orders.reload, 30_000);
 
   const move = async (to: string) => {
     try {

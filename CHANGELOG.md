@@ -2,6 +2,29 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.10.0, 2026-11-11: Google sign-in, Brevo email, HitPay payments, motion and free-tier savings (PR #10)
+
+### Added
+- Provider console **Settings & API keys**: Google, Brevo and HitPay keys stored encrypted, with setup steps, copy buttons, connection status and a test email button. Recent emails list.
+- Continue with Google on login and sign-up. Known users are linked by verified email; new emails go to sign-up with name and email filled in.
+- Forgot password and reset pages, with one-use links that expire in 30 minutes and end every session.
+- Brevo emails: welcome, trial ending (3 days and 1 day), trial ended, password reset, payment received, plan active. Daily reminder cron at 09:00 Manila.
+- HitPay: plan cards with Pay and activate on Subscription, signed webhook that creates and activates a license once, payment history for owners, Payments page for Precodes.
+- Migration 0007: `platform_settings`, `users.google_sub`, `password_resets`, `email_log`, `payments`, permission `provider.settings.manage`.
+- Skeleton loading for lists, number tiles and the first app load. Page entrance, sheet and toast motion that respects reduced motion.
+- `docs/guides/platform-setup.md` and `docs/cloudflare-free-tier.md`.
+- 8 API tests for settings, Brevo, Google, password reset, HitPay and reminders (API total 45).
+
+### Changed
+- New login page with a navy brand panel, Google button, show-password toggle and forgot-password link. Sign-up, forgot and reset share the same frame.
+- Tablet theme matches the web: navy rail with the logo, white rounded cards, orange focus, fading tab changes, kitchen skeleton.
+- Tablet sync is adaptive: 45 s when busy or a kitchen screen is open, 4 minutes when quiet, heartbeat every 30 minutes, push only when there is something to send.
+- Web kitchen screen polls every 15 s instead of 5 s; tables and delivery orders every 30 s; none of them poll while the tab is hidden.
+- The API checks a request's session, user, roles, branches, tenant and device in one D1 batch.
+
+### Fixed
+- The test D1 shim now returns rows for SELECT statements inside `batch()`, the same as D1.
+
 ## 0.9.0, 2026-11-11: Phone-first dashboards (PR #9)
 
 ### Added

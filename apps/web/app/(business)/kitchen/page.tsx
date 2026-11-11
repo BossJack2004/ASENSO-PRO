@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, useApi, qs } from "@/lib/api";
+import { api, useApi, usePolling, qs } from "@/lib/api";
 import { label } from "@/lib/format";
 import { useBranchRequired } from "@/components/me";
 import { Button, PageHeader, useToast } from "@/components/ui";
@@ -21,13 +21,12 @@ export default function KitchenPage() {
   const [now, setNow] = useState(Date.now());
   const [pickup, setPickup] = useState(false);
 
+  // 15 s keeps a kitchen screen current at about 240 requests an hour, and stops while the tab is hidden.
+  usePolling(tickets.reload, 15_000);
   useEffect(() => {
-    const t = setInterval(() => {
-      tickets.reload();
-      setNow(Date.now());
-    }, 5000);
+    const t = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(t);
-  }, [tickets.reload]);
+  }, []);
 
   if (!branchId) return <div><PageHeader title="Kitchen screen" />{prompt}</div>;
 

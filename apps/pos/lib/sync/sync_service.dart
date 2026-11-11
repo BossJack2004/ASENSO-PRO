@@ -42,8 +42,28 @@ class SyncService extends ChangeNotifier {
     await store.recoverInterruptedSync();
     await refreshStatus();
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 60), (_) => run());
     unawaited(run());
+  }
+
+  // Cloudflare's free plan allows 100,000 API requests a day across every
+  // customer, so each tablet syncs only as often as it needs to:
+  // every 45 s while the counter is busy or a kitchen screen depends on it,
+  // every 4 minutes when quiet. A sale or kitchen change syncs right away
+  // (AppState calls run()). The license heartbeat runs every 30 minutes.
+  static const busyInterval = Duration(seconds: 45);
+  static const quietInterval = Duration(minutes: 4);
+  static const heartbeatEvery = Duration(minutes: 30);
+  DateTime _lastActivity = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastHeartbeat = DateTime.fromMillisecondsSinceEpoch(0);
+  bool liveScreens = false;
+
+  /// Call when the cashier does something that other devices should see soon.
+  void touch() => _lastActivity = DateTime.now();
+
+  void _scheduleNext() {
+    _timer?.cancel();
+    final busy = liveScreens || DateTime.now().difference(_lastActivity) < const Duration(minutes: 10);
+    _timer = Timer(busy ? busyInterval : quietInterval, () => unawaited(run()));
   }
 
   @override
@@ -161,7 +181,11 @@ class SyncService extends ChangeNotifier {
   // Running -------------------------------------------------------------------
 
   Future<void> run() async {
-    if (_running || !await connected) return refreshStatus();
+    if (_running) return;
+    if (!await connected) {
+      _scheduleNext();
+      return refreshStatus();
+    }
     _running = true;
     state = SyncState.syncing;
     notifyListeners();
@@ -169,13 +193,18 @@ class SyncService extends ChangeNotifier {
       await _push();
       await _pull();
       await _syncImages();
-      await _heartbeat();
+      if (DateTime.now().difference(_lastHeartbeat) >= heartbeatEvery) {
+        await _heartbeat();
+        _lastHeartbeat = DateTime.now();
+      }
+      await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
       lastError = null;
       lastSyncAt = DateTime.now();
     } on ApiException catch (e) {
       lastError = e.message;
     } finally {
       _running = false;
+      _scheduleNext();
       await refreshStatus();
     }
   }

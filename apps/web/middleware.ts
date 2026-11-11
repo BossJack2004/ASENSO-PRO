@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Pages need a session cookie; the API itself still checks every request. */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/api/") || pathname.startsWith("/_next") || pathname === "/favicon.ico") {
+  const open = ["/login", "/register", "/forgot", "/reset", "/api/", "/_next"];
+  if (open.some((p) => pathname.startsWith(p)) || /\.(png|ico|svg|webmanifest)$/.test(pathname)) {
     return NextResponse.next();
   }
   if (!req.cookies.get("pc_refresh")) {

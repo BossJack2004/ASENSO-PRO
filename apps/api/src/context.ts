@@ -30,55 +30,46 @@ export async function loadAuth(req: Request, env: Env): Promise<Auth | undefined
   const claims = await verifyJwt(header.slice(7), env.JWT_SECRET);
   if (!claims) throw unauthorized("access token is invalid or expired");
 
-  const session = await first<{ revoked_at: string | null; expires_at: string }>(
-    env.DB,
-    "SELECT revoked_at, expires_at FROM sessions WHERE id = ? AND user_id = ?",
-    claims.sid,
-    claims.sub,
-  );
+  // One round trip to D1 for every lookup this request needs.
+  const q = [
+    env.DB.prepare("SELECT revoked_at, expires_at FROM sessions WHERE id = ? AND user_id = ?").bind(claims.sid, claims.sub),
+    env.DB.prepare("SELECT status, tenant_id, (totp_secret_enc IS NOT NULL) AS has_2fa FROM users WHERE id = ?").bind(claims.sub),
+    env.DB.prepare(
+      `SELECT rp.permission_code AS code, r.system_role
+         FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+         LEFT JOIN role_permissions rp ON rp.role_id = r.id
+        WHERE ur.user_id = ?`,
+    ).bind(claims.sub),
+    env.DB.prepare("SELECT permission_code, granted FROM user_permissions WHERE user_id = ?").bind(claims.sub),
+    env.DB.prepare("SELECT branch_id FROM user_branch_assignments WHERE user_id = ?").bind(claims.sub),
+    env.DB.prepare("SELECT status FROM tenants WHERE id = ?").bind(claims.tid ?? ""),
+    env.DB.prepare("SELECT status FROM registered_devices WHERE id = ? AND tenant_id = ?").bind(claims.dev ?? "", claims.tid ?? ""),
+  ];
+  const [sRes, uRes, rRes, oRes, bRes, tRes, dRes] = await env.DB.batch(q);
+  const session = (sRes.results?.[0] ?? null) as { revoked_at: string | null; expires_at: string } | null;
   if (!session || session.revoked_at || Date.parse(session.expires_at) < Date.now()) throw unauthorized("session has ended");
-
-  const user = await first<{ status: string; tenant_id: string | null; has_2fa: number }>(
-    env.DB,
-    "SELECT status, tenant_id, (totp_secret_enc IS NOT NULL) AS has_2fa FROM users WHERE id = ?",
-    claims.sub,
-  );
+  const user = (uRes.results?.[0] ?? null) as { status: string; tenant_id: string | null; has_2fa: number } | null;
   if (!user || user.status !== "active") throw unauthorized("account is disabled");
   if ((user.tenant_id ?? null) !== (claims.tid ?? null)) throw unauthorized();
-
   if (claims.tid) {
-    const tenant = await first<{ status: string }>(env.DB, "SELECT status FROM tenants WHERE id = ?", claims.tid);
+    const tenant = (tRes.results?.[0] ?? null) as { status: string } | null;
     if (!tenant || tenant.status !== "active") throw forbidden("this business account is suspended");
   }
   if (claims.dev) {
-    const dev = await first<{ status: string }>(env.DB, "SELECT status FROM registered_devices WHERE id = ? AND tenant_id = ?", claims.dev, claims.tid);
+    const dev = (dRes.results?.[0] ?? null) as { status: string } | null;
     if (!dev || dev.status !== "active") throw unauthorized("this device has been revoked");
   }
 
   // Permissions are read fresh on every request, so role changes and
   // revocations take effect immediately.
-  const rows = await all<{ code: string; system_role: string | null }>(
-    env.DB,
-    `SELECT rp.permission_code AS code, r.system_role
-       FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-       LEFT JOIN role_permissions rp ON rp.role_id = r.id
-      WHERE ur.user_id = ?`,
-    claims.sub,
-  );
-  const overrides = await all<{ permission_code: string; granted: number }>(
-    env.DB,
-    "SELECT permission_code, granted FROM user_permissions WHERE user_id = ?",
-    claims.sub,
-  );
+  const rows = (rRes.results ?? []) as { code: string; system_role: string | null }[];
+  const overrides = (oRes.results ?? []) as { permission_code: string; granted: number }[];
   const permissions = new Set(rows.map((r) => r.code).filter(Boolean));
   for (const o of overrides) o.granted ? permissions.add(o.permission_code) : permissions.delete(o.permission_code);
   const isOwner = rows.some((r) => r.system_role === "owner");
 
   let branches: Auth["branches"] = "all";
-  if (!isOwner) {
-    const b = await all<{ branch_id: string }>(env.DB, "SELECT branch_id FROM user_branch_assignments WHERE user_id = ?", claims.sub);
-    branches = new Set(b.map((x) => x.branch_id));
-  }
+  if (!isOwner) branches = new Set(((bRes.results ?? []) as { branch_id: string }[]).map((x) => x.branch_id));
   return { userId: claims.sub, tenantId: claims.tid, sessionId: claims.sid, deviceId: claims.dev, permissions, isOwner, branches, has2fa: !!user.has_2fa };
 }
 

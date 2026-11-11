@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api, useApi } from "@/lib/api";
 import { label, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
-import { Badge, Button, Card, PageHeader, Stat, Table, useToast } from "@/components/ui";
+import { Badge, Button, Card, PageHeader, Skeleton, Stat, StatSkeleton, Table, useToast } from "@/components/ui";
 
 const days = (iso: string) => Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
 
@@ -28,6 +28,7 @@ export default function ProviderOverview() {
     <div className="space-y-8">
       <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description="Every business on AsensoPro. Their sales and customer records stay private and do not appear here." />
       {o.error && <p className="text-sm text-red-700">{o.error}</p>}
+      {!d && !o.error && <><StatSkeleton /><Skeleton className="h-56" /></>}
       {d && (
         <>
           <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
