@@ -49,6 +49,8 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/reports", label: "Reports", any: ["reports.branch"] },
       { href: "/readings", label: "X / Z readings", any: ["readings.x"] },
       { href: "/expenses", label: "Expenses", any: ["expenses.manage"] },
+      { href: "/tax", label: "Taxes", any: ["reports.financial"] },
+      { href: "/price-calculator", label: "Price calculator", any: ["products.manage", "reports.financial"] },
     ],
   },
   {
