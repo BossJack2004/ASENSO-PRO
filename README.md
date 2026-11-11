@@ -1,0 +1,88 @@
+# Precodes POS
+
+Point of sale and business management software by Precodes IT Solutions, built for Philippine businesses. A sari-sari store can run it on one Android tablet with no printer. A restaurant chain can run it on many terminals across branches, with GrabFood and foodpanda orders in the same inbox.
+
+Prices are in Philippine pesos and stored as integer centavos. Business dates follow Asia/Manila.
+
+## What is in this repository today
+
+This is Phase 1 of the build: the shared business rules, the database, and the cloud API. The Flutter POS apps and the Next.js dashboards come next and will use the code here.
+
+| Part | Status | Location |
+|---|---|---|
+| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules) | Done, 17 tests | `packages/core` |
+| Database schema, 81 tables covering PRD section 29 | Done | `apps/api/migrations` |
+| Cloud API on Cloudflare Workers + D1 + R2, 123 endpoints | Done, 22 end-to-end tests | `apps/api` |
+| GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
+| Flutter POS: Android tablet, desktop, iOS | Not started | planned `apps/pos` |
+| Next.js dashboards: Provider, Owner, Branch Manager, web POS | Not started | planned `apps/web` |
+
+[docs/roadmap.md](docs/roadmap.md) maps every PRD section to what exists and what does not.
+
+## Repository layout
+
+```
+packages/core/            Business rules shared by every platform (TypeScript, no dependencies)
+  src/money.ts            Centavo arithmetic, rounding, allocation
+  src/cart.ts             VAT, Senior Citizen / PWD, line and order discounts
+  src/payments.ts         Split payments, change, GCash/Maya reference rules
+  src/inventory.ts        Ledger movement rules, availability, recipe deduction
+  src/shift.ts            Expected cash and discrepancy
+  src/license.ts          Ed25519-signed offline license tokens
+  src/sync.ts             Ownership model, conflict rule, retry backoff
+  src/orders.ts           Delivery order statuses and stock timing
+  src/permissions.ts      Permission catalogue and system roles
+apps/api/                 Cloudflare Worker
+  migrations/             D1 / SQLite schema and seed data
+  src/routes/             One file per API area
+  src/integrations/       Connector interface, mock/GrabFood/foodpanda connectors, order processing
+  test/                   End-to-end tests against real SQLite
+scripts/                  Seed and secret generation
+docs/                     Architecture, API, database, sync, tax, security, deployment, integrations
+```
+
+## Running it locally
+
+Requirements: Node.js 22.5 or newer (the tests use the built-in `node:sqlite` module).
+
+```bash
+npm install
+npm test            # core rules + API end-to-end tests
+npm run typecheck
+```
+
+To run the API locally with Wrangler:
+
+```bash
+cd apps/api
+npx wrangler d1 create precodes-pos          # once; copy the database_id into wrangler.toml
+npm run db:migrate:local
+npx tsx ../../scripts/gen-keys.ts > .dev.vars  # local secrets, never committed
+npm run dev                                   # http://localhost:8787
+```
+
+[docs/deployment.md](docs/deployment.md) covers production setup.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Components, deployment modes A to E, data ownership per entity, D1 constraints |
+| [docs/api.md](docs/api.md) | Every endpoint, request and response fields, error codes |
+| [docs/database.md](docs/database.md) | Tables, conventions, constraints that protect money and stock |
+| [docs/offline-sync.md](docs/offline-sync.md) | How a device works offline and syncs without losing or duplicating data |
+| [docs/tax-and-discounts.md](docs/tax-and-discounts.md) | VAT and SC/PWD math with worked examples, BIR position |
+| [docs/licensing.md](docs/licensing.md) | License keys, plans, limits, offline authorization |
+| [docs/security.md](docs/security.md) | Tenant isolation, auth, 2FA, credential storage, audit |
+| [docs/integrations/overview.md](docs/integrations/overview.md) | Delivery integration layer and order inbox |
+| [docs/integrations/grabfood.md](docs/integrations/grabfood.md) | GrabFood activation checklist |
+| [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
+| [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
+| [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/roadmap.md](docs/roadmap.md) | PRD coverage and the next phases |
+
+## Compliance statements
+
+- Precodes POS is not accredited by the BIR. The system records the data the BIR usually asks for (document sequences, electronic journal, X/Z readings, grand total, SC/PWD details), but accreditation needs an application to the BIR and review by a Philippine tax professional.
+- GCash and Maya payments are recorded manually: the cashier types the reference number from the customer's app. The system does not confirm the payment with GCash or Maya.
+- GrabFood and foodpanda production connections need official API access from each platform. Until then both connectors refuse production mode, and test orders are labelled as tests.

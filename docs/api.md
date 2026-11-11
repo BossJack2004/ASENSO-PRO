@@ -1,0 +1,290 @@
+# API reference
+
+Base path `/api/v1`. JSON in and out. Money is integer centavos. Timestamps are ISO-8601 UTC. Report date filters (`from`, `to`) are Manila dates, `YYYY-MM-DD`.
+
+## Authentication
+
+Send `Authorization: Bearer <accessToken>`. Access tokens last 15 minutes. Refresh tokens last 30 days and work once: `POST /auth/refresh` returns a new pair and ends the old one. Presenting a used refresh token ends the session.
+
+Tokens issued with a `deviceId` stop working the moment that device is revoked.
+
+## Errors
+
+```json
+{ "error": { "code": "forbidden", "message": "missing permission reports.financial", "details": null } }
+```
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `bad_request` | Validation failed. `message` names the field. |
+| 401 | `unauthorized`, `totp_required` | No token, expired token, revoked session or device, wrong password. |
+| 403 | `forbidden` | Missing permission, wrong branch, plan limit reached, license blocks the action. |
+| 404 | `not_found` | Does not exist, or belongs to another tenant. The API does not say which. |
+| 409 | `conflict`, `shift_not_synced`, `customer_not_synced`, `product_not_synced` | Duplicate, stale version, wrong state, missing dependency. |
+| 422 | `total_mismatch` | Device total differs from the server's calculation. `details.serverTotals` has the server's numbers. |
+| 429 | `rate_limited` | Per-IP limit on login, register, refresh, webhooks. |
+
+## Permissions
+
+The full list is in `packages/core/src/permissions.ts`. System roles:
+
+- **Owner**: everything.
+- **Branch Manager**: branch operations, approvals, branch reports, delivery orders. No business settings, subscriptions, integrations setup or financial reports.
+- **Cashier**: sell, apply permitted discounts, hold orders, see own sales, request refunds, run shifts, X-reading.
+
+Custom roles pick from the same list. Only an owner can grant `business.manage`, `roles.manage`, `subscriptions.manage`, `integrations.manage`, `backups.manage`.
+
+---
+
+## Auth
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/auth/register` | none | Onboarding: creates tenant, business, owner, Main branch, roles, license, subscription. |
+| POST | `/auth/login` | none | `{ email, password, deviceId?, totpCode? }`. 5 failures lock the account for 15 minutes. |
+| POST | `/auth/refresh` | none | `{ refreshToken }` |
+| POST | `/auth/logout` | any | Ends the current session. |
+| GET | `/auth/me` | any | User, permissions, branches. |
+| POST | `/auth/2fa/setup` | any | Returns `secret`, `otpauth` URI and an encrypted `pending` value. |
+| POST | `/auth/2fa/enable` | any | `{ pending, code }` saves 2FA once the code matches. |
+| POST | `/auth/provider-bootstrap` | none | Creates the first provider admin. Works only when `ALLOW_PROVIDER_BOOTSTRAP=1` and no provider user exists. |
+
+`POST /auth/register`:
+
+```json
+{
+  "email": "owner@nena.ph",
+  "password": "at least 8 characters",
+  "businessName": "Aling Nena Sari-Sari",
+  "ownerName": "Nena Cruz",
+  "contactNumber": "09171234567",
+  "address": "123 Rizal St, Quezon City",
+  "businessType": "grocery",
+  "deploymentMode": "standalone_tablet",
+  "licenseKey": "PCPOS-7KQ2-M9XD-4TWA-H3NE",
+  "vatRegistered": true,
+  "tin": "123-456-789-000",
+  "branchName": "Main Branch",
+  "receiptHeader": "Salamat po!",
+  "timezone": "Asia/Manila"
+}
+```
+
+`businessType`: `grocery`, `cafe`, `restaurant`, `retail`, `fast_food`, `salon`, `hotel`, `pharmacy`, `other`. It sets the default industry modules. Omit `licenseKey` to start the trial plan. Response `201`: `{ tenantId, userId, branchId, accessToken, refreshToken, expiresIn }`.
+
+Provider staff log in without a tenant and must enable 2FA. Until they do, login returns `mustEnroll2fa: true` and provider routes return 403.
+
+## Business, branches, staff
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/businesses/me` | any | |
+| PATCH | `/businesses/me` | business.manage | Name, address, TIN, receipt text, VAT settings, `deployment_mode`, `enabled_modules`, `onboarding_step`. |
+| GET | `/branches` | any | Only branches the user is assigned to (all for owners). |
+| POST | `/branches` | branches.manage | `{ code, name, address?, contactNumber? }`. Plan branch limit applies. |
+| PATCH | `/branches/:id` | branches.manage | |
+| DELETE | `/branches/:id` | branches.manage | Archives. Branches with history are never deleted. |
+| GET | `/roles` | employees.manage | Roles with permission lists. |
+| POST | `/roles` | roles.manage | `{ name, permissions[] }` |
+| PUT | `/roles/:id/permissions` | roles.manage | Replace the list. The owner role cannot be changed. |
+| GET | `/users` | employees.manage | Managers see only staff in their branches. |
+| POST | `/users` | employees.manage | `{ email, fullName, password, roleId, branchIds[], pin? }`. PIN is 4 to 6 digits, used for approvals and offline sign-in. Plan user limit applies. |
+| PATCH | `/users/:id` | employees.manage | `{ status?, fullName? }`. Disabling ends all the user's sessions. |
+
+## Licenses and devices
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/licenses/current` | any | Plan, limits, features, expiry, and current usage. |
+| GET | `/subscriptions/current` | subscriptions.manage | |
+| POST | `/devices` | devices.manage | Register a terminal. Returns `deviceId`, `terminalCode`, `licenseToken`. Same fingerprint returns the existing device. |
+| GET | `/devices` | devices.manage | |
+| POST | `/devices/:id/heartbeat` | any | Returns a fresh `licenseToken` and `serverTime`. Call whenever online. |
+| POST | `/devices/:id/revoke` | devices.manage | Also ends sessions bound to the device. |
+
+Device registration body: `{ branchId, name, platform, hardwareFingerprint, terminalCode?, appVersion? }`. `platform`: `android`, `ios`, `windows`, `macos`, `linux`, `web`.
+
+## Catalog
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/categories` | products.view | |
+| POST | `/categories` | products.manage | |
+| GET | `/products` | products.view | `q` (name, exact SKU or barcode), `categoryId`, `includeArchived=1`, `limit` ≤ 500, `offset`. |
+| GET | `/products/:id` | products.view | Includes variants, modifiers, recipe. |
+| POST | `/products` | products.manage | See below. Optional client `id`. |
+| PATCH | `/products/:id` | products.manage | Must include `version`. Stale version: 409 with `details.current`. |
+| DELETE | `/products/:id` | products.manage | Archives. `?hard=1` deletes only if the product has no sales, ledger or purchase history. |
+| GET | `/customers` | customers.manage | `q` searches name and phone. |
+| POST | `/customers` | customers.manage | `sc_pwd_type` (`SC`/`PWD`) needs `sc_pwd_id`. |
+| GET | `/customers/:id/history` | customers.manage | Last 100 sales. |
+| GET | `/suppliers` | suppliers.manage | |
+| POST | `/suppliers` | suppliers.manage | |
+
+Product body fields: `name`, `selling_price`, `cost_price`, `discount_price`, `category_id`, `sku`, `barcode`, `unit`, `track_stock`, `min_stock`, `vat_exempt`, `is_ingredient`, `channel_prices` (e.g. `{"grabfood": 13900}`), `variants[]` (`name`, `sku`, `barcode`, `price_delta`), `modifiers[]` (`group_name`, `name`, `price_delta`, `ingredient_id`, `ingredient_qty`, `min_select`, `max_select`), `recipe[]` (`ingredient_id`, `quantity`).
+
+## Inventory and purchasing
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/inventory?branchId=` | inventory.view | On hand, valuation, availability per product. |
+| GET | `/inventory/ledger?branchId=&productId=` | inventory.view | Last 500 movements. |
+| POST | `/inventory/movements` | inventory.adjust | `{ branchId, type, reason, items: [{ productId, quantity }] }`. `type`: `stock_in`, `stock_out`, `adjustment`, `damaged`, `expired`. Sign must match the type. |
+| POST | `/inventory/counts` | inventory.adjust | `{ branchId, items: [{ productId, counted }] }`. Records the difference. |
+| POST | `/inventory/transfers` | inventory.transfer | Stock leaves the source branch now. |
+| POST | `/inventory/transfers/:id/receive` | inventory.transfer | Stock arrives at the destination. |
+| POST | `/inventory/availability` | inventory.adjust | `{ branchId, productId, unavailable, hiddenChannels[] }` |
+| POST | `/purchases` | purchases.manage | `{ branchId, supplierId, items: [{ productId, quantity, unitCost }], submit? }` |
+| GET | `/purchases` | purchases.manage | |
+| POST | `/purchases/:id/receive` | purchases.manage | `{ items: [{ itemId, quantity }], supplierInvoiceRef? }`. Partial receiving allowed. Updates product cost. |
+
+## POS and sales
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/pos/doc-number` | pos.sell | `{ deviceId, docType }` → next number. For web terminals without local storage. |
+| POST | `/sales` | pos.sell | Record a completed sale. Idempotent. |
+| GET | `/sales` | sales.view.* | Scope follows permission: all, branch, or own. `branchId`, `from`, `to` (UTC), `limit`, `offset`. |
+| GET | `/sales/:id` | sales.view.* | Items, payments, discounts, refunds, void. |
+| POST | `/sales/:id/refunds` | refunds.request | Needs `refunds.approve` or an approver PIN. |
+| POST | `/sales/:id/void` | pos.sell | Needs `voids.approve` or an approver PIN. Only sales with no refunds. |
+| POST | `/receipts/:saleId/reprint` | receipts.reprint | Logs the reprint; returns `reprintNumber` to print on the copy. |
+| POST | `/pos/held-orders` | pos.hold | Create or update. Survives restarts. |
+| GET | `/pos/held-orders?branchId=` | pos.hold | |
+| POST | `/pos/held-orders/:id/resume` or `/cancel` | pos.hold | |
+
+`POST /sales`:
+
+```json
+{
+  "id": "1f0c…",                       
+  "idempotencyKey": "sale:1f0c…",
+  "branchId": "…",
+  "deviceId": "…",
+  "shiftId": "…",
+  "customerId": null,
+  "docNumber": "SI-T01-00000042",
+  "channel": "dine_in",
+  "localCreatedAt": "2026-11-11T05:30:00.000Z",
+  "lines": [
+    { "lineId": "1", "productId": "…", "unitPrice": 11200, "quantity": 2,
+      "modifiers": [{ "modifierId": "…", "name": "Extra shot", "priceDelta": 2500 }],
+      "discount": { "kind": "percent", "bps": 1000, "reason": "staff" } }
+  ],
+  "orderDiscount": { "kind": "fixed", "amount": 2000, "reason": "promo" },
+  "scPwd": [{ "type": "SC", "idNumber": "SC-0001", "name": "Lola Nena", "lineIds": ["1"], "share": 0.5 }],
+  "clientTotal": 28700,
+  "payments": [
+    { "method": "gcash", "amount": 10000, "reference": "GC123456789" },
+    { "method": "cash", "amount": 20000 }
+  ],
+  "notes": "no ice"
+}
+```
+
+- `channel`: `dine_in`, `takeout`, `delivery`, `pickup`, `grabfood`, `foodpanda`, `precodes_online`, `other`.
+- `docNumber` must be `SI-<terminalCode>-<8 digits>` for the sending device.
+- The server checks the license against `localCreatedAt`, so offline sales made before a suspension or expiry are accepted later.
+- Response `201`: `{ saleId, docNumber, total, change, duplicate: false }`. Sending the same `idempotencyKey` again returns `200` with the original sale and `duplicate: true`.
+
+Refund body: `{ idempotencyKey, reason, method, returnToStock?, items: [{ saleItemId, quantity }], approverId?, approverPin?, shiftId?, docNumber? }`. The amount is the item's net (after discounts) in proportion to the quantity returned; the last unit gets whatever remains so totals reconcile to the centavo.
+
+## Shifts and expenses
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/shifts` | shifts.operate | `{ id?, branchId, deviceId, openingCash, openedAt? }` |
+| POST | `/shifts/:id/cash` | shifts.operate | `{ type: cash_in \| cash_out \| payout, amount, reason }` |
+| POST | `/shifts/:id/close` | shifts.operate | `{ actualCash, note? }` → expected, actual, discrepancy. |
+| POST | `/shifts/:id/approve` | shifts.approve | Manager signs off a closed shift. |
+| GET | `/shifts` | shifts.operate | Approvers see their branches; cashiers see their own. |
+| GET | `/shifts/:id` | shifts.operate | Movements and computed summary. |
+| POST | `/expenses` | expenses.manage | `{ branchId, category, amount, expenseDate, paymentMethod, description?, attachmentKey? }` |
+| GET | `/expenses` | expenses.manage | |
+| PATCH | `/expenses/:id` | expenses.manage | Edit, or `{ "void": true }`. Every change is audited with before/after. |
+
+Expected cash = opening + cash in + cash sales − cash out − payouts − cash refunds. Cash sales count what stayed in the drawer (tendered minus change).
+
+## Reports and readings
+
+All report routes accept `from`, `to` (required), `branchId`, `cashierId`, `channel`, and `format=csv`.
+
+| Method | Path | Permission | Returns |
+|---|---|---|---|
+| GET | `/reports/sales-summary?groupBy=` | reports.branch | `groupBy`: day, week, month, year, branch, cashier, channel |
+| GET | `/reports/sales-by-product` | reports.branch | Quantity, net sales, cost per product with category |
+| GET | `/reports/sales-by-payment` | reports.branch | Totals per payment method |
+| GET | `/reports/financial` | reports.financial | Gross, discounts, SC/PWD, VAT, refunds, net, COGS, gross profit, expenses, estimated profit |
+| GET | `/reports/cashiers` | reports.branch | Sales, discounts, refunds, cash discrepancy per cashier |
+| GET | `/reports/inventory-movements` | inventory.view | Movement totals by product and type |
+| GET | `/reports/delivery` | reports.financial | Production orders only: gross, platform vs merchant discounts, commissions, estimated vs actual settlement |
+| POST | `/readings/x` | readings.x | `{ deviceId, businessDate }`. Snapshot; changes nothing. |
+| POST | `/readings/z` | readings.z | Once per device per date. All shifts on the device must be closed. |
+| GET | `/readings` | readings.x | History |
+| GET | `/journal/:deviceId/verify` | audit.view | Checks the hash chain. |
+| GET | `/audit-logs` | audit.view | |
+
+## Sync
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/sync/push` | `{ deviceId, operations: [{ idempotencyKey, entity, entityId, baseVersion?, payload, createdAt }] }`, up to 100. |
+| GET | `/sync/pull?since=&branchId=` | Changes since the cursor; `since=0` for a full snapshot. |
+| GET | `/sync/logs?deviceId=` | Rejected and conflicting operations (devices.manage). |
+
+`entity`: `sale`, `refund`, `void`, `shift`, `cash_movement`, `inventory_movement`, `expense`, `customer`, `product`. For `shift`, put `"action": "open"` or `"close"` in the payload. Details in [offline-sync.md](offline-sync.md).
+
+## Delivery integrations
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/integrations/webhooks/:platform/:environment` | signature | Platform → Precodes. |
+| GET | `/integrations` | integrations.manage | Status, last order, pending and failed operations, mapped stores. |
+| POST | `/integrations` | integrations.manage | Connect or reauthorize. `{ platform, environment, credentials, deductionStage?, autoAccept? }`. Production refused until the connector is activated. |
+| PATCH | `/integrations/:id` | integrations.manage | Disconnect (revokes credentials), change deduction stage, auto-accept. |
+| POST | `/integrations/:id/stores` | integrations.manage | `{ externalStoreId, branchId }` |
+| PUT | `/integrations/:id/products` | integrations.manage | `{ mappings: [{ externalProductId, name, productId?, variantId?, price? }] }` |
+| GET | `/integrations/:id/unmapped` | integrations.manage | Products missing on either side. |
+| GET | `/integrations/orders` | integrations.orders | Unified inbox. `isTest` is true for mock and sandbox orders. |
+| POST | `/integrations/orders/:id/status` | integrations.orders | `{ status, reason? }`. Reject needs a reason. |
+| GET | `/integrations/:id/logs` | integrations.manage | Logs and outbound jobs. |
+| POST | `/integrations/jobs/:id/retry` | integrations.manage | |
+| POST | `/integrations/:id/test-order` | integrations.manage | Mock mode only. Sends a signed order through the real webhook path. |
+
+## Provider (Precodes staff, 2FA required)
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/provider/overview` | provider.monitoring.view |
+| GET | `/provider/businesses?q=` | provider.businesses.view |
+| POST | `/provider/businesses/:tenantId/status` | provider.businesses.manage (`{ status, reason }`) |
+| GET, POST | `/provider/plans` | provider.plans.manage |
+| GET, POST | `/provider/licenses` | provider.licenses.manage (`POST { planId, count?, expiresAt? }`) |
+| POST | `/provider/licenses/:id/actions` | provider.licenses.manage |
+| GET | `/provider/devices` | provider.devices.manage |
+| POST | `/provider/devices/:id/status` | provider.devices.manage |
+| GET | `/provider/monitoring/integrations` | provider.monitoring.view |
+| GET | `/provider/monitoring/sync` | provider.monitoring.view |
+| GET | `/provider/audit` | provider.audit.view |
+| POST | `/provider/staff` | provider.staff.manage |
+| POST | `/provider/versions` | provider.versions.manage |
+| GET | `/provider/support/tickets` | provider.support.manage |
+| GET | `/provider/support/tickets/:id` | provider.support.manage (diagnostics only while the owner's grant is active) |
+| POST | `/provider/support/tickets/:id/status` | provider.support.manage |
+
+License actions: `suspend`, `reactivate`, `extend` (`days`), `change_plan` (`planId`), `set_limits` (`maxBranches`, `maxTerminals`, `maxUsers`), `revoke`.
+
+## System
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/health` | none | |
+| GET | `/app/versions/latest?platform=` | none | Update check and download center. |
+| GET | `/app/versions/history?platform=` | none | |
+| POST | `/backups?deviceId=` | backups.manage | Raw SQLite file as body, `x-sha256` header. Rejected if the checksum does not match. |
+| GET | `/backups` | backups.manage | |
+| GET | `/backups/:id/download` | backups.manage | Response carries `x-sha256` for the device to verify before restoring. |
+| POST | `/support/tickets` | any | `diagnostics` is redacted before storage. |
+| GET | `/support/tickets` | any | |
+| POST | `/support/tickets/:id/grant-access` | business.manage | `{ hours }` (1 to 72) |
+| GET | `/notifications?branchId=` | any | New delivery orders and alerts. |

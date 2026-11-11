@@ -1,0 +1,26 @@
+{
+  "name": "precodes-pos",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Precodes POS: offline-first, multi-tenant point of sale for Philippine businesses",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "apps/api"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "test": "npm run test -w @precodes/core && npm run test -w @precodes/api",
+    "typecheck": "tsc -p packages/core && tsc -p apps/api",
+    "seed:generate": "tsx scripts/gen-seed.ts",
+    "keys:generate": "tsx scripts/gen-keys.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "@types/node": "^22.10.0"
+  }
+}
