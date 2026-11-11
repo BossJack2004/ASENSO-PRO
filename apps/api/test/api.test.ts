@@ -1,0 +1,406 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { verifyLicense } from "@precodes/core";
+import { makeEnv, client } from "./setup.ts";
+import { hmacHex } from "../src/crypto.ts";
+import { totpAt } from "../src/totp.ts";
+
+const { env, d1, publicKey } = await makeEnv();
+const call = client(env);
+
+const iso = () => new Date().toISOString();
+const manilaToday = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+
+async function registerBusiness(email: string, extra: Record<string, unknown> = {}) {
+  const r = await call("POST", "/api/v1/auth/register", {
+    email,
+    password: "correct horse battery",
+    businessName: "Aling Nena Sari-Sari",
+    ownerName: "Nena Cruz",
+    contactNumber: "09171234567",
+    address: "123 Rizal St, Quezon City",
+    businessType: "cafe",
+    ...extra,
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  return r.data as { tenantId: string; userId: string; branchId: string; accessToken: string };
+}
+
+// One business used across tests, built up step by step.
+const biz = await registerBusiness("owner@nena.ph");
+const T = biz.accessToken;
+let deviceId = "";
+let terminal = "";
+let coffee = "";
+let pearls = "";
+let milktea = "";
+let shiftId = "";
+let saleId = "";
+let seq = 0;
+const nextDoc = () => `SI-${terminal}-${String(++seq).padStart(8, "0")}`;
+
+test("onboarding creates tenant, owner, branch and trial license", async () => {
+  const me = await call("GET", "/api/v1/auth/me", undefined, T);
+  assert.equal(me.status, 200);
+  assert.equal(me.data.isOwner, true);
+  assert.ok(me.data.permissions.includes("reports.financial"));
+  const lic = await call("GET", "/api/v1/licenses/current", undefined, T);
+  assert.equal(lic.data.status, "active");
+  assert.equal(lic.data.plan_code, "trial");
+  assert.equal(lic.data.usage.branches, 1);
+});
+
+test("duplicate registration email is rejected", async () => {
+  const r = await call("POST", "/api/v1/auth/register", { email: "owner@nena.ph", password: "another password", businessName: "x", ownerName: "x", contactNumber: "1", address: "x", businessType: "retail" });
+  assert.equal(r.status, 409);
+});
+
+test("device registration returns a license token the device can verify offline", async () => {
+  const r = await call("POST", "/api/v1/devices", { branchId: biz.branchId, name: "Front tablet", platform: "android", hardwareFingerprint: "android-abc-123" }, T);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  deviceId = r.data.deviceId;
+  terminal = r.data.terminalCode;
+  const payload = await verifyLicense(r.data.licenseToken, publicKey);
+  assert.equal(payload.tenantId, biz.tenantId);
+  assert.equal(payload.deviceId, deviceId);
+  // Trial plan allows one terminal.
+  const second = await call("POST", "/api/v1/devices", { branchId: biz.branchId, name: "Second", platform: "android", hardwareFingerprint: "android-other" }, T);
+  assert.equal(second.status, 403);
+});
+
+test("products, recipe ingredients and stock in", async () => {
+  const cat = await call("POST", "/api/v1/categories", { name: "Drinks" }, T);
+  assert.equal(cat.status, 201);
+  const c = await call("POST", "/api/v1/products", { name: "Iced Coffee", selling_price: 11200, cost_price: 4000, category_id: cat.data.id, sku: "IC-01", min_stock: 5 }, T);
+  assert.equal(c.status, 201, JSON.stringify(c.data));
+  coffee = c.data.id;
+  const p = await call("POST", "/api/v1/products", { name: "Tapioca pearls (g)", selling_price: 0, unit: "g", is_ingredient: true }, T);
+  pearls = p.data.id;
+  const mt = await call("POST", "/api/v1/products", { name: "Milk Tea", selling_price: 9500, track_stock: false, recipe: [{ ingredient_id: pearls, quantity: 50 }] }, T);
+  milktea = mt.data.id;
+  const stockIn = await call("POST", "/api/v1/inventory/movements", { branchId: biz.branchId, type: "stock_in", reason: "opening stock", items: [{ productId: coffee, quantity: 20 }, { productId: pearls, quantity: 1000 }] }, T);
+  assert.equal(stockIn.status, 201, JSON.stringify(stockIn.data));
+  const inv = await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T);
+  assert.equal(inv.data.find((x: any) => x.id === coffee).on_hand, 20);
+});
+
+test("wrong-sign movement is rejected", async () => {
+  const r = await call("POST", "/api/v1/inventory/movements", { branchId: biz.branchId, type: "damaged", reason: "dropped", items: [{ productId: coffee, quantity: 2 }] }, T);
+  assert.equal(r.status, 400);
+});
+
+test("product edits use optimistic versioning", async () => {
+  const ok = await call("PATCH", `/api/v1/products/${coffee}`, { version: 1, selling_price: 11200 }, T);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.version, 2);
+  const stale = await call("PATCH", `/api/v1/products/${coffee}`, { version: 1, selling_price: 9900 }, T);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.error.details.current.version, 2);
+});
+
+test("shift open, then a sale with senior discount, GCash and cash change", async () => {
+  const s = await call("POST", "/api/v1/shifts", { branchId: biz.branchId, deviceId, openingCash: 200000 }, T);
+  assert.equal(s.status, 201);
+  shiftId = s.data.id;
+
+  const docNumber = nextDoc();
+  const sale = {
+    idempotencyKey: `sale-${docNumber}`,
+    branchId: biz.branchId,
+    deviceId,
+    shiftId,
+    docNumber,
+    channel: "dine_in",
+    localCreatedAt: iso(),
+    lines: [
+      { lineId: "1", productId: coffee, unitPrice: 11200, quantity: 2 },
+      { lineId: "2", productId: milktea, unitPrice: 9500, quantity: 1 },
+    ],
+    scPwd: [{ type: "SC", idNumber: "SC-0001", name: "Lola Nena", lineIds: ["1"], share: 0.5 }],
+    // 1 of 2 coffees for the senior: 112 -> 100 -> 80. Other coffee 112, milk tea 95. Total 287.
+    clientTotal: 28700,
+    payments: [
+      { method: "gcash", amount: 10000, reference: "GC123456789" },
+      { method: "cash", amount: 20000 },
+    ],
+  };
+  const r = await call("POST", "/api/v1/sales", sale, T);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.total, 28700);
+  assert.equal(r.data.change, 1300);
+  saleId = r.data.saleId;
+
+  // Retrying the same sale is safe.
+  const again = await call("POST", "/api/v1/sales", sale, T);
+  assert.equal(again.status, 200);
+  assert.equal(again.data.duplicate, true);
+  assert.equal(again.data.saleId, saleId);
+
+  const inv = await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T);
+  assert.equal(inv.data.find((x: any) => x.id === coffee).on_hand, 18, "coffee deducted once");
+  assert.equal(inv.data.find((x: any) => x.id === pearls).on_hand, 950, "recipe deducted pearls");
+
+  const detail = await call("GET", `/api/v1/sales/${saleId}`, undefined, T);
+  assert.equal(detail.data.sc_pwd_discount, 2000);
+  assert.equal(detail.data.payments.find((p: any) => p.method === "gcash").verification, "manual");
+});
+
+test("server rejects a sale whose device total disagrees", async () => {
+  const docNumber = nextDoc();
+  const r = await call("POST", "/api/v1/sales", { idempotencyKey: `bad-${docNumber}`, branchId: biz.branchId, deviceId, docNumber, channel: "takeout", localCreatedAt: iso(), lines: [{ productId: coffee, unitPrice: 11200, quantity: 1 }], clientTotal: 10000, payments: [{ method: "cash", amount: 11200 }] }, T);
+  assert.equal(r.status, 422);
+  assert.equal(r.data.error.code, "total_mismatch");
+  seq--; // number was not used
+});
+
+test("full card numbers are refused", async () => {
+  const docNumber = nextDoc();
+  const r = await call("POST", "/api/v1/sales", { idempotencyKey: `card-${docNumber}`, branchId: biz.branchId, deviceId, docNumber, channel: "takeout", localCreatedAt: iso(), lines: [{ productId: coffee, unitPrice: 11200, quantity: 1 }], payments: [{ method: "credit_card", amount: 11200, cardLast4: "4111111111111111" }] }, T);
+  assert.equal(r.status, 400);
+  seq--;
+});
+
+test("offline sync push: applied, then duplicate, then dependent ordering", async () => {
+  const docNumber = nextDoc();
+  const op = {
+    idempotencyKey: `op-${docNumber}`,
+    entity: "sale",
+    entityId: crypto.randomUUID(),
+    createdAt: iso(),
+    payload: { branchId: biz.branchId, shiftId, docNumber, channel: "takeout", localCreatedAt: iso(), lines: [{ productId: coffee, unitPrice: 11200, quantity: 1 }], clientTotal: 11200, payments: [{ method: "cash", amount: 11200 }] },
+  };
+  const r1 = await call("POST", "/api/v1/sync/push", { deviceId, operations: [op] }, T);
+  assert.equal(r1.status, 200);
+  assert.equal(r1.data.results[0].result, "applied");
+  const r2 = await call("POST", "/api/v1/sync/push", { deviceId, operations: [op] }, T);
+  assert.equal(r2.data.results[0].result, "duplicate");
+
+  // A sale referencing a shift the server has not seen is retryable, and stops the batch.
+  const orphan = { ...op, idempotencyKey: "orphan", payload: { ...op.payload, shiftId: crypto.randomUUID(), docNumber: nextDoc() } };
+  const after = { ...op, idempotencyKey: "after-orphan", payload: { ...op.payload, docNumber: nextDoc() } };
+  const r3 = await call("POST", "/api/v1/sync/push", { deviceId, operations: [orphan, after] }, T);
+  assert.equal(r3.data.results.length, 1);
+  assert.equal(r3.data.results[0].result, "rejected");
+  assert.equal(r3.data.results[0].retryable, true);
+  seq -= 2;
+
+  const inv = await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T);
+  assert.equal(inv.data.find((x: any) => x.id === coffee).on_hand, 17);
+});
+
+test("sync pull returns a snapshot then only changes", async () => {
+  const full = await call("GET", `/api/v1/sync/pull?since=0&branchId=${biz.branchId}`, undefined, T);
+  assert.equal(full.data.full, true);
+  assert.ok(full.data.products.length >= 3);
+  assert.ok(full.data.business.vat_registered === 1);
+  const cursor = full.data.cursor;
+  await call("POST", "/api/v1/products", { name: "Ensaymada", selling_price: 4500 }, T);
+  const delta = await call("GET", `/api/v1/sync/pull?since=${cursor}`, undefined, T);
+  assert.equal(delta.data.products.length, 1);
+  assert.equal(delta.data.products[0].name, "Ensaymada");
+});
+
+let cashierToken = "";
+let managerId = "";
+
+test("staff roles: cashier is limited, manager approves by PIN", async () => {
+  const roles = await call("GET", "/api/v1/roles", undefined, T);
+  const cashierRole = roles.data.find((r: any) => r.system_role === "cashier").id;
+  const mgrRole = roles.data.find((r: any) => r.system_role === "branch_manager").id;
+  // Trial plan allows 3 users: owner + 2.
+  const c = await call("POST", "/api/v1/users", { email: "cashier@nena.ph", fullName: "Juan Cashier", password: "cashier-pass-1", roleId: cashierRole, branchIds: [biz.branchId], pin: "1111" }, T);
+  assert.equal(c.status, 201, JSON.stringify(c.data));
+  const m = await call("POST", "/api/v1/users", { email: "mgr@nena.ph", fullName: "Maria Manager", password: "manager-pass-1", roleId: mgrRole, branchIds: [biz.branchId], pin: "4321" }, T);
+  managerId = m.data.id;
+  const over = await call("POST", "/api/v1/users", { email: "extra@nena.ph", fullName: "Extra", password: "extra-pass-1", roleId: cashierRole, branchIds: [biz.branchId] }, T);
+  assert.equal(over.status, 403, "plan user limit enforced");
+
+  const login = await call("POST", "/api/v1/auth/login", { email: "cashier@nena.ph", password: "cashier-pass-1" });
+  assert.equal(login.status, 200);
+  cashierToken = login.data.accessToken;
+
+  const fin = await call("GET", `/api/v1/reports/financial?from=${manilaToday()}&to=${manilaToday()}`, undefined, cashierToken);
+  assert.equal(fin.status, 403);
+  const lic = await call("POST", "/api/v1/branches", { code: "B2", name: "Branch 2" }, cashierToken);
+  assert.equal(lic.status, 403);
+
+  const items = (await call("GET", `/api/v1/sales/${saleId}`, undefined, T)).data.items;
+  const coffeeLine = items.find((i: any) => i.product_id === coffee);
+  const noPin = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }] }, cashierToken);
+  assert.equal(noPin.status, 403);
+  const wrongPin = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "0000" }, cashierToken);
+  assert.equal(wrongPin.status, 403);
+  const ok = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "4321" }, cashierToken);
+  assert.equal(ok.status, 201, JSON.stringify(ok.data));
+  // coffee line net = 80 + 112 = 192.00; one of two = 96.00
+  assert.equal(ok.data.amount, 9600);
+  assert.equal(ok.data.saleStatus, "partially_refunded");
+  const over2 = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-2", reason: "x", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 2 }], approverId: managerId, approverPin: "4321" }, cashierToken);
+  assert.equal(over2.status, 400, "cannot refund more than sold");
+});
+
+test("shift close computes expected cash from movements", async () => {
+  await call("POST", `/api/v1/shifts/${shiftId}/cash`, { type: "cash_out", amount: 5000, reason: "ice delivery" }, T);
+  // opening 2000 + cash sale 187 (200 tendered - 13 change) + sync sale 112 - refund 96 - cash out 50 = 2153.00
+  const r = await call("POST", `/api/v1/shifts/${shiftId}/close`, { actualCash: 215000 }, T);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.expected, 215300);
+  assert.equal(r.data.discrepancy, -300);
+  const approve = await call("POST", `/api/v1/shifts/${shiftId}/approve`, { note: "short 3 pesos, coins" }, T);
+  assert.equal(approve.status, 200);
+});
+
+test("reports separate gross, discounts, refunds and net", async () => {
+  const d = manilaToday();
+  const fin = await call("GET", `/api/v1/reports/financial?from=${d}&to=${d}`, undefined, T);
+  assert.equal(fin.status, 200);
+  assert.equal(fin.data.sales_after_discounts, 28700 + 11200);
+  assert.equal(fin.data.refunds, 9600);
+  assert.equal(fin.data.net_sales, 28700 + 11200 - 9600);
+  assert.equal(fin.data.sc_pwd_discounts, 2000);
+  const csv = await call("GET", `/api/v1/reports/sales-by-product?from=${d}&to=${d}&format=csv`, undefined, T);
+  assert.match(csv.data, /^product_id,name,category,quantity,net_sales,cost/);
+});
+
+test("X-reading any time; Z-reading once per day with running grand total", async () => {
+  const d = manilaToday();
+  const x = await call("POST", "/api/v1/readings/x", { deviceId, businessDate: d }, T);
+  assert.equal(x.status, 200);
+  const z = await call("POST", "/api/v1/readings/z", { deviceId, businessDate: d }, T);
+  assert.equal(z.status, 201, JSON.stringify(z.data));
+  assert.equal(z.data.zCounter, 1);
+  assert.equal(z.data.grandTotalAfter, 28700 + 11200 - 9600);
+  const z2 = await call("POST", "/api/v1/readings/z", { deviceId, businessDate: d }, T);
+  assert.equal(z2.status, 409);
+});
+
+test("electronic journal detects tampering", async () => {
+  const ok = await call("GET", `/api/v1/journal/${deviceId}/verify`, undefined, T);
+  assert.equal(ok.data.valid, true);
+  assert.ok(ok.data.entries >= 3);
+  d1.db.exec("UPDATE electronic_journal_entries SET content = replace(content, '28700', '1') WHERE doc_type = 'SI'");
+  const bad = await call("GET", `/api/v1/journal/${deviceId}/verify`, undefined, T);
+  assert.equal(bad.data.valid, false);
+});
+
+test("tenant isolation: another business cannot see these records", async () => {
+  const other = await registerBusiness("owner@kape.ph", { businessName: "Kape Tayo" });
+  for (const path of [`/api/v1/sales/${saleId}`, `/api/v1/products/${coffee}`]) {
+    const r = await call("GET", path, undefined, other.accessToken);
+    assert.equal(r.status, 404, path);
+  }
+  const inv = await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, other.accessToken);
+  assert.equal(inv.status, 404);
+  const sales = await call("GET", "/api/v1/sales", undefined, other.accessToken);
+  assert.equal(sales.data.length, 0);
+  const patch = await call("PATCH", `/api/v1/products/${coffee}`, { version: 2, selling_price: 1 }, other.accessToken);
+  assert.equal(patch.status, 404);
+  const sync = await call("POST", "/api/v1/sync/push", { deviceId, operations: [] }, other.accessToken);
+  assert.equal(sync.status, 403, "cannot push as another tenant's device");
+});
+
+test("delivery integration in mock mode: inbox, duplicates, signatures, statuses", async () => {
+  const prod = await call("POST", "/api/v1/integrations", { platform: "grabfood", environment: "production", credentials: { apiKey: "x" } }, T);
+  assert.equal(prod.status, 403, "production refused until the connector is activated");
+
+  const integ = await call("POST", "/api/v1/integrations", { platform: "grabfood", environment: "mock", credentials: { apiKey: "secret-value" } }, T);
+  assert.equal(integ.status, 201);
+  const id = integ.data.id;
+  assert.equal((await call("POST", `/api/v1/integrations/${id}/stores`, { externalStoreId: "GF-STORE-1", branchId: biz.branchId }, T)).status, 201);
+  await call("PUT", `/api/v1/integrations/${id}/products`, { mappings: [{ externalProductId: "GF-COFFEE", name: "Iced Coffee (Grab)", productId: coffee }] }, T);
+
+  const unmapped = await call("GET", `/api/v1/integrations/${id}/unmapped`, undefined, T);
+  assert.ok(unmapped.data.internalWithoutExternal.some((p: any) => p.id === milktea));
+
+  const order = await call("POST", `/api/v1/integrations/${id}/test-order`, { items: [{ externalProductId: "GF-COFFEE", name: "Iced Coffee", quantity: 2, unitPrice: 13900 }] }, T);
+  assert.equal(order.status, 200, JSON.stringify(order.data));
+  const inbox = await call("GET", "/api/v1/integrations/orders", undefined, T);
+  assert.equal(inbox.data.length, 1);
+  assert.equal(inbox.data[0].isTest, true, "mock orders are labelled as tests");
+  assert.equal(inbox.data[0].items[0].product_id, coffee);
+
+  // Redelivered webhook with the same event id
+  const body = JSON.stringify({ eventId: "evt-1", kind: "order_status", externalStoreId: "GF-STORE-1", externalOrderId: order.data.externalOrderId, status: "cancelled", occurredAt: iso() });
+  const sig = await hmacHex("mock-secret", body);
+  const bad = await call("POST", "/api/v1/integrations/webhooks/grabfood/mock", body, undefined, { "x-precodes-signature": "deadbeef" });
+  assert.equal(bad.status, 401);
+
+  const accept = await call("POST", `/api/v1/integrations/orders/${inbox.data[0].id}/status`, { status: "accepted" }, T);
+  assert.equal(accept.status, 200);
+  const stale = await call("POST", `/api/v1/integrations/orders/${inbox.data[0].id}/status`, { status: "accepted" }, T);
+  assert.equal(stale.status, 409);
+
+  const first = await call("POST", "/api/v1/integrations/webhooks/grabfood/mock", body, undefined, { "x-precodes-signature": sig });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.applied, true);
+  const dup = await call("POST", "/api/v1/integrations/webhooks/grabfood/mock", body, undefined, { "x-precodes-signature": sig });
+  assert.equal(dup.data.duplicate, true);
+
+  // Mock orders never touch real stock.
+  const inv = await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T);
+  assert.equal(inv.data.find((x: any) => x.id === coffee).on_hand, 18);
+
+  const logs = await call("GET", `/api/v1/integrations/${id}/logs`, undefined, T);
+  assert.ok(logs.data.jobs.some((j: any) => j.kind === "push_status"));
+  const stored = d1.db.prepare("SELECT ciphertext FROM integration_credentials WHERE integration_id = ?").get(id) as { ciphertext: string };
+  assert.ok(!stored.ciphertext.includes("secret-value"), "credentials are encrypted at rest");
+});
+
+test("revoking a device ends its sessions", async () => {
+  const login = await call("POST", "/api/v1/auth/login", { email: "owner@nena.ph", password: "correct horse battery", deviceId });
+  assert.equal(login.status, 200);
+  const devToken = login.data.accessToken;
+  assert.equal((await call("POST", `/api/v1/devices/${deviceId}/heartbeat`, {}, devToken)).status, 200);
+  assert.equal((await call("POST", `/api/v1/devices/${deviceId}/revoke`, {}, T)).status, 200);
+  assert.equal((await call("GET", "/api/v1/auth/me", undefined, devToken)).status, 401);
+});
+
+test("refresh tokens rotate and reuse is rejected", async () => {
+  const login = await call("POST", "/api/v1/auth/login", { email: "owner@nena.ph", password: "correct horse battery" });
+  const r1 = await call("POST", "/api/v1/auth/refresh", { refreshToken: login.data.refreshToken });
+  assert.equal(r1.status, 200);
+  const reuse = await call("POST", "/api/v1/auth/refresh", { refreshToken: login.data.refreshToken });
+  assert.equal(reuse.status, 401);
+});
+
+test("login lockout after repeated failures", async () => {
+  for (let i = 0; i < 5; i++) await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "wrong" });
+  const r = await call("POST", "/api/v1/auth/login", { email: "mgr@nena.ph", password: "manager-pass-1" });
+  assert.equal(r.status, 401);
+  assert.match(r.data.error.message, /too many/);
+});
+
+test("provider admin must enrol 2FA, sees no sales data, and controls licenses", async () => {
+  const boot = await call("POST", "/api/v1/auth/provider-bootstrap", { email: "admin@precodes.ph", fullName: "Precodes Admin", password: "provider-password-123" });
+  assert.equal(boot.status, 201);
+  const l1 = await call("POST", "/api/v1/auth/login", { email: "admin@precodes.ph", password: "provider-password-123" });
+  assert.equal(l1.data.mustEnroll2fa, true);
+  const blocked = await call("GET", "/api/v1/provider/overview", undefined, l1.data.accessToken);
+  assert.equal(blocked.status, 403);
+
+  const setup = await call("POST", "/api/v1/auth/2fa/setup", {}, l1.data.accessToken);
+  const code = await totpAt(setup.data.secret, Date.now());
+  assert.equal((await call("POST", "/api/v1/auth/2fa/enable", { pending: setup.data.pending, code }, l1.data.accessToken)).status, 200);
+  const l2 = await call("POST", "/api/v1/auth/login", { email: "admin@precodes.ph", password: "provider-password-123", totpCode: await totpAt(setup.data.secret, Date.now()) });
+  assert.equal(l2.status, 200);
+  const P = l2.data.accessToken;
+
+  const ov = await call("GET", "/api/v1/provider/overview", undefined, P);
+  assert.equal(ov.status, 200);
+  assert.equal(ov.data.businesses_total, 2);
+  assert.equal((await call("GET", "/api/v1/sales", undefined, P)).status, 403, "provider cannot read tenant sales");
+
+  const plans = await call("GET", "/api/v1/provider/plans", undefined, P);
+  const growth = plans.data.find((p: any) => p.code === "growth");
+  const keys = await call("POST", "/api/v1/provider/licenses", { planId: growth.id, count: 1 }, P);
+  assert.equal(keys.status, 201);
+  const reg = await call("POST", "/api/v1/auth/register", { email: "owner@growth.ph", password: "growth-pass-123", businessName: "Growth Resto", ownerName: "G", contactNumber: "1", address: "Makati", businessType: "restaurant", licenseKey: keys.data[0].licenseKey });
+  assert.equal(reg.status, 201);
+  const reuse = await call("POST", "/api/v1/auth/register", { email: "owner2@growth.ph", password: "growth-pass-123", businessName: "Copy", ownerName: "G", contactNumber: "1", address: "x", businessType: "retail", licenseKey: keys.data[0].licenseKey });
+  assert.equal(reuse.status, 409, "a license key activates once");
+
+  const suspend = await call("POST", `/api/v1/provider/licenses/${keys.data[0].id}/actions`, { action: "suspend" }, P);
+  assert.equal(suspend.data.status, "suspended");
+  const audit = await call("GET", "/api/v1/provider/audit", undefined, P);
+  assert.ok(audit.data.some((x: any) => x.action === "provider.license_suspend"));
+});

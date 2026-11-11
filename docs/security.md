@@ -1,0 +1,52 @@
+# Security
+
+## Tenant isolation
+
+- The tenant comes from the access token, never from the request. Route code reads `ctx.auth.tenantId`.
+- Every query on tenant-owned data includes `tenant_id = ?`. Lookups by ID use `WHERE id = ? AND tenant_id = ?`, so another tenant's ID returns 404, not 403. The API does not confirm that a record exists elsewhere.
+- Branch-level access goes through `assertBranch` (branch belongs to tenant, user assigned to it) or `branchFilter` (SQL fragment limiting rows to assigned branches).
+- Provider staff have no tenant. `requireTenant` rejects them, so provider tools cannot read sales, customers or stock. Support sees diagnostics for a ticket only while the business owner's time-limited grant is active, and each view is audited.
+
+The test "tenant isolation" tries to read, edit and sync another tenant's sale, product, inventory and device.
+
+## Authentication
+
+| Item | Implementation |
+|---|---|
+| Passwords | PBKDF2-SHA256, 100,000 iterations (Workers maximum), 16-byte salt |
+| Cashier PINs | Same hash. Used for manager approvals and offline sign-in. |
+| Access tokens | HS256 JWT, 15 minutes |
+| Refresh tokens | Random 32 bytes, stored as SHA-256, single use, 30 days |
+| Lockout | 5 wrong passwords → 15 minutes |
+| Unknown email | Still runs a hash so response time does not reveal which emails exist |
+| 2FA | TOTP (RFC 6238). Required for provider staff. Available to owners. Secret stored AES-GCM encrypted. |
+| Revocation | Disabling a user or revoking a device ends its sessions at once. Permissions are read fresh each request. |
+
+## Secrets and credentials
+
+- Worker secrets (`JWT_SECRET`, license keys, `CREDENTIALS_KEY`, webhook secrets) live in Cloudflare secrets, never in the repo. `scripts/gen-keys.ts` creates them.
+- Delivery platform credentials are encrypted with AES-256-GCM before storage. They are never returned by any endpoint. Rotation revokes the old row and adds a new one.
+- `redact()` replaces fields named like password, secret, token, authorization, api key, credential or pin before anything goes to `audit_logs`, `integration_logs`, `sync_logs`, webhook header storage or support diagnostics.
+- Card data: only the last 4 digits are accepted.
+
+## Webhooks
+
+Signature checked before parsing. Invalid signatures are stored as `rejected` and answered 401. Valid events are stored before processing. Each platform's verification scheme goes in its connector; the mock connector uses HMAC-SHA256 over the raw body with a constant-time compare.
+
+## Rate limits
+
+Per IP per minute: 20 for login, register, refresh and bootstrap; 600 for webhooks. Counts live in D1. For heavier traffic, add Cloudflare WAF rate-limiting rules in front of the Worker.
+
+## Audit
+
+`audit_logs` records actor, action, entity, before/after (redacted), IP and time for: registration, business and branch changes, roles and permissions, staff, devices, products, stock movements, purchases, refunds, voids, shift close and approval, Z-readings, expenses, integrations, backups, support access, and every provider action.
+
+## HTTP
+
+Responses carry `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. CORS allows only origins in `ALLOWED_ORIGINS`.
+
+## Known gaps
+
+- No refresh-token binding to device fingerprint beyond `device_id`.
+- Rate limits are per IP only; a botnet could spread login attempts. The per-account lockout covers that case for a single account.
+- `CREDENTIALS_KEY` rotation needs a re-encryption script (`key_version` column is ready for it).

@@ -1,0 +1,188 @@
+import { APPEND_ONLY, type EntityKind, type ServerDecision } from "@precodes/core";
+import { all, first, stmt, uuid, nowIso } from "../db.js";
+import { badRequest, forbidden, json, readJson, v, type Router } from "../http.js";
+import { redact } from "../crypto.js";
+import { requireTenant, type Ctx } from "../context.js";
+
+export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
+
+const ENTITIES: EntityKind[] = ["sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product"];
+
+/** Which API call replays each offline operation. All validation lives in those routes. */
+function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
+  switch (entity) {
+    case "sale":
+      return { method: "POST", path: "/api/v1/sales", body: { ...p, idempotencyKey: op.idempotencyKey } };
+    case "refund":
+      return { method: "POST", path: `/api/v1/sales/${p.saleId}/refunds`, body: { ...p, idempotencyKey: op.idempotencyKey } };
+    case "void":
+      return { method: "POST", path: `/api/v1/sales/${p.saleId}/void`, body: p };
+    case "shift":
+      return p.action === "close"
+        ? { method: "POST", path: `/api/v1/shifts/${op.entityId}/close`, body: p }
+        : { method: "POST", path: "/api/v1/shifts", body: { ...p, id: op.entityId } };
+    case "cash_movement":
+      return { method: "POST", path: `/api/v1/shifts/${p.shiftId}/cash`, body: { ...p, id: op.entityId } };
+    case "inventory_movement":
+      return { method: "POST", path: "/api/v1/inventory/movements", body: { ...p, id: op.entityId } };
+    case "expense":
+      return { method: "POST", path: "/api/v1/expenses", body: { ...p, id: op.entityId } };
+    case "customer":
+      return { method: "POST", path: "/api/v1/customers", body: { ...p, id: op.entityId } };
+    case "product":
+      return op.baseVersion
+        ? { method: "PATCH", path: `/api/v1/products/${op.entityId}`, body: { ...p, version: op.baseVersion } }
+        : { method: "POST", path: "/api/v1/products", body: { ...p, id: op.entityId } };
+  }
+}
+
+export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
+  /**
+   * Devices upload pending operations in the order they were created.
+   * Each result tells the device whether it may clear its local copy.
+   * A device must never delete a pending operation before receiving
+   * applied, duplicate or conflict for it.
+   */
+  r.post("/api/v1/sync/push", async (req, ctx) => {
+    const a = requireTenant(ctx);
+    const b = await readJson(req);
+    const deviceId = v.str(b, "deviceId");
+    if (a.deviceId && a.deviceId !== deviceId) throw forbidden("token belongs to another device");
+    const dev = await first<{ status: string }>(ctx.db, "SELECT status FROM registered_devices WHERE id = ? AND tenant_id = ?", deviceId, a.tenantId);
+    if (!dev || dev.status !== "active") throw forbidden("device is not registered or has been revoked");
+    const ops = v.arr(b, "operations", { max: 100 });
+
+    const results: (ServerDecision & { idempotencyKey: string })[] = [];
+    for (const op of ops) {
+      const key = v.str(op, "idempotencyKey", { max: 100 });
+      const entity = v.oneOf(op, "entity", ENTITIES);
+      const entityId = v.str(op, "entityId", { max: 100 });
+      const seen = await first(ctx.db, "SELECT result FROM sync_queue WHERE tenant_id = ? AND idempotency_key = ?", a.tenantId, key);
+      if (seen) {
+        results.push({ idempotencyKey: key, result: "duplicate" });
+        continue;
+      }
+      const target = route(entity, op, { ...(op.payload as Record<string, unknown>), deviceId });
+      const inner = new Request(new URL(target.path, req.url), {
+        method: target.method,
+        headers: { "content-type": "application/json", authorization: req.headers.get("authorization") ?? "" },
+        body: JSON.stringify(target.body),
+      });
+      const res = await dispatch(inner, ctx);
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: { code: string; message: string; details?: { current?: { version: number } } } };
+
+      let decision: ServerDecision;
+      if (res.ok) decision = body.duplicate ? { result: "duplicate" } : { result: "applied", version: (body.version as number) ?? undefined };
+      else if (res.status === 409 && entity === "product" && body.error?.details?.current) {
+        decision = { result: "conflict", serverVersion: body.error.details.current.version, resolution: "server_wins_recorded" };
+      } else if (res.status === 409 && /_not_synced$/.test(body.error?.code ?? "")) {
+        decision = { result: "rejected", error: body.error!.message, retryable: true };
+      } else if (res.status >= 500 || res.status === 429) {
+        decision = { result: "rejected", error: body.error?.message ?? `HTTP ${res.status}`, retryable: true };
+      } else {
+        decision = { result: "rejected", error: body.error?.message ?? `HTTP ${res.status}`, retryable: false };
+      }
+
+      const now = nowIso();
+      const writes = [];
+      if (decision.result !== "rejected") {
+        writes.push(stmt(ctx.db, "INSERT OR IGNORE INTO sync_queue (idempotency_key, tenant_id, device_id, entity, entity_id, result, received_at) VALUES (?,?,?,?,?,?,?)", key, a.tenantId, deviceId, entity, entityId, decision.result, now));
+      }
+      if (decision.result === "conflict" || decision.result === "rejected") {
+        writes.push(
+          stmt(
+            ctx.db,
+            "INSERT INTO sync_logs (id, tenant_id, device_id, level, entity, entity_id, message, payload, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            uuid(),
+            a.tenantId,
+            deviceId,
+            decision.result === "conflict" ? "warn" : decision.retryable ? "warn" : "error",
+            entity,
+            entityId,
+            decision.result === "conflict" ? "server version kept; device change saved for review" : decision.error,
+            JSON.stringify(redact(op.payload)),
+            now,
+          ),
+        );
+      }
+      if (writes.length) await ctx.db.batch(writes);
+      results.push({ idempotencyKey: key, ...decision });
+      // Stop at the first retryable failure so later operations that depend on it
+      // (a refund after its sale) are not attempted out of order.
+      if (decision.result === "rejected" && decision.retryable && APPEND_ONLY.has(entity)) break;
+    }
+    await stmt(ctx.db, "UPDATE registered_devices SET last_seen_at = ? WHERE id = ?", nowIso(), deviceId).run();
+    return json({ results, serverTime: nowIso() });
+  });
+
+  /**
+   * Devices pull cloud-owned data changed since their last cursor.
+   * `since=0` returns a full snapshot for a new or restored device.
+   */
+  r.get("/api/v1/sync/pull", async (req, ctx) => {
+    const a = requireTenant(ctx);
+    const u = new URL(req.url).searchParams;
+    const since = Number(u.get("since") ?? 0);
+    if (!Number.isInteger(since) || since < 0) throw badRequest("since must be a non-negative integer");
+    const branchId = u.get("branchId");
+    const head = await first<{ seq: number | null }>(ctx.db, "SELECT MAX(seq) AS seq FROM change_feed WHERE tenant_id = ?", a.tenantId);
+    const cursor = head?.seq ?? 0;
+
+    let changed: { entity: string; ids: string[] }[];
+    if (since === 0) {
+      changed = [];
+    } else {
+      const rows = await all<{ entity: string; entity_id: string }>(ctx.db, "SELECT DISTINCT entity, entity_id FROM change_feed WHERE tenant_id = ? AND seq > ? AND seq <= ? LIMIT 5000", a.tenantId, since, cursor);
+      const grouped = new Map<string, string[]>();
+      for (const r of rows) grouped.set(r.entity, [...(grouped.get(r.entity) ?? []), r.entity_id]);
+      changed = [...grouped].map(([entity, ids]) => ({ entity, ids }));
+    }
+    const pick = async (entity: string, table: string) => {
+      if (since === 0) return all(ctx.db, `SELECT * FROM ${table} WHERE tenant_id = ?`, a.tenantId);
+      const ids = changed.find((c) => c.entity === entity)?.ids ?? [];
+      if (!ids.length) return [];
+      return all(ctx.db, `SELECT * FROM ${table} WHERE tenant_id = ? AND id IN (${ids.map(() => "?").join(",")})`, a.tenantId, ...ids);
+    };
+    const products = await pick("product", "products");
+    const productIds = changed.find((c) => c.entity === "product")?.ids;
+    const deletedProducts = productIds ? productIds.filter((id) => !products.some((p) => (p as { id: string }).id === id)) : [];
+
+    const out: Record<string, unknown> = {
+      cursor,
+      full: since === 0,
+      products,
+      deletedProductIds: deletedProducts,
+      categories: await pick("category", "product_categories"),
+      customers: await pick("customer", "customers"),
+    };
+    if (since === 0 || u.get("includeReference") === "1") {
+      out.business = await first(ctx.db, "SELECT name, address, tin, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt, receipt_header, receipt_footer, timezone, enabled_modules FROM businesses WHERE tenant_id = ?", a.tenantId);
+      out.variants = await all(ctx.db, "SELECT * FROM product_variants WHERE tenant_id = ?", a.tenantId);
+      out.modifiers = await all(ctx.db, "SELECT * FROM product_modifiers WHERE tenant_id = ?", a.tenantId);
+      out.recipes = await all(ctx.db, "SELECT * FROM product_recipes WHERE tenant_id = ?", a.tenantId);
+    }
+    if (branchId) {
+      // Last-synced stock for display. Devices do not treat this as authoritative while offline.
+      out.inventory = await all(ctx.db, "SELECT product_id, on_hand, manually_unavailable, hidden_channels, updated_at FROM inventory WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);
+      // Staff who can sign in on this branch's terminals with a PIN while offline.
+      out.staff = await all(
+        ctx.db,
+        `SELECT u.id, u.full_name, u.pin_hash, GROUP_CONCAT(rp.permission_code) AS permissions
+           FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN role_permissions rp ON rp.role_id = ur.role_id
+          WHERE u.tenant_id = ? AND u.status = 'active' AND u.pin_hash IS NOT NULL
+            AND (EXISTS (SELECT 1 FROM user_branch_assignments b WHERE b.user_id = u.id AND b.branch_id = ?)
+                 OR EXISTS (SELECT 1 FROM roles r WHERE r.id = ur.role_id AND r.system_role = 'owner'))
+          GROUP BY u.id`,
+        a.tenantId,
+        branchId,
+      );
+    }
+    return json(out);
+  });
+
+  r.get("/api/v1/sync/logs", async (req, ctx) => {
+    const a = requireTenant(ctx, "devices.manage");
+    const deviceId = new URL(req.url).searchParams.get("deviceId");
+    return json(await all(ctx.db, "SELECT * FROM sync_logs WHERE tenant_id = ? AND (? IS NULL OR device_id = ?) ORDER BY created_at DESC LIMIT 200", a.tenantId, deviceId, deviceId));
+  });
+}
