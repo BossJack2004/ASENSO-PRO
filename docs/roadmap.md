@@ -41,6 +41,10 @@ Status as of this commit. "API" means the server side exists and is tested unles
 
 **Phase 3: Next.js dashboards (done, needs first build).** `apps/web`. See [web-dashboards.md](web-dashboards.md). Left: report PDF export, richer charts, product images/variants editing, industry screens, provider billing.
 
-**Phase 4: hardening.** Load tests, R2 backup test, server-side feature checks, PO and transfer tests, receipt and attachment uploads, Queues instead of cron for integration jobs, retention jobs.
+**Added after phase 3 (done, see CHANGELOG 0.5.0 to 0.20.0).** Industry modules and 24 business types, sign-up wizard and trial, Google sign-in, Brevo email, HitPay payments, Business Builder and white label, staff access board, staff and payroll with My work, hourly pay and staff accounts, each business's own login page, owner dashboard with charts, expense tracker, price calculator, taxes page, and the public website.
+
+**Not built yet, planned.** Customer credit (palista) with reminders, public booking page, daily summary by email or chat, recipe costing, quotations, job tickets, memberships. BIR accreditation of the software and Permit to Use for clients, and tax filing with a CPA partner: the software prepares the numbers, and nothing is filed from it today.
+
+**Phase 4: hardening.** First real build of the web app and the Flutter app, then deployment. Review of SSS, PhilHealth, Pag-IBIG and tax tables by the tax partner. Replace the placeholder provider TIN, accreditation and PTU numbers on the website invoice. Load tests, R2 backup test, server-side feature checks, PO and transfer tests, receipt and attachment uploads, Queues instead of cron for integration jobs, retention jobs.
 
 **After official API access:** implement the GrabFood and foodpanda connectors using the checklists in `docs/integrations/`.

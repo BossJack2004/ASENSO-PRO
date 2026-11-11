@@ -2,6 +2,15 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.20.1 - 2026-11-11
+
+### Documentation
+- `docs/api.md`: endpoints for people and payroll, My work, shared-device PIN access, staff accounts and passwords, business login link and look, owner insights and taxes.
+- `docs/database.md`: migrations 0010 to 0013.
+- `docs/testing.md`: every test file with its count (core 37, API 66).
+- `README.md`: current status and counts, links to the three newer guides and the site README.
+- `docs/roadmap.md`: what was added after phase 3, what is planned and not built, and what phase 4 has to do.
+
 ## 0.20.0 - 2026-11-11
 
 ### Changed

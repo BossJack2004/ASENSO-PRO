@@ -8,11 +8,29 @@ npm run test -w @precodes/api  # end-to-end API
 
 The API suite runs the real Worker (`src/index.ts`) against an in-memory SQLite database loaded with the real migrations. `test/setup.ts` wraps `node:sqlite` with the D1 interface, and its `batch()` commits or rolls back as a unit like D1 does. No mocks of the API's own code.
 
-## Core suite: `packages/core/test/core.test.ts` (18 tests)
+## Core suites: `packages/core/test` (37 tests)
+
+`core.test.ts` (18), `payroll.test.ts` (10: SSS, PhilHealth, Pag-IBIG, withholding tax, DTR late and overtime, payslips for daily, monthly and hourly staff, 13th month), `tax.test.ts` (6: percentage tax, graduated, 8% and corporate income tax, BIR deadlines, quarter ranges, price calculator) and `slug.test.ts` (3: link names, reserved names, color contrast).
+
+### `core.test.ts`
 
 Money allocation and formatting; VAT split; SC full and shared portions; promo not stacking on SC; non-VAT business; weighed quantities; split payments and change; GCash reference and card rules; shift expected cash; ledger sign rules; recipe deduction; license signing, tampering and every evaluation mode; sync decisions and retry limit; external order status ordering and stock timing; document number format; shared fixtures in `packages/core/fixtures/cart-cases.json` still match the engine.
 
-## API suite: `apps/api/test/api.test.ts` (29 tests)
+## API suites: `apps/api/test` (66 tests)
+
+| File | Tests | Covers |
+|---|---|---|
+| `api.test.ts` | 30 | The PRD table below, plus owner insights matching the financial report and the tax overview |
+| `people.test.ts` | 12 | People and payroll permissions, profiles and pay privacy, schedules, clock in and out, DTR fixes, leave, offline punches, payroll run and release, holidays, PIN access on a shared tablet, hourly pay, temporary passwords and resets, business login link rules and the owner's look |
+| `platform.test.ts` | 8 | Provider settings, Brevo emails, Google sign-in, password reset, HitPay payments |
+| `industry.test.ts` | 7 | Tables, kitchen, appointments, batches, rooms |
+| `builder.test.ts` | 4 | Business Builder and feature gating |
+| `signup.test.ts` | 3 | Sign-up wizard, trial, license activation |
+| `access.test.ts` | 2 | Staff access board |
+
+Staff sign in through their business link in these tests (`slugOf` in `setup.ts`), because the main login refuses them.
+
+### `api.test.ts`
 
 Mapped to PRD section 33:
 
