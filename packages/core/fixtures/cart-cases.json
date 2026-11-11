@@ -1,0 +1,503 @@
+[
+  {
+    "name": "regular VAT sale",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 11200,
+          "quantity": 1
+        }
+      ]
+    },
+    "expected": {
+      "total": 11200,
+      "vatableSales": 10000,
+      "vatAmount": 1200,
+      "vatExemptSales": 0,
+      "scPwdDiscount": 0,
+      "scPwdVatRemoved": 0,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 11200,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "senior full line",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 11200,
+          "quantity": 1
+        }
+      ],
+      "scPwd": [
+        {
+          "type": "SC",
+          "idNumber": "SC-1",
+          "name": "A"
+        }
+      ]
+    },
+    "expected": {
+      "total": 8000,
+      "vatableSales": 0,
+      "vatAmount": 0,
+      "vatExemptSales": 8000,
+      "scPwdDiscount": 2000,
+      "scPwdVatRemoved": 1200,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 8000,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "senior share of a group platter",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 44800,
+          "quantity": 1
+        }
+      ],
+      "scPwd": [
+        {
+          "type": "SC",
+          "idNumber": "SC-1",
+          "name": "A",
+          "share": 0.25
+        }
+      ]
+    },
+    "expected": {
+      "total": 41600,
+      "vatableSales": 30000,
+      "vatAmount": 3600,
+      "vatExemptSales": 8000,
+      "scPwdDiscount": 2000,
+      "scPwdVatRemoved": 1200,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 41600,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "promo does not stack on PWD line",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 11200,
+          "quantity": 1
+        },
+        {
+          "lineId": "2",
+          "productId": "p2",
+          "name": "Item 2",
+          "unitPrice": 11200,
+          "quantity": 1
+        }
+      ],
+      "scPwd": [
+        {
+          "type": "PWD",
+          "idNumber": "P-1",
+          "name": "B",
+          "lineIds": [
+            "1"
+          ]
+        }
+      ],
+      "orderDiscount": {
+        "kind": "percent",
+        "bps": 1000
+      }
+    },
+    "expected": {
+      "total": 18080,
+      "vatableSales": 9000,
+      "vatAmount": 1080,
+      "vatExemptSales": 8000,
+      "scPwdDiscount": 2000,
+      "scPwdVatRemoved": 1200,
+      "orderDiscount": 1120,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 8000,
+          "orderDiscount": 0
+        },
+        {
+          "lineId": "2",
+          "net": 10080,
+          "orderDiscount": 1120
+        }
+      ]
+    }
+  },
+  {
+    "name": "non-VAT business",
+    "config": {
+      "vatRegistered": false,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 2500,
+          "quantity": 2
+        }
+      ]
+    },
+    "expected": {
+      "total": 5000,
+      "vatableSales": 0,
+      "vatAmount": 0,
+      "vatExemptSales": 0,
+      "scPwdDiscount": 0,
+      "scPwdVatRemoved": 0,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 5000,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "weighed rice",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 5400,
+          "quantity": 2.5
+        }
+      ]
+    },
+    "expected": {
+      "total": 13500,
+      "vatableSales": 12054,
+      "vatAmount": 1446,
+      "vatExemptSales": 0,
+      "scPwdDiscount": 0,
+      "scPwdVatRemoved": 0,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 13500,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "fixed order discount split by largest remainder",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 1000,
+          "quantity": 1
+        },
+        {
+          "lineId": "2",
+          "productId": "p2",
+          "name": "Item 2",
+          "unitPrice": 1000,
+          "quantity": 1
+        },
+        {
+          "lineId": "3",
+          "productId": "p3",
+          "name": "Item 3",
+          "unitPrice": 1000,
+          "quantity": 1
+        }
+      ],
+      "orderDiscount": {
+        "kind": "fixed",
+        "amount": 100
+      }
+    },
+    "expected": {
+      "total": 2900,
+      "vatableSales": 2589,
+      "vatAmount": 311,
+      "vatExemptSales": 0,
+      "scPwdDiscount": 0,
+      "scPwdVatRemoved": 0,
+      "orderDiscount": 100,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 966,
+          "orderDiscount": 34
+        },
+        {
+          "lineId": "2",
+          "net": 967,
+          "orderDiscount": 33
+        },
+        {
+          "lineId": "3",
+          "net": 967,
+          "orderDiscount": 33
+        }
+      ]
+    }
+  },
+  {
+    "name": "line percent and modifiers",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 9500,
+          "quantity": 3,
+          "modifierTotal": 1500,
+          "discount": {
+            "kind": "percent",
+            "bps": 1500
+          }
+        },
+        {
+          "lineId": "2",
+          "productId": "p2",
+          "name": "Item 2",
+          "unitPrice": 3999,
+          "quantity": 7
+        }
+      ]
+    },
+    "expected": {
+      "total": 56043,
+      "vatableSales": 50039,
+      "vatAmount": 6004,
+      "vatExemptSales": 0,
+      "scPwdDiscount": 0,
+      "scPwdVatRemoved": 0,
+      "orderDiscount": 0,
+      "lineDiscounts": 4950,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 28050,
+          "orderDiscount": 0
+        },
+        {
+          "lineId": "2",
+          "net": 27993,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "VAT-exempt item with senior",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 6000,
+          "quantity": 1,
+          "vatExempt": true
+        },
+        {
+          "lineId": "2",
+          "productId": "p2",
+          "name": "Item 2",
+          "unitPrice": 11200,
+          "quantity": 2
+        }
+      ],
+      "scPwd": [
+        {
+          "type": "SC",
+          "idNumber": "SC-9",
+          "name": "C",
+          "share": 0.5
+        }
+      ]
+    },
+    "expected": {
+      "total": 24600,
+      "vatableSales": 10000,
+      "vatAmount": 1200,
+      "vatExemptSales": 13400,
+      "scPwdDiscount": 2600,
+      "scPwdVatRemoved": 1200,
+      "orderDiscount": 0,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 5400,
+          "orderDiscount": 0
+        },
+        {
+          "lineId": "2",
+          "net": 19200,
+          "orderDiscount": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "odd centavos with half share",
+    "config": {
+      "vatRegistered": true,
+      "vatRateBps": 1200,
+      "scPwdDiscountBps": 2000,
+      "scPwdVatExempt": true
+    },
+    "input": {
+      "lines": [
+        {
+          "lineId": "1",
+          "productId": "p1",
+          "name": "Item 1",
+          "unitPrice": 3333,
+          "quantity": 3
+        },
+        {
+          "lineId": "2",
+          "productId": "p2",
+          "name": "Item 2",
+          "unitPrice": 17,
+          "quantity": 1
+        }
+      ],
+      "scPwd": [
+        {
+          "type": "SC",
+          "idNumber": "X",
+          "name": "D",
+          "share": 0.5
+        }
+      ],
+      "orderDiscount": {
+        "kind": "fixed",
+        "amount": 777
+      }
+    },
+    "expected": {
+      "total": 7807,
+      "vatableSales": 3777,
+      "vatAmount": 453,
+      "vatExemptSales": 3577,
+      "scPwdDiscount": 895,
+      "scPwdVatRemoved": 537,
+      "orderDiscount": 777,
+      "lineDiscounts": 0,
+      "lines": [
+        {
+          "lineId": "1",
+          "net": 7794,
+          "orderDiscount": 776
+        },
+        {
+          "lineId": "2",
+          "net": 13,
+          "orderDiscount": 1
+        }
+      ]
+    }
+  }
+]

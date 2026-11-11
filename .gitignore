@@ -7,3 +7,9 @@ dist/
 coverage/
 *.sqlite
 *.sqlite-journal
+# Flutter
+apps/pos/.dart_tool/
+apps/pos/build/
+apps/pos/.flutter-plugins
+apps/pos/.flutter-plugins-dependencies
+apps/pos/pubspec.lock

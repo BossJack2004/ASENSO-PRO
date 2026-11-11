@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
+import '../../core/rules.dart';
+import '../../sync/sync_service.dart';
+import 'history_screen.dart';
+import 'inventory_screen.dart';
+import 'pos_screen.dart';
+import 'products_screen.dart';
+import 'reports_screen.dart';
+import 'settings_screen.dart';
+import 'shift_screen.dart';
+
+class _Dest {
+  final String label;
+  final IconData icon;
+  final String? permission;
+  final Widget Function() build;
+  const _Dest(this.label, this.icon, this.permission, this.build);
+}
+
+final _all = <_Dest>[
+  _Dest('Sell', Icons.point_of_sale, 'pos.sell', () => const PosScreen()),
+  _Dest('Sales', Icons.receipt_long, null, () => const HistoryScreen()),
+  _Dest('Shift', Icons.payments_outlined, 'shifts.operate', () => const ShiftScreen()),
+  _Dest('Products', Icons.inventory_2_outlined, 'products.manage', () => const ProductsScreen()),
+  _Dest('Stock', Icons.warehouse_outlined, 'inventory.adjust', () => const InventoryScreen()),
+  _Dest('Reports', Icons.bar_chart, 'readings.x', () => const ReportsScreen()),
+  _Dest('Settings', Icons.settings_outlined, 'settings.manage', () => const SettingsScreen()),
+];
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final sync = context.watch<SyncService>();
+    final dests = _all.where((d) => d.permission == null || app.can(d.permission!)).toList();
+    if (index >= dests.length) index = 0;
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final lic = sync.license;
+
+    final body = Column(children: [
+      if (lic != null && lic.mode != LicenseMode.full)
+        MaterialBanner(
+          backgroundColor: lic.mode == LicenseMode.restricted ? Theme.of(context).colorScheme.errorContainer : null,
+          content: Text(lic.mode == LicenseMode.restricted ? 'Selling is paused: ${lic.reasons.join('; ')}. Your records are safe and still sync.' : lic.reasons.join('; ')),
+          actions: [TextButton(onPressed: sync.run, child: const Text('Connect now'))],
+        ),
+      Expanded(child: dests[index].build()),
+    ]);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(app.business!.name),
+        actions: [
+          _SyncChip(sync: sync),
+          const SizedBox(width: 8),
+          Center(child: Text(app.staff!.fullName)),
+          IconButton(tooltip: 'Lock', icon: const Icon(Icons.lock_outline), onPressed: app.signOut),
+        ],
+      ),
+      body: wide
+          ? Row(children: [
+              NavigationRail(
+                selectedIndex: index,
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: (i) => setState(() => index = i),
+                destinations: [for (final d in dests) NavigationRailDestination(icon: Icon(d.icon), label: Text(d.label))],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ])
+          : body,
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: (i) => setState(() => index = i),
+              destinations: [for (final d in dests) NavigationDestination(icon: Icon(d.icon), label: d.label)],
+            ),
+    );
+  }
+}
+
+class _SyncChip extends StatelessWidget {
+  const _SyncChip({required this.sync});
+  final SyncService sync;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = (sync.counts['pending'] ?? 0) + (sync.counts['failed'] ?? 0) + (sync.counts['syncing'] ?? 0);
+    final (label, icon) = switch (sync.state) {
+      SyncState.standalone => ('This device only', Icons.tablet_android),
+      SyncState.synced => ('Synced', Icons.cloud_done_outlined),
+      SyncState.pending => ('Pending $pending', Icons.cloud_upload_outlined),
+      SyncState.syncing => ('Syncing', Icons.sync),
+      SyncState.failed => ('Retrying $pending', Icons.cloud_off_outlined),
+      SyncState.attention => ('Needs attention', Icons.error_outline),
+    };
+    return ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: sync.state == SyncState.standalone ? null : sync.run);
+  }
+}

@@ -200,6 +200,37 @@ test("sync pull returns a snapshot then only changes", async () => {
   assert.equal(delta.data.products[0].name, "Ensaymada");
 });
 
+test("standalone tablet upgrade: local category, product, shift, sale and refund sync in one push", async () => {
+  const catId = crypto.randomUUID();
+  const prodId = crypto.randomUUID();
+  const shift = crypto.randomUUID();
+  const sale = crypto.randomUUID();
+  const item = crypto.randomUUID();
+  const docNumber = nextDoc();
+  const at = iso();
+  const ops = [
+    { idempotencyKey: `category:${catId}`, entity: "category", entityId: catId, createdAt: at, payload: { name: "Snacks" } },
+    { idempotencyKey: `product:${prodId}`, entity: "product", entityId: prodId, createdAt: at, payload: { name: "Chicharon", selling_price: 3500, category_id: catId, track_stock: false } },
+    { idempotencyKey: `shift-open:${shift}`, entity: "shift", entityId: shift, createdAt: at, payload: { action: "open", branchId: biz.branchId, openingCash: 50000, openedAt: at } },
+    {
+      idempotencyKey: `sale:${sale}`,
+      entity: "sale",
+      entityId: sale,
+      createdAt: at,
+      payload: { id: sale, branchId: biz.branchId, shiftId: shift, docNumber, channel: "takeout", localCreatedAt: at, lines: [{ lineId: "1", itemId: item, productId: prodId, unitPrice: 3500, quantity: 2 }], clientTotal: 7000, payments: [{ method: "cash", amount: 10000 }] },
+    },
+    { idempotencyKey: `refund:${sale}:1`, entity: "refund", entityId: crypto.randomUUID(), createdAt: at, payload: { saleId: sale, reason: "stale", method: "cash", returnToStock: false, items: [{ saleItemId: item, quantity: 1 }] } },
+  ];
+  const r = await call("POST", "/api/v1/sync/push", { deviceId, operations: ops }, T);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.results.map((x: any) => x.result), ["applied", "applied", "applied", "applied", "applied"], JSON.stringify(r.data.results));
+  const detail = await call("GET", `/api/v1/sales/${sale}`, undefined, T);
+  assert.equal(detail.data.items[0].id, item, "device item id kept");
+  assert.equal(detail.data.refunds[0].amount, 3500);
+  const close = await call("POST", `/api/v1/shifts/${shift}/close`, { actualCash: 50000 + 7000 - 3500 }, T);
+  assert.equal(close.data.discrepancy, 0);
+});
+
 let cashierToken = "";
 let managerId = "";
 
@@ -254,9 +285,10 @@ test("reports separate gross, discounts, refunds and net", async () => {
   const d = manilaToday();
   const fin = await call("GET", `/api/v1/reports/financial?from=${d}&to=${d}`, undefined, T);
   assert.equal(fin.status, 200);
-  assert.equal(fin.data.sales_after_discounts, 28700 + 11200);
-  assert.equal(fin.data.refunds, 9600);
-  assert.equal(fin.data.net_sales, 28700 + 11200 - 9600);
+  // includes the ₱70 standalone-upgrade sale and its ₱35 refund
+  assert.equal(fin.data.sales_after_discounts, 28700 + 11200 + 7000);
+  assert.equal(fin.data.refunds, 9600 + 3500);
+  assert.equal(fin.data.net_sales, 28700 + 11200 + 7000 - 9600 - 3500);
   assert.equal(fin.data.sc_pwd_discounts, 2000);
   const csv = await call("GET", `/api/v1/reports/sales-by-product?from=${d}&to=${d}&format=csv`, undefined, T);
   assert.match(csv.data, /^product_id,name,category,quantity,net_sales,cost/);
@@ -269,7 +301,7 @@ test("X-reading any time; Z-reading once per day with running grand total", asyn
   const z = await call("POST", "/api/v1/readings/z", { deviceId, businessDate: d }, T);
   assert.equal(z.status, 201, JSON.stringify(z.data));
   assert.equal(z.data.zCounter, 1);
-  assert.equal(z.data.grandTotalAfter, 28700 + 11200 - 9600);
+  assert.equal(z.data.grandTotalAfter, 28700 + 11200 + 7000 - 9600 - 3500);
   const z2 = await call("POST", "/api/v1/readings/z", { deviceId, businessDate: d }, T);
   assert.equal(z2.status, 409);
 });
