@@ -8,6 +8,8 @@ export interface Me {
   permissions: string[];
   isOwner: boolean;
   branches: "all" | string[];
+  /** True after the owner made the account or reset the password. */
+  mustChangePassword?: boolean;
 }
 
 export interface Branch {

@@ -2,6 +2,20 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.17.0 - 2026-11-11
+
+### Added
+- Pay per hour, and paid hours per day for every staff member. Payroll uses both: hourly staff are paid for the minutes worked, and overtime, late, undertime, leave and holiday pay use the hourly value. The form previews the rate per hour, per day, per overtime hour and per cutoff.
+- Owners and managers make staff accounts without typing a password. AsensoPro makes a temporary one, emails the person their name, role, branch and sign-in details (new `staff_invite` template), and shows it once to the owner.
+- Reset password for a staff member (`POST /api/v1/users/:id/password`): signs them out everywhere and emails a temporary password (`staff_password` template). Managers cannot reset other managers. Nobody can reset the owner.
+- Change your own password (`POST /api/v1/me/password`) on My account.
+- Anyone signed in with a temporary password must choose their own first (`mustChangePassword` on `/auth/me`).
+- Migration 0011: `hourly` rate type, `employee_profiles.hours_per_day`, `users.must_change_password`.
+- Tests: core 28, API 64.
+
+### Fixed
+- On phones, the bottom tab bar no longer covers forms that open as a sheet. Sheets render at the top of the page, and their buttons stay at the bottom of the screen.
+
 ## 0.16.0 - 2026-11-11
 
 ### Added

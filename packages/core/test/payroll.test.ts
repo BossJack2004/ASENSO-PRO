@@ -78,3 +78,17 @@ test("13th month and date helpers", () => {
   assert.equal(thirteenthMonth(P(120000)), P(10000));
   assert.deepEqual(dateRange("2026-02-27", "2026-03-02"), ["2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
 });
+
+test("hourly staff are paid for the hours they worked, with OT at 125%", () => {
+  const s = computePayslip({ rateType: "hourly", rate: 8000, hoursPerDay: 8, regularMin: 80 * 60, schedule: "semi_monthly", daysWorked: 10, daysAbsent: 0, paidLeaveDays: 1, regularHolidaysUnworked: 0, regularHolidaysWorked: 0, specialDaysWorked: 0, lateMin: 30, undertimeMin: 0, overtimeMin: 120, nightMin: 0, skipContributions: true });
+  assert.equal(s.dailyRate, 64000);
+  assert.equal(s.hourlyRate, 8000);
+  // 80 h x 80 + 1 leave day x 640 + 2 h OT x 80 x 1.25 = 6400 + 640 + 200
+  assert.equal(s.gross, 640000 + 64000 + 20000);
+  assert.ok(!s.earnings.some((l) => l.label.startsWith("Late")));
+});
+
+test("a shorter working day changes the hourly value of a daily rate", () => {
+  const s = computePayslip({ rateType: "daily", rate: 60000, hoursPerDay: 6, schedule: "semi_monthly", daysWorked: 1, daysAbsent: 0, paidLeaveDays: 0, regularHolidaysUnworked: 0, regularHolidaysWorked: 0, specialDaysWorked: 0, lateMin: 0, undertimeMin: 0, overtimeMin: 60, nightMin: 0, skipContributions: true });
+  assert.equal(s.hourlyRate, 10000);
+});

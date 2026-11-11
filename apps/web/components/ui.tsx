@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 import { createContext, useCallback, useContext, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -173,8 +175,10 @@ export function Table<T extends Record<string, any>>({ rows, columns, onRowClick
 }
 
 export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  // Portalled to <body> so page animations (which create a stacking context)
+  // never put the phone tab bar on top of the sheet.
+  return createPortal(
     <div className="ap-fade fixed inset-0 z-50 flex items-end justify-center bg-navy/40 backdrop-blur-[2px] md:items-center md:p-4" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="ap-sheet max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl md:rounded-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
@@ -184,9 +188,10 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
           </button>
         </header>
         <div className="space-y-3 p-4">{children}</div>
-        {footer && <footer className="flex justify-end gap-2 border-t border-stone-200 px-4 py-3">{footer}</footer>}
+        {footer && <footer className="sticky bottom-0 flex justify-end gap-2 border-t border-stone-200 bg-white px-4 py-3">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

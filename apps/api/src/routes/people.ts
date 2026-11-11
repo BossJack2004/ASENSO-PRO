@@ -21,6 +21,11 @@ const date = (o: Record<string, unknown>, k: string, optional = false) => {
   if (s !== undefined && !DATE.test(s)) throw badRequest(`${k} must be YYYY-MM-DD`);
   return s;
 };
+const hoursPerDay = (o: Record<string, unknown>) => {
+  const h = v.num(o, "hoursPerDay", { positive: true });
+  if (h > 16 || Math.round(h * 4) !== h * 4) throw badRequest("hoursPerDay must be up to 16, in quarter hours");
+  return h;
+};
 const range = (req: Request, days = 15) => {
   const u = new URL(req.url).searchParams;
   const to = u.get("to") ?? manilaDate();
@@ -293,7 +298,7 @@ export function registerPeopleRoutes(r: Router<Ctx>) {
       a.tenantId,
       ...ids,
     );
-    return json(rows.map((r) => ({ ...r, id: r.id ?? r.user_id, user_id: undefined, rate: showPay ? r.rate : undefined, allowance: showPay ? r.allowance : undefined })));
+    return json(rows.map((r) => ({ ...r, id: r.id ?? r.user_id, user_id: undefined, rate: showPay ? r.rate : undefined, hours_per_day: showPay ? r.hours_per_day : undefined, allowance: showPay ? r.allowance : undefined })));
   });
 
   r.put("/api/v1/people/:userId/profile", async (req, ctx, p) => {
@@ -301,7 +306,7 @@ export function registerPeopleRoutes(r: Router<Ctx>) {
     await staffInScope(ctx, a, p.userId);
     const b = await readJson(req);
     const cur = await first<any>(ctx.db, "SELECT * FROM employee_profiles WHERE user_id = ?", p.userId);
-    const payFields = ["rateType", "rate", "daysPerYear", "paySchedule", "allowance"];
+    const payFields = ["rateType", "rate", "hoursPerDay", "daysPerYear", "paySchedule", "allowance"];
     if (payFields.some((k) => b[k] !== undefined) && !a.permissions.has("payroll.manage")) throw forbidden("only payroll staff can change pay");
     const branchId = v.str(b, "branchId", { optional: true, max: 100 }) ?? cur?.branch_id ?? null;
     if (branchId) {
@@ -314,8 +319,9 @@ export function registerPeopleRoutes(r: Router<Ctx>) {
       employee_no: s("employeeNo", "employee_no", 30),
       position: s("position", "position", 80),
       employment_type: b.employmentType !== undefined ? v.oneOf(b, "employmentType", ["regular", "probationary", "contractual", "part_time", "project"] as const) : (cur?.employment_type ?? "regular"),
-      rate_type: b.rateType !== undefined ? v.oneOf(b, "rateType", ["daily", "monthly"] as const) : (cur?.rate_type ?? "daily"),
+      rate_type: b.rateType !== undefined ? v.oneOf(b, "rateType", ["hourly", "daily", "monthly"] as const) : (cur?.rate_type ?? "daily"),
       rate: b.rate !== undefined ? v.int(b, "rate", { min: 0, max: 10_000_000_00 }) : (cur?.rate ?? 0),
+      hours_per_day: b.hoursPerDay !== undefined ? hoursPerDay(b) : (cur?.hours_per_day ?? 8),
       days_per_year: b.daysPerYear !== undefined ? v.int(b, "daysPerYear", { min: 200, max: 365 }) : (cur?.days_per_year ?? 261),
       pay_schedule: b.paySchedule !== undefined ? v.oneOf(b, "paySchedule", ["semi_monthly", "monthly", "weekly"] as const) : (cur?.pay_schedule ?? "semi_monthly"),
       allowance: b.allowance !== undefined ? v.int(b, "allowance", { min: 0 }) : (cur?.allowance ?? 0),
@@ -618,6 +624,9 @@ export function registerPeopleRoutes(r: Router<Ctx>) {
         rate: s.rate,
         schedule: schedule as PaySchedule,
         daysPerYear: s.days_per_year,
+        hoursPerDay: s.hours_per_day,
+        // Hourly staff: every minute worked, minus overtime, which is paid only when approved.
+        regularMin: Math.max(0, t.workedMin - days.reduce((x, d) => x + d.dtr.overtimeMin, 0)),
         daysWorked: days.filter((d) => isWorked(d) && !d.holiday).length,
         daysAbsent: t.absent,
         paidLeaveDays: days.filter((d) => d.status === "leave" && d.leave?.paid).length,
@@ -651,7 +660,7 @@ export function registerPeopleRoutes(r: Router<Ctx>) {
           slip.gross,
           slip.totalDeductions,
           slip.net,
-          JSON.stringify({ ...slip, attendance: t, rateType: s.rate_type, rate: s.rate }),
+          JSON.stringify({ ...slip, attendance: t, rateType: s.rate_type, rate: s.rate, hoursPerDay: s.hours_per_day }),
           JSON.stringify({ advances: advances.map((c) => ({ id: c.id, amount: Math.min(c.per_period, c.balance) })) }),
         ),
       );

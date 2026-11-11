@@ -2,7 +2,8 @@ import { clearModuleCache } from "../modules-gate.js";
 import { isPermission, OWNER_ONLY } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
-import { hashPassword } from "../crypto.js";
+import { hashPassword, verifyPassword } from "../crypto.js";
+import { emailConfigured, sendEmail, sendLater } from "../email.js";
 import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt, type Auth } from "../context.js";
 import { currentLicense } from "./licensing.js";
 
@@ -200,9 +201,14 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const id = uuid();
     const now = nowIso();
     const email = v.email(b, "email");
+    const fullName = v.str(b, "fullName", { max: 120 });
+    // With no password given, the API makes a temporary one and the person
+    // chooses their own at the first sign-in.
+    const given = v.str(b, "password", { optional: true, min: 8, max: 200 });
+    const password = given ?? tempPassword();
     try {
       await ctx.db.batch([
-        stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, pin_hash, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", id, a.tenantId, email, v.str(b, "fullName", { max: 120 }), await hashPassword(v.str(b, "password", { min: 8 })), pin ? await hashPassword(pin) : null, now, now),
+        stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, pin_hash, must_change_password, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)", id, a.tenantId, email, fullName, await hashPassword(password), pin ? await hashPassword(pin) : null, given ? 0 : 1, now, now),
         stmt(ctx.db, "INSERT INTO user_roles (user_id, role_id) VALUES (?,?)", id, roleId),
         ...branchIds.map((bid) => stmt(ctx.db, "INSERT INTO user_branch_assignments (user_id, branch_id, tenant_id) VALUES (?,?,?)", id, bid, a.tenantId)),
         auditStmt(ctx, "user.created", { type: "user", id, after: { email, roleId, branchIds } }),
@@ -211,7 +217,13 @@ export function registerOrgRoutes(r: Router<Ctx>) {
       if (isUniqueViolation(e)) throw conflict("a user with this email already exists");
       throw e;
     }
-    return json({ id, email }, 201);
+    const send = v.bool(b, "sendEmail", true) && (await emailConfigured(ctx));
+    if (send) {
+      const info = await inviteInfo(ctx, a, id, roleId);
+      await sendLater(ctx, sendEmail(ctx, { to: email, toName: fullName, tenantId: a.tenantId, template: "staff_invite", data: { name: fullName, email, tempPassword: password, ...info } }));
+    }
+    // The temporary password is shown once to the owner, so they can also hand it over in person.
+    return json({ id, email, tempPassword: given ? undefined : password, emailed: send }, 201);
   });
 
   /**
@@ -272,6 +284,76 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     await ctx.db.batch(stmts);
     return json({ ok: true });
   });
+}
+
+/**
+ * Sets a new password for a staff member, emails it, and signs them out
+ * everywhere. They choose their own at the next sign-in.
+ */
+export function registerStaffPasswordRoutes(r: Router<Ctx>): void {
+  r.post("/api/v1/users/:id/password", async (req, ctx, p) => {
+    const a = requireTenant(ctx, "employees.manage");
+    const target = await first<{ id: string; email: string; full_name: string }>(ctx.db, "SELECT id, email, full_name FROM users WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
+    if (!target) throw notFound("user");
+    if (p.id === a.userId) throw badRequest("change your own password under My account");
+    const isTargetOwner = await first(ctx.db, "SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? AND r.system_role = 'owner'", p.id);
+    if (isTargetOwner) throw forbidden("the owner changes their own password");
+    if (!a.isOwner) {
+      const shared = await first(ctx.db, `SELECT 1 FROM user_branch_assignments WHERE user_id = ? AND ${branchFilter(a).sql}`, p.id, ...branchFilter(a).params);
+      if (!shared) throw forbidden("this employee is not in your branch");
+      const isManager = await first(ctx.db, "SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? AND r.system_role = 'branch_manager'", p.id);
+      if (isManager) throw forbidden("only the owner can reset a manager's password");
+    }
+    const b = await readJson(req);
+    const given = v.str(b, "password", { optional: true, min: 8, max: 200 });
+    const password = given ?? tempPassword();
+    const now = nowIso();
+    await ctx.db.batch([
+      stmt(ctx.db, "UPDATE users SET password_hash = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?", await hashPassword(password), now, p.id),
+      stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", now, p.id),
+      auditStmt(ctx, "user.password_set", { type: "user", id: p.id }),
+    ]);
+    const send = v.bool(b, "sendEmail", true) && (await emailConfigured(ctx));
+    if (send) {
+      const info = await inviteInfo(ctx, a, p.id, null);
+      await sendLater(ctx, sendEmail(ctx, { to: target.email, toName: target.full_name, tenantId: a.tenantId, template: "staff_password", data: { name: target.full_name, email: target.email, tempPassword: password, business: info.business, by: info.by } }));
+    }
+    return json({ tempPassword: given ? undefined : password, emailed: send });
+  });
+
+  /** Anyone signed in changes their own password. Other sessions are signed out. */
+  r.post("/api/v1/me/password", async (req, ctx) => {
+    const a = requireTenant(ctx);
+    const b = await readJson(req);
+    const u = await first<{ password_hash: string }>(ctx.db, "SELECT password_hash FROM users WHERE id = ?", a.userId);
+    if (!u || !(await verifyPassword(v.str(b, "currentPassword", { max: 200 }), u.password_hash))) throw badRequest("current password is incorrect");
+    const next = v.str(b, "newPassword", { min: 8, max: 200 });
+    if (await verifyPassword(next, u.password_hash)) throw badRequest("choose a password different from the current one");
+    const now = nowIso();
+    await ctx.db.batch([
+      stmt(ctx.db, "UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?", await hashPassword(next), now, a.userId),
+      stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL", now, a.userId, a.sessionId),
+      auditStmt(ctx, "user.password_changed", { type: "user", id: a.userId }),
+    ]);
+    return json({ ok: true });
+  });
+}
+
+/** Easy to read out loud or type on a phone: two words and four digits. */
+function tempPassword(): string {
+  const words = ["Mangga", "Saging", "Bayabas", "Kalamansi", "Niyog", "Papaya", "Ube", "Pandan", "Kasoy", "Sampalok", "Atis", "Lansones"];
+  const n = crypto.getRandomValues(new Uint32Array(3));
+  return `${words[n[0] % words.length]}-${String(1000 + (n[1] % 9000))}-${words[n[2] % words.length].toLowerCase()}`;
+}
+
+async function inviteInfo(ctx: Ctx, a: Auth & { tenantId: string }, userId: string, roleId: string | null) {
+  const [biz, by, role, branches] = await Promise.all([
+    first<{ name: string }>(ctx.db, "SELECT name FROM businesses WHERE tenant_id = ?", a.tenantId),
+    first<{ full_name: string }>(ctx.db, "SELECT full_name FROM users WHERE id = ?", a.userId),
+    roleId ? first<{ name: string }>(ctx.db, "SELECT name FROM roles WHERE id = ?", roleId) : first<{ name: string }>(ctx.db, "SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?", userId),
+    all<{ name: string }>(ctx.db, "SELECT b.name FROM user_branch_assignments ub JOIN branches b ON b.id = ub.branch_id WHERE ub.user_id = ?", userId),
+  ]);
+  return { business: biz?.name ?? "your workplace", by: by?.full_name ?? "Your employer", role: role?.name ?? "Staff", branches: branches.map((x) => x.name).join(", ") || "Main" };
 }
 
 async function accessTarget(ctx: Ctx, a: Auth & { tenantId: string }, userId: string) {

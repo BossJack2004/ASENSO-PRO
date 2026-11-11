@@ -165,3 +165,38 @@ test("shared tablet: staff open their own work with their PIN, and only /me rout
   const mine = await call("GET", "/api/v1/me/work", undefined, cashier.token);
   assert.ok(mine.data.requests.some((r: any) => r.id === leave.data.id));
 });
+
+test("hourly rate with hours per day flows into payroll", async () => {
+  const s = await call("POST", "/api/v1/users", { email: "hourly@people.ph", fullName: "Oras Lang", roleId: role("cashier"), branchIds: [branchId], pin: "4321", sendEmail: false }, T);
+  assert.equal(s.status, 201, JSON.stringify(s.data));
+  assert.equal((await call("PUT", `/api/v1/people/${s.data.id}/profile`, { rateType: "hourly", rate: 8000, hoursPerDay: 7.5, paySchedule: "weekly" }, T)).status, 200);
+  assert.equal((await call("PUT", `/api/v1/people/${s.data.id}/profile`, { hoursPerDay: 7.3 }, T)).status, 400);
+  const list = await call("GET", "/api/v1/people", undefined, T);
+  const p = list.data.find((x: any) => x.id === s.data.id);
+  assert.equal(p.rate_type, "hourly");
+  assert.equal(p.hours_per_day, 7.5);
+});
+
+test("owner makes an account with a temporary password; staff must change it; owner can reset it", async () => {
+  const c = await call("POST", "/api/v1/users", { email: "temp@people.ph", fullName: "Temp Staff", roleId: role("cashier"), branchIds: [branchId] }, T);
+  assert.equal(c.status, 201, JSON.stringify(c.data));
+  const temp = c.data.tempPassword as string;
+  assert.match(temp, /^[A-Z][a-z]+-\d{4}-[a-z]+$/);
+  const l = await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: temp });
+  assert.equal(l.status, 200);
+  const S = l.data.accessToken as string;
+  assert.equal((await call("GET", "/api/v1/auth/me", undefined, S)).data.mustChangePassword, true);
+  // Staff see their own work without any extra access.
+  assert.equal((await call("GET", "/api/v1/me/work", undefined, S)).status, 200);
+  assert.equal((await call("POST", "/api/v1/me/password", { currentPassword: "wrong-one-1", newPassword: "my-own-pass-1" }, S)).status, 400);
+  assert.equal((await call("POST", "/api/v1/me/password", { currentPassword: temp, newPassword: "my-own-pass-1" }, S)).status, 200);
+  assert.equal((await call("GET", "/api/v1/auth/me", undefined, S)).data.mustChangePassword, false);
+  // A cashier cannot reset anyone; the owner can, and that signs the person out.
+  assert.equal((await call("POST", `/api/v1/users/${manager.id}/password`, {}, cashier.token)).status, 403);
+  const reset = await call("POST", `/api/v1/users/${c.data.id}/password`, {}, T);
+  assert.equal(reset.status, 200);
+  assert.equal((await call("GET", "/api/v1/auth/me", undefined, S)).status, 401);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "temp@people.ph", password: reset.data.tempPassword })).status, 200);
+  // A manager cannot reset another manager.
+  assert.equal((await call("POST", `/api/v1/users/${manager.id}/password`, {}, manager.token)).status, 400);
+});
