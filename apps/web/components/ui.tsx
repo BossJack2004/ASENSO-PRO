@@ -38,10 +38,10 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-lg border border-stone-200 bg-white", className)}>
+    <section className={cx("rounded-xl border border-stone-200 bg-white", className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
-          {title && <h2 className="text-sm font-semibold text-stone-800">{title}</h2>}
+          {title && <h2 className="font-semibold text-navy">{title}</h2>}
           <div className="flex gap-2">{actions}</div>
         </header>
       )}
@@ -50,11 +50,19 @@ export function Card({ title, actions, children, className }: { title?: string; 
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
+export function Stat({ label, value, note, href }: { label: string; value: ReactNode; note?: string; href?: string }) {
+  const body = (
+    <>
+      <div className="text-sm text-stone-500">{label}</div>
+      <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-navy">{value}</div>
+      {note && <div className="mt-1 text-xs text-stone-500">{note}</div>}
+    </>
+  );
+  if (href) return <a href={href} className="block rounded-xl border border-stone-200 bg-white p-4 hover:border-emerald-700">{body}</a>;
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-4">
-      <div className="text-xs uppercase tracking-wide text-stone-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-stone-900">{value}</div>
+    <div className="rounded-xl border border-stone-200 bg-white p-4">
+      <div className="text-sm text-stone-500">{label}</div>
+      <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-navy">{value}</div>
       {note && <div className="mt-1 text-xs text-stone-500">{note}</div>}
     </div>
   );
@@ -87,7 +95,7 @@ export function Table<T extends Record<string, any>>({ rows, columns, onRowClick
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+          <tr className="border-b border-stone-200 text-left text-xs text-stone-500">
             {columns.map((c) => (
               <th key={c.key} className={cx("px-2 py-2 font-medium", c.align === "right" && "text-right")}>
                 {c.header}
@@ -133,7 +141,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-stone-900">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-navy">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-stone-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

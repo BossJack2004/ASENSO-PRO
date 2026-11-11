@@ -542,6 +542,14 @@ test("provider admin must enrol 2FA, sees no sales data, and controls licenses",
   const ov = await call("GET", "/api/v1/provider/overview", undefined, P);
   assert.equal(ov.status, 200);
   assert.equal(ov.data.businesses_total, 3); // main test business, isolation test, photo test
+  assert.equal(ov.data.trials_active, 3);
+  assert.equal(ov.data.signups_7d, 3);
+  assert.equal(ov.data.recent_signups.length, 3);
+  assert.ok(ov.data.by_type.length >= 1);
+  assert.ok(!("total_sales" in ov.data), "overview carries no sales figures");
+  const biz = await call("GET", "/api/v1/provider/businesses", undefined, P);
+  assert.equal(biz.data[0].plan_code, "trial");
+  assert.ok(biz.data[0].license_id);
   assert.equal((await call("GET", "/api/v1/sales", undefined, P)).status, 403, "provider cannot read tenant sales");
 
   const plans = await call("GET", "/api/v1/provider/plans", undefined, P);

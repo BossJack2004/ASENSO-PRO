@@ -46,7 +46,7 @@ Business (`app/(business)`):
 
 | Route | Purpose | API |
 |---|---|---|
-| `/` | Today's sales, net, estimated profit, plan usage; 7-day chart; branch comparison; new delivery orders; shifts waiting for approval | reports, licenses, integrations/orders, shifts |
+| `/` | Greeting with the owner's first name and an Open the sell screen button; trial banner; setup checklist for the business type until every step is done; today's sales, net, estimated profit, plan; 7-day chart; branch comparison; new delivery orders; shifts waiting for approval. Cashiers are sent to `/pos` instead. | onboarding, businesses, reports, licenses, integrations/orders, shifts |
 | `/pos` | Web POS: product grid with photos, size and add-on picker, search/scan, SC/PWD with group share, split payments, change. Registers the browser as a terminal once. | devices, pos/doc-number, sales |
 | `/sales`, `/sales/[id]` | Sales by Manila date; detail with items, totals, VAT split, payments (manual vs confirmed), discounts; refund and void | sales |
 | `/orders` | Unified GrabFood/foodpanda inbox, refreshes every 20 s; accept, reject with reason, preparing, ready, dispatched, completed; test orders labelled | integrations/orders |
@@ -61,16 +61,34 @@ Business (`app/(business)`):
 | `/staff` | Staff with role, branches, terminal PIN; enable/disable; custom roles with a permission editor (owner-only permissions locked for others) | users, roles |
 | `/branches` | Branches with plan limits; terminals with last seen, version, revoke | branches, devices, licenses |
 | `/integrations` | Connect GrabFood/foodpanda (mock, sandbox, production), deduction timing, auto-accept, store and menu mapping, unmapped counts, test orders, jobs with retry, logs, disconnect | integrations |
-| `/subscription` | Plan, license status, expiry, grace periods, usage | licenses, subscriptions |
-| `/settings` | Business and receipt details, VAT and SC/PWD settings, deployment mode, industry modules | businesses |
+| `/subscription` | Trial or plan status, days left, end date, usage; owners enter a license key here | onboarding, licenses, subscriptions |
+| `/settings` | Business and receipt details, website, VAT and SC/PWD settings, deployment mode, industry modules | businesses |
 | `/audit` | Audit log with before/after | audit-logs |
 | `/downloads` | Latest versions, guides, release notes | app/versions |
 | `/support` | Tickets; time-limited diagnostics access for Precodes | support |
 | `/account` | Two-factor setup | auth/2fa |
 
-Provider (`app/provider`): overview, businesses (suspend/reactivate with reason), licenses (generate, suspend, reactivate, extend, change plan, set limits, revoke), plans, devices (revoke/reauthorize), integrations and sync monitoring, support tickets (diagnostics only during a granted window), staff and app versions, provider audit log.
+Provider (`app/provider`):
 
-Public: `/login` (with authenticator code when needed), `/register` (business sign-up, trial or license key).
+- **Overview** (`/provider`): paying businesses, businesses on trial, monthly recurring revenue, sign-ups in 7 and 30 days; trials that end in the next 7 days or ended in the last 7, with owner contact details and an Extend 7 days button; latest sign-ups with their website; businesses by type; system health (failed webhooks, failed integration jobs, sync errors in 24 hours, open tickets). No sales or customer figures appear here.
+- **Businesses** (`/provider/businesses`): filters for All, Paying, On trial, Trial or plan ended, Suspended, plus search. Clicking a row opens contact details, address, website, license and size, with Extend 7 or 30 days and Suspend or Reactivate (reason required).
+
+Other provider pages: licenses (generate, suspend, reactivate, extend, change plan, set limits, revoke), plans, devices (revoke/reauthorize), integrations and sync monitoring, support tickets (diagnostics only during a granted window), staff and app versions, provider audit log.
+
+Public: `/login` (split layout; authenticator code when needed), `/register` (four-step sign-up: role, business type, details and website, owner account).
+
+## Look and feel
+
+The app uses the same palette and typeface as asensopro.com, set in `app/globals.css` and `app/layout.tsx`:
+
+| Token | Value | Use |
+|---|---|---|
+| `navy` | #14233C | Sidebar, headings, login panel |
+| `emerald-800` | #1F7A4D | Buttons and links. The Tailwind emerald scale is remapped to the brand green. |
+| `mango` | #F6C343 | User initials badge |
+| Font | Bricolage Grotesque via `next/font/google` | All text |
+
+The sidebar shows the signed-in user's name and role (Owner, Manager, Cashier or Precodes admin). Labels use sentence case.
 
 ## Web POS limits
 

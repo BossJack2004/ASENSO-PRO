@@ -27,11 +27,30 @@ export function registerProviderRoutes(r: Router<Ctx>) {
         (SELECT COUNT(*) FROM integration_webhooks WHERE status IN ('failed','dead_letter')) AS failed_webhooks,
         (SELECT COUNT(*) FROM integration_jobs WHERE status IN ('failed','dead_letter')) AS failed_integration_jobs,
         (SELECT COUNT(*) FROM sync_logs WHERE level = 'error' AND created_at > ?2) AS sync_errors_24h,
-        (SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','in_progress')) AS open_tickets`,
+        (SELECT COUNT(*) FROM support_tickets WHERE status IN ('open','in_progress')) AS open_tickets,
+        (SELECT COUNT(*) FROM subscriptions WHERE status = 'trial' AND current_period_end >= ?1) AS trials_active,
+        (SELECT COUNT(DISTINCT s.tenant_id) FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id WHERE s.status = 'active' AND p.code <> 'trial') AS paying_businesses,
+        (SELECT COUNT(*) FROM businesses WHERE created_at > ?3) AS signups_7d,
+        (SELECT COUNT(*) FROM businesses WHERE created_at > ?4) AS signups_30d`,
       nowIso(),
       new Date(Date.now() - 86_400_000).toISOString(),
+      new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      new Date(Date.now() - 30 * 86_400_000).toISOString(),
     );
-    return json(row);
+    // Trials that end in the next 7 days or ended in the last 7: the people to call this week.
+    const trialsEnding = await all(
+      ctx.db,
+      `SELECT b.tenant_id, b.name, b.owner_name, b.email, b.contact_number, b.business_type, l.id AS license_id, l.expires_at
+         FROM license_keys l JOIN subscription_plans p ON p.id = l.plan_id JOIN businesses b ON b.tenant_id = l.tenant_id
+        WHERE p.code = 'trial' AND l.status IN ('active','expired') AND l.expires_at BETWEEN ?1 AND ?2
+          AND NOT EXISTS (SELECT 1 FROM license_keys x JOIN subscription_plans xp ON xp.id = x.plan_id WHERE x.tenant_id = l.tenant_id AND xp.code <> 'trial' AND x.status = 'active')
+        ORDER BY l.expires_at LIMIT 50`,
+      new Date(Date.now() - 7 * 86_400_000).toISOString(),
+      new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    );
+    const recent = await all(ctx.db, "SELECT tenant_id, name, owner_name, business_type, website, created_at FROM businesses ORDER BY created_at DESC LIMIT 8");
+    const byType = await all(ctx.db, "SELECT business_type, COUNT(*) AS n FROM businesses GROUP BY business_type ORDER BY n DESC");
+    return json({ ...row, trials_ending: trialsEnding, recent_signups: recent, by_type: byType });
   });
 
   r.get("/api/v1/provider/businesses", async (req, ctx) => {
@@ -40,10 +59,13 @@ export function registerProviderRoutes(r: Router<Ctx>) {
     return json(
       await all(
         ctx.db,
-        `SELECT t.id AS tenant_id, t.status, b.name, b.owner_name, b.email, b.business_type, b.deployment_mode, b.created_at,
+        `SELECT t.id AS tenant_id, t.status, b.name, b.owner_name, b.email, b.contact_number, b.website, b.address, b.business_type, b.deployment_mode, b.created_at,
+                (SELECT p.code FROM license_keys l JOIN subscription_plans p ON p.id = l.plan_id WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS plan_code,
+                (SELECT l.expires_at FROM license_keys l WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS license_expires_at,
+                (SELECT l.id FROM license_keys l WHERE l.tenant_id = t.id ORDER BY (l.status = 'active') DESC, l.updated_at DESC LIMIT 1) AS license_id,
                 (SELECT COUNT(*) FROM branches WHERE tenant_id = t.id AND archived_at IS NULL) AS branches,
                 (SELECT COUNT(*) FROM registered_devices WHERE tenant_id = t.id AND status = 'active') AS terminals,
-                (SELECT status FROM license_keys WHERE tenant_id = t.id ORDER BY updated_at DESC LIMIT 1) AS license_status
+                (SELECT status FROM license_keys WHERE tenant_id = t.id ORDER BY (status = 'active') DESC, updated_at DESC LIMIT 1) AS license_status
            FROM tenants t JOIN businesses b ON b.tenant_id = t.id
           WHERE (?1 IS NULL OR b.name LIKE '%' || ?1 || '%' OR b.email LIKE '%' || ?1 || '%')
           ORDER BY b.created_at DESC LIMIT 200`,

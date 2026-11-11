@@ -50,17 +50,33 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
-      <div className="w-full max-w-sm rounded-lg border border-stone-200 bg-white p-6">
-        <h1 className="mb-1 text-xl font-semibold text-emerald-900">AsensoPro</h1>
-        <p className="mb-3 text-xs text-stone-500">by Precodes IT Solutions</p>
-        <p className="mb-6 text-sm text-stone-600">Sign in to your business or Precodes account.</p>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
-        <p className="mt-6 text-sm text-stone-600">
-          New business? <Link href="/register" className="text-emerald-800 underline">Start a 14-day free trial</Link>
-        </p>
+    <div className="grid min-h-screen md:grid-cols-[1fr_480px]">
+      <div className="hidden flex-col justify-between bg-navy p-12 text-white md:flex">
+        <div>
+          <div className="text-2xl font-extrabold tracking-tight">AsensoPro</div>
+          <div className="text-sm text-white/60">by Precodes IT Solutions</div>
+        </div>
+        <div className="max-w-md">
+          <p className="text-4xl font-bold leading-tight tracking-tight">Your sales, stock and staff, from the counter or from home.</p>
+          <p className="mt-4 text-white/70">Owners and managers see reports for every branch. Cashiers go straight to the sell screen. Precodes staff manage licenses and support.</p>
+        </div>
+        <a href="https://asensopro.com" className="text-sm text-white/60 hover:text-white">asensopro.com</a>
+      </div>
+      <div className="flex items-center justify-center bg-white p-6">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 md:hidden">
+            <div className="text-2xl font-extrabold tracking-tight text-navy">AsensoPro</div>
+            <div className="text-sm text-stone-500">by Precodes IT Solutions</div>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-navy">Sign in</h1>
+          <p className="mb-6 mt-1 text-sm text-stone-600">Use the email and password from your owner or from Precodes.</p>
+          <Suspense>
+            <LoginForm />
+          </Suspense>
+          <p className="mt-8 text-sm text-stone-600">
+            New business? <Link href="/register" className="font-medium text-emerald-800 underline">Start a 14-day free trial</Link>
+          </p>
+        </div>
       </div>
     </div>
   );

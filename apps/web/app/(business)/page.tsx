@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 
 /** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
 export default function Overview() {
-  const { branchId, branches, can } = useMe();
+  const { me, branchId, branches, can } = useMe();
   const router = useRouter();
   const biz = useApi("/businesses/me");
   // Cashiers land on the sell screen; owners and managers see this overview.
@@ -34,20 +34,20 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Overview" description={`Today, ${today} (Manila time)${branchId ? ` · ${branchName(branchId)}` : ""}`} />
+      <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description={`${biz.data?.name ?? ""}${branchId ? `, ${branchName(branchId)}` : ""}. Figures are for today, ${today}, Manila time.`} actions={can("pos.sell") ? <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">Open the sell screen</Link> : undefined} />
       {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
         {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}
         {fin.data && <Stat label="Estimated profit today" value={peso(fin.data.estimated_profit)} note="Net of VAT, cost of goods and expenses" />}
-        {lic.data && <Stat label="Plan" value={lic.data.plan_code} note={`${lic.data.usage.terminals}/${lic.data.max_terminals} terminals · expires ${String(lic.data.expires_at).slice(0, 10)}`} />}
+        {lic.data && <Stat label="Plan" value={lic.data.plan_code === "trial" ? "Free trial" : <span className="capitalize">{lic.data.plan_code}</span>} note={`${lic.data.usage.terminals} of ${lic.data.max_terminals} terminals, until ${String(lic.data.expires_at).slice(0, 10)}`} href="/subscription" />}
       </div>
 
       <Card title="Last 7 days">
         <div className="flex h-40 items-end gap-2">
           {(week.data ?? []).map((r) => (
-            <div key={r.bucket} className="flex flex-1 flex-col items-center gap-1">
-              <div className="w-full rounded-t bg-emerald-700" style={{ height: `${(r.total_sales / max) * 100}%` }} title={peso(r.total_sales)} />
+            <div key={r.bucket} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <div className="w-full rounded-t bg-emerald-700" style={{ height: `${(r.total_sales / max) * 85}%` }} title={`${peso(r.total_sales)}, ${r.transactions} sales`} />
               <div className="text-xs text-stone-500">{String(r.bucket).slice(5)}</div>
             </div>
           ))}

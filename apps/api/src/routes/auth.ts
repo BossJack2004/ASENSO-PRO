@@ -248,7 +248,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     // The encrypted secret goes back to the client as `pending` and is saved
     // only after /2fa/enable proves the user's app produces matching codes.
     const user = await first<{ email: string }>(ctx.db, "SELECT email FROM users WHERE id = ?", a.userId);
-    return json({ secret, pending: `${ciphertext}:${iv}`, otpauth: `otpauth://totp/Precodes%20POS:${encodeURIComponent(user!.email)}?secret=${secret}&issuer=Precodes%20POS` });
+    return json({ secret, pending: `${ciphertext}:${iv}`, otpauth: `otpauth://totp/AsensoPro:${encodeURIComponent(user!.email)}?secret=${secret}&issuer=AsensoPro` });
   });
 
   r.post("/api/v1/auth/2fa/enable", async (req, ctx) => {

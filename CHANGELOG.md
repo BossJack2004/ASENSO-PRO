@@ -1,0 +1,62 @@
+# Changelog
+
+Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
+
+## 0.7.0, 2026-11-11: Dashboard polish (PR #7)
+
+### Added
+- Provider overview: paying businesses, trials, monthly recurring revenue, sign-ups in 7 and 30 days, trials to follow up this week with Extend 7 days, latest sign-ups, businesses by type, system health.
+- Provider businesses: standing filters (paying, trial, ended, suspended) and a detail panel with contact details, website, extend and suspend.
+- `GET /provider/overview` returns `trials_active`, `paying_businesses`, `signups_7d`, `signups_30d`, `trials_ending`, `recent_signups` and `by_type`.
+- `GET /provider/businesses` returns plan, license end date, license id, contact number, address and website.
+- Owner overview greets by first name and links to the sell screen.
+
+### Changed
+- App palette and font now match asensopro.com: navy sidebar, brand green, Bricolage Grotesque.
+- Sidebar shows the user's name, initials and role. Group labels are sentence case.
+- Login page has a split layout.
+
+### Fixed
+- The 7-day sales chart on the owner overview rendered empty bars.
+- The authenticator app showed the old name "Precodes POS". It now shows AsensoPro.
+
+## 0.6.0, 2026-11-11: AsensoPro brand, website, sign-up and trial (PR #6)
+
+### Added
+- Product name AsensoPro, by Precodes IT Solutions. Domains asensopro.com, app.asensopro.com and api.asensopro.com.
+- Marketing site in `apps/site` with a receipt-first hero, business table, offline timeline, FAQ and demo form.
+- Four-step sign-up: role, business type, details with website question, owner account.
+- Migration 0006: `businesses.website`; the trial plan has no renewal grace, so selling stops on day 14.
+- `POST /licenses/activate` and `GET /onboarding`.
+- Trial banner, setup checklist per business type, license key entry in Subscription. Cashiers land on the sell screen.
+
+## 0.5.0, 2026-11-11: Industry modules (PR #5)
+
+### Added
+- Migrations 0004 and 0005.
+- Restaurant: tables, transfers, kitchen tickets with daily pickup numbers, kitchen and pickup screens, split bills.
+- Salon: services with duration and commission, appointments without double booking, commissions report.
+- Pharmacy: batches with expiry, first-expiry-first-out selling, disposal, Rx reference for prescription medicine.
+- Hotel: rooms, check-in, folio charges, checkout.
+- Tablet: Tables and Orders tabs, Send to kitchen, Save to table, Split bill, Rx field.
+
+## 0.4.0, 2026-11-11: Photos, options and faster stock entry (PR #4)
+
+### Added
+- Product photos stored in R2, sizes and add-ons, barcode scan to receive deliveries, CSV and Excel product import.
+- Migration 0003 and the guide `docs/guides/products-and-stock.md`.
+
+## 0.3.0, 2026-11-11: Web dashboards (PR #3)
+
+### Added
+- Next.js dashboards for owners, branch managers and Precodes staff, plus the web POS.
+
+## 0.2.0, 2026-11-11: Tablet POS (PR #2)
+
+### Added
+- Flutter POS that sells offline on one device and syncs to the cloud.
+
+## 0.1.0, 2026-11-11: Foundation (PR #1)
+
+### Added
+- Shared business rules in `packages/core`, D1 schema, and the Cloudflare Workers API.

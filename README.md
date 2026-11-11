@@ -95,6 +95,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release, newest first |
 | [docs/guides/products-and-stock.md](docs/guides/products-and-stock.md) | For owners: importing products, photos, sizes and add-ons, receiving deliveries, counting stock, examples by business type |
 | [docs/guides/industry-modules.md](docs/guides/industry-modules.md) | For owners: tables, kitchen tickets, split bills, salon bookings, pharmacy batches and Rx, hotel stays |
 | [docs/roadmap.md](docs/roadmap.md) | PRD coverage and the next phases |
