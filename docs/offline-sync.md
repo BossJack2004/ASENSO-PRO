@@ -135,3 +135,8 @@ Every `applied`, `duplicate` and `conflict` is recorded in `sync_queue` by idemp
 ## Industry entities
 
 Push accepts `table`, `kitchen_ticket` (append-only) and `kitchen_ticket_status`. When a payload has no branchId, the server uses the device's registered branch. Pull returns the branch's tables.
+
+
+## Closing bookings and stays from the tablet
+
+Push also accepts `stay_checkout` (entity ID is the stay, payload `{ saleId }`) and `appointment_status` (entity ID is the appointment, payload `{ status }`). The tablet queues them right after the folio or service sale, so they always replay after the sale they depend on.

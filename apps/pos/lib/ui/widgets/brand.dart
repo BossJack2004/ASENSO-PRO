@@ -122,3 +122,62 @@ class Panel extends StatelessWidget {
         child: child,
       );
 }
+
+/// Title row at the top of a tab: big navy title, one line of help, actions on the right.
+class ScreenHeader extends StatelessWidget {
+  const ScreenHeader(this.title, {super.key, this.subtitle, this.actions = const []});
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8, children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: brandNavy, letterSpacing: -0.5)),
+              if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(subtitle!, style: const TextStyle(color: slate, fontSize: 14))),
+            ]),
+          ),
+          if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+        ]),
+      );
+}
+
+/// A list inside one white card, rows split by thin lines. Used for products,
+/// stock, sales and staff so every list looks the same.
+class CardList extends StatelessWidget {
+  const CardList({super.key, required this.itemCount, required this.itemBuilder, this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 96)});
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+        padding: padding,
+        itemCount: itemCount,
+        itemBuilder: (c, i) => Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              left: const BorderSide(color: brandLine),
+              right: const BorderSide(color: brandLine),
+              top: i == 0 ? const BorderSide(color: brandLine) : BorderSide.none,
+              bottom: const BorderSide(color: brandLine),
+            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(i == 0 ? 18 : 0), bottom: Radius.circular(i == itemCount - 1 ? 18 : 0)),
+          ),
+          child: itemBuilder(c, i),
+        ),
+      );
+}
+
+/// Round photo or initials for list rows.
+class Thumb extends StatelessWidget {
+  const Thumb({super.key, required this.name, this.image, this.size = 44});
+  final String name;
+  final Widget? image;
+  final double size;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: image == null ? ProductInitials(name) : ClipRRect(borderRadius: BorderRadius.circular(12), child: image));
+}

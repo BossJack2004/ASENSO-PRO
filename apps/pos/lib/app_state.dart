@@ -24,6 +24,10 @@ class AppState extends ChangeNotifier {
   String? notes;
   int _line = 0;
 
+  /// Set while charging a hotel folio or a salon appointment from the cloud screens.
+  String? stayId;
+  String? appointmentId;
+
   /// Set while serving a table: the table row and its held order id.
   Map<String, Object?>? table;
   String? tableOrderId;
@@ -133,6 +137,8 @@ class AppState extends ChangeNotifier {
 
   void clearCart() {
     table = null;
+    stayId = null;
+    appointmentId = null;
     tableOrderId = null;
     guests = null;
     splitLines = null;
@@ -183,6 +189,7 @@ class AppState extends ChangeNotifier {
 
   Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
     final paying = payingItems;
+    final stay = stayId, appointment = appointmentId;
     final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference);
     final left = cart.where((c) => !paying.contains(c)).toList();
     if (table != null && tableOrderId != null) {
@@ -203,10 +210,34 @@ class AppState extends ChangeNotifier {
       orderDiscount = null;
       notifyListeners();
     }
+    // A folio or appointment charged here is closed on the server once the sale has synced.
+    if (left.isEmpty && stay != null) await store.queueStayCheckout(stay, r.saleId);
+    if (left.isEmpty && appointment != null) await store.queueAppointmentStatus(appointment, 'done');
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
     sync.run();
     return r;
+  }
+
+  // Salon and hotel check-out ---------------------------------------------------
+
+  /// Starts a sale for a booked service. Paying it marks the appointment done.
+  void startAppointment(String id, Product service) {
+    clearCart();
+    appointmentId = id;
+    add(service);
+  }
+
+  /// Loads a hotel folio (room nights and charges) into the cart at the
+  /// folio's prices. Paying it checks the guest out once the sale syncs.
+  void startFolio(String stayId, List<Map<String, dynamic>> lines) {
+    clearCart();
+    this.stayId = stayId;
+    for (final l in lines) {
+      final p = Product(id: l['productId'] as String, name: l['name'] as String, sellingPrice: (l['unitPrice'] as num).toInt(), trackStock: false, isService: true);
+      cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
+    }
+    notifyListeners();
   }
 
   // Tables and kitchen ----------------------------------------------------------

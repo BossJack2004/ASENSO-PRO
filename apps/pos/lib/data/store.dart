@@ -125,6 +125,12 @@ class LocalStore {
 
   // Pending ops -------------------------------------------------------------
 
+  /// Closes a hotel stay on the server after its folio sale syncs.
+  Future<void> queueStayCheckout(String stayId, String saleId) => _enqueue(db, 'stay_checkout', stayId, {'saleId': saleId}, key: 'stay_checkout:$stayId');
+
+  /// Marks a salon or clinic appointment done, cancelled or no-show, offline-safe.
+  Future<void> queueAppointmentStatus(String id, String status) => _enqueue(db, 'appointment_status', id, {'status': status}, key: 'appointment:$id:$status');
+
   Future<void> _enqueue(DatabaseExecutor ex, String entity, String entityId, Map<String, Object?> payload, {String? key, int? baseVersion}) => ex.insert('pending_ops', {
         'idempotency_key': key ?? '$entity:$entityId',
         'entity': entity,

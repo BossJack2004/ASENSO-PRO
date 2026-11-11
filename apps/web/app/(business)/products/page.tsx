@@ -1,5 +1,6 @@
 "use client";
 
+import { INDUSTRY_BY_ID } from "@precodes/core";
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { peso, toCentavos } from "@/lib/format";
@@ -13,6 +14,8 @@ type Product = Record<string, any>;
 const empty = { name: "", selling_price: "", cost_price: "", category_id: "", sku: "", barcode: "", unit: "pc", min_stock: "0", track_stock: true, vat_exempt: false, is_ingredient: false, grabfood: "", foodpanda: "", is_service: false, duration_min: "", commission_pct: "", rx_required: false, track_batches: false, classification: "" };
 
 export default function ProductsPage() {
+  const bizForUnits = useApi("/businesses/me");
+  const units = Array.from(new Set([...(INDUSTRY_BY_ID[bizForUnits.data?.industry ?? ""]?.units ?? []), "pc", "kg", "g", "liter", "ml", "box", "pack", "set", "service"]));
   const toast = useToast();
   const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
@@ -219,7 +222,7 @@ export default function ProductsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="SKU"><Input value={form.sku} onChange={f("sku")} /></Field>
           <Field label="Barcode"><Input value={form.barcode} onChange={f("barcode")} /></Field>
-          <Field label="Unit"><Input value={form.unit} onChange={f("unit")} /></Field>
+          <Field label="Unit" hint="Pick or type your own"><Input value={form.unit} onChange={f("unit")} list="unit-options" /><datalist id="unit-options">{units.map((u) => <option key={u} value={u} />)}</datalist></Field>
         </div>
         <Field label="Low-stock alert at"><Input type="number" step="any" value={form.min_stock} onChange={f("min_stock")} /></Field>
         <div className="space-y-1 text-sm">

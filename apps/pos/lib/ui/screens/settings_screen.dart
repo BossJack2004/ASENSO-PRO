@@ -10,6 +10,8 @@ import '../../app_state.dart';
 import '../../data/store.dart';
 import '../../sync/api_client.dart';
 import '../../sync/sync_service.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -20,7 +22,7 @@ class SettingsScreen extends StatelessWidget {
     return DefaultTabController(
       length: 4,
       child: Column(children: [
-        const TabBar(isScrollable: true, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Backup')]),
+        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Backup')])),
         const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), _BackupTab()])),
       ]),
     );
@@ -43,7 +45,20 @@ class _BusinessTabState extends State<_BusinessTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    final w = MediaQuery.sizeOf(context).width;
+    return ListView(padding: EdgeInsets.symmetric(horizontal: w > 760 ? (w - 720) / 2 : 16, vertical: 16), children: [
+      Panel(
+        child: Row(children: [
+          Image.asset('assets/brand/mark-512.png', width: 44, height: 44),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(b.name, style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy, fontSize: 17)),
+            Text(b.kindLabel, style: const TextStyle(color: slate)),
+          ])),
+          Pill(b.vatRegistered ? 'VAT' : 'Non-VAT'),
+        ]),
+      ),
+      const SizedBox(height: 16),
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Business name')),
       const SizedBox(height: 12),
       TextField(controller: address, decoration: const InputDecoration(labelText: 'Address')),
@@ -57,13 +72,13 @@ class _BusinessTabState extends State<_BusinessTab> {
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('Terminal code'), subtitle: Text('${b.terminalCode}. Receipt numbers start with SI-${b.terminalCode}-. Fixed once sales exist.')),
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('VAT'), subtitle: Text(b.vatRegistered ? 'VAT-registered, 12% included in prices' : 'Non-VAT')),
       const SizedBox(height: 16),
-      FilledButton(
+      SizedBox(height: 54, child: FilledButton(
         onPressed: () async {
           await context.read<AppState>().updateBusiness(b.copyWith(name: name.text.trim(), address: address.text.trim(), tin: tin.text.trim(), receiptHeader: header.text.trim(), receiptFooter: footer.text.trim()));
           if (context.mounted) toast(context, 'Saved');
         },
-        child: const Text('Save'),
-      ),
+        child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
+      )),
     ]);
   }
 }

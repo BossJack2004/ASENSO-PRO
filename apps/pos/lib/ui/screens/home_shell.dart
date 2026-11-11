@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/rules.dart';
 import '../../sync/sync_service.dart';
+import 'cloud_screens.dart';
 import 'history_screen.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
@@ -20,22 +21,25 @@ class _Dest {
   final String label;
   final IconData icon;
   final String? permission;
-  final Widget Function() build;
+  final Widget Function(VoidCallback goToSell) build;
   /// Shown only when the business has one of these modules.
   final List<String>? modules;
   const _Dest(this.label, this.icon, this.permission, this.build, [this.modules]);
 }
 
 final _all = <_Dest>[
-  _Dest('Tables', Icons.table_restaurant, 'tables.serve', () => const TablesScreen(), ['tables']),
-  _Dest('Sell', Icons.point_of_sale, 'pos.sell', () => const PosScreen()),
-  _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', () => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
-  _Dest('Sales', Icons.receipt_long, null, () => const HistoryScreen()),
-  _Dest('Shift', Icons.payments_outlined, 'shifts.operate', () => const ShiftScreen()),
-  _Dest('Products', Icons.inventory_2_outlined, 'products.manage', () => const ProductsScreen()),
-  _Dest('Stock', Icons.warehouse_outlined, 'inventory.adjust', () => const InventoryScreen()),
-  _Dest('Reports', Icons.bar_chart, 'readings.x', () => const ReportsScreen()),
-  _Dest('Settings', Icons.settings_outlined, 'settings.manage', () => const SettingsScreen()),
+  _Dest('Tables', Icons.table_restaurant, 'tables.serve', (_) => const TablesScreen(), ['tables']),
+  _Dest('Sell', Icons.point_of_sale, 'pos.sell', (_) => const PosScreen()),
+  _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', (_) => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
+  _Dest('Bookings', Icons.event_note_outlined, 'appointments.manage', (sell) => AppointmentsScreen(goToSell: sell), ['appointments']),
+  _Dest('Rooms', Icons.bed_outlined, 'stays.manage', (sell) => RoomsScreen(goToSell: sell), ['rooms']),
+  _Dest('Sales', Icons.receipt_long, null, (_) => const HistoryScreen()),
+  _Dest('Shift', Icons.payments_outlined, 'shifts.operate', (_) => const ShiftScreen()),
+  _Dest('Products', Icons.inventory_2_outlined, 'products.manage', (_) => const ProductsScreen()),
+  _Dest('Stock', Icons.warehouse_outlined, 'inventory.adjust', (_) => const InventoryScreen()),
+  _Dest('Expiry', Icons.event_busy_outlined, 'batches.view', (_) => const BatchesScreen(), ['batches', 'expiry']),
+  _Dest('Reports', Icons.bar_chart, 'readings.x', (_) => const ReportsScreen()),
+  _Dest('Settings', Icons.settings_outlined, 'settings.manage', (_) => const SettingsScreen()),
 ];
 
 class HomeShell extends StatefulWidget {
@@ -63,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
           content: Text(lic.mode == LicenseMode.restricted ? 'Selling is paused: ${lic.reasons.join('; ')}. Your records are safe and still sync.' : lic.reasons.join('; ')),
           actions: [TextButton(onPressed: sync.run, child: const Text('Connect now'))],
         ),
-      Expanded(child: AnimatedSwitcher(duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 220), switchInCurve: Curves.easeOutCubic, transitionBuilder: (child, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child)), child: KeyedSubtree(key: ValueKey(dests[index].label), child: dests[index].build()))),
+      Expanded(child: AnimatedSwitcher(duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 220), switchInCurve: Curves.easeOutCubic, transitionBuilder: (child, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(a), child: child)), child: KeyedSubtree(key: ValueKey(dests[index].label), child: dests[index].build(() => setState(() => index = dests.indexWhere((d) => d.label == 'Sell')))))),
     ]);
 
     return Scaffold(
@@ -90,17 +94,38 @@ class _HomeShellState extends State<HomeShell> {
                 onDestinationSelected: (i) => setState(() => index = i),
                 destinations: [for (final d in dests) NavigationRailDestination(icon: Icon(d.icon), label: Text(d.label))],
               ),
-              
               Expanded(child: body),
             ])
           : body,
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (i) => setState(() => index = i),
-              destinations: [for (final d in dests) NavigationDestination(icon: Icon(d.icon), label: d.label)],
-            ),
+          : dests.length <= 5
+              ? NavigationBar(
+                  selectedIndex: index,
+                  onDestinationSelected: (i) => setState(() => index = i),
+                  destinations: [for (final d in dests) NavigationDestination(icon: Icon(d.icon), label: d.label)],
+                )
+              // Phones fit four tabs and More, the same as the web app on a phone.
+              : NavigationBar(
+                  selectedIndex: index < 4 ? index : 4,
+                  onDestinationSelected: (i) async {
+                    if (i < 4) return setState(() => index = i);
+                    final pick = await showModalBottomSheet<int>(
+                      context: context,
+                      builder: (c) => SafeArea(
+                        child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
+                          for (var j = 4; j < dests.length; j++)
+                            ListTile(leading: Icon(dests[j].icon), title: Text(dests[j].label), selected: j == index, onTap: () => Navigator.pop(c, j)),
+                        ]),
+                      ),
+                    );
+                    if (pick != null) setState(() => index = pick);
+                  },
+                  destinations: [
+                    for (final d in dests.take(4)) NavigationDestination(icon: Icon(d.icon), label: d.label),
+                    NavigationDestination(icon: const Icon(Icons.menu), label: index >= 4 ? dests[index].label : 'More'),
+                  ],
+                ),
     );
   }
 }

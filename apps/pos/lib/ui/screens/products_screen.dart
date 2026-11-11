@@ -9,8 +9,11 @@ import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../data/models.dart';
 import '../../data/store.dart';
+import '../../core/industries.dart';
 import '../../data/csv.dart';
 import '../../sync/sync_service.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -80,33 +83,41 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget build(BuildContext context) {
     final catName = {for (final c in categories) c.id: c.name};
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Product')),
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: brandNavy, foregroundColor: Colors.white, onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Product')),
       body: Column(children: [
+        ScreenHeader('Products', subtitle: '${items.length} item(s). Tap one to edit its price, photo, sizes or stock settings.', actions: [
+          OutlinedButton.icon(onPressed: _addCategory, icon: const Icon(Icons.label_outline), label: const Text('Category')),
+          OutlinedButton.icon(onPressed: _importCsv, icon: const Icon(Icons.upload_file), label: const Text('Import CSV')),
+        ]),
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Expanded(child: TextField(controller: search, decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search)), onChanged: (_) => _load())),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(onPressed: _addCategory, icon: const Icon(Icons.label_outline), label: const Text('Category')),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(onPressed: _importCsv, icon: const Icon(Icons.upload_file), label: const Text('Import CSV')),
-          ]),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(controller: search, decoration: const InputDecoration(hintText: 'Search products', prefixIcon: Icon(Icons.search, color: brandNavy)), onChanged: (_) => _load()),
         ),
         Expanded(
-          child: ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final p = items[i];
-              return ListTile(
-                leading: p.imagePath == null ? const CircleAvatar(child: Icon(Icons.image_outlined)) : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(File(p.imagePath!), width: 44, height: 44, fit: BoxFit.cover, cacheWidth: 120)),
-                title: Text(p.name),
-                subtitle: Text([if (p.categoryId != null) catName[p.categoryId], if (p.sku != null) 'SKU ${p.sku}', if (p.isIngredient) 'ingredient', if (p.recipe.isNotEmpty) 'recipe', if (p.hasOptions) '${p.variants.length + p.modifiers.length} options'].whereType<String>().join(' · ')),
-                trailing: Text(formatPHP(p.sellingPrice)),
-                onTap: () => _edit(p),
-              );
-            },
-          ),
+          child: items.isEmpty
+              ? EmptyState(icon: Icons.inventory_2_outlined, title: search.text.isEmpty ? 'No products yet' : 'No match', body: search.text.isEmpty ? 'Add your first product, or import a CSV saved from Excel or Google Sheets.' : 'Try another word or SKU.', action: search.text.isEmpty ? FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add a product')) : null)
+              : CardList(
+                  itemCount: items.length,
+                  itemBuilder: (_, i) {
+                    final p = items[i];
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      leading: Thumb(name: p.name, image: p.imagePath == null ? null : Image.file(File(p.imagePath!), fit: BoxFit.cover, cacheWidth: 120)),
+                      title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy)),
+                      subtitle: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        if (p.categoryId != null && catName[p.categoryId] != null) Text(catName[p.categoryId]!, style: const TextStyle(color: slate)),
+                        if (p.sku != null) Text('SKU ${p.sku}', style: const TextStyle(color: muted)),
+                        if (p.isService) const Pill('Service'),
+                        if (p.isIngredient) const Pill('Ingredient'),
+                        if (p.recipe.isNotEmpty) const Pill('Recipe'),
+                        if (p.hasOptions) Pill('${p.variants.length + p.modifiers.length} options'),
+                        if (p.rxRequired) const Pill('Rx', color: Color(0xFFB54708), background: softOrange),
+                      ]),
+                      trailing: Text(formatPHP(p.sellingPrice), style: numStyle(16)),
+                      onTap: () => _edit(p),
+                    );
+                  },
+                ),
         ),
       ]),
     );
@@ -293,7 +304,7 @@ class _ProductFormState extends State<ProductForm> {
       ]),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width > 760 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16, vertical: 16), children: [
           TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Name'), validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(value: categoryId, decoration: const InputDecoration(labelText: 'Category'), items: [const DropdownMenuItem(value: null, child: Text('None')), for (final c in widget.categories) DropdownMenuItem(value: c.id, child: Text(c.name))], onChanged: (v) => setState(() => categoryId = v)),
@@ -311,9 +322,15 @@ class _ProductFormState extends State<ProductForm> {
           ]),
           const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: TextFormField(controller: unit, decoration: const InputDecoration(labelText: 'Unit (pc, kg, g, L)'))),
+            Expanded(child: TextFormField(controller: unit, decoration: const InputDecoration(labelText: 'Unit'))),
             const SizedBox(width: 12),
             Expanded(child: TextFormField(controller: minStock, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Low-stock alert at'))),
+          ]),
+          const SizedBox(height: 8),
+          // Units this kind of business sells in most, e.g. bag, m and kg for construction supply.
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final u in {...?industryById(context.read<AppState>().business?.industry)?.units, 'pc', 'kg', 'liter', 'box'})
+              ChoiceChip(label: Text(u), selected: unit.text == u, onSelected: (_) => setState(() => unit.text = u)),
           ]),
           SwitchListTile(title: const Text('Track stock'), subtitle: const Text('Off for services or items you do not count. Products with a recipe deduct their ingredients instead.'), value: trackStock && recipe.isEmpty, onChanged: recipe.isEmpty ? (v) => setState(() => trackStock = v) : null),
           SwitchListTile(title: const Text('VAT-exempt item'), value: vatExempt, onChanged: (v) => setState(() => vatExempt = v)),

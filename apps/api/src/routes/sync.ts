@@ -6,7 +6,7 @@ import { requireTenant, type Ctx } from "../context.js";
 
 export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
 
-const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options", "table", "kitchen_ticket", "kitchen_ticket_status"];
+const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options", "table", "kitchen_ticket", "kitchen_ticket_status", "stay_checkout", "appointment_status"];
 
 /** Which API call replays each offline operation. All validation lives in those routes. */
 function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
@@ -37,6 +37,12 @@ function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string
       return { method: "POST", path: "/api/v1/kitchen/tickets", body: { ...p, id: op.entityId } };
     case "kitchen_ticket_status":
       return { method: "POST", path: `/api/v1/kitchen/tickets/${op.entityId}/status`, body: p };
+    // A tablet that sells a hotel folio or a salon service offline closes the
+    // stay or appointment after the sale itself has synced (ops run in order).
+    case "stay_checkout":
+      return { method: "POST", path: `/api/v1/stays/${op.entityId}/checkout`, body: { saleId: p.saleId } };
+    case "appointment_status":
+      return { method: "PATCH", path: `/api/v1/appointments/${op.entityId}`, body: { status: p.status } };
     case "product_options":
       return { method: "PUT", path: `/api/v1/products/${op.entityId}/options`, body: p };
     case "product":

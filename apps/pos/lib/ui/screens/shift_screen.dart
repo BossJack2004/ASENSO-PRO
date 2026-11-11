@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 /// Cash drawer counts. Works with or without a physical cash drawer.
@@ -103,35 +105,59 @@ class _ShiftScreenState extends State<ShiftScreen> {
   Widget build(BuildContext context) {
     if (shift == null) {
       return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('No open shift. Sales still work without one, but cash will not be counted against a drawer.'),
-            const SizedBox(height: 16),
-            PesoField(controller: opening, label: 'Opening cash in drawer'),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _open, child: const Text('Open shift')),
-          ]),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Panel(
+              padding: const EdgeInsets.all(24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 56, height: 56, decoration: const BoxDecoration(color: softNavy, shape: BoxShape.circle), child: const Icon(Icons.point_of_sale, color: brandNavy)),
+                const SizedBox(height: 14),
+                const Text('Open your shift', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy)),
+                const SizedBox(height: 6),
+                const Text('Count the cash in the drawer first. Sales still work without a shift, but cash will not be checked against a drawer.', style: TextStyle(color: slate)),
+                const SizedBox(height: 18),
+                PesoField(controller: opening, label: 'Opening cash in drawer'),
+                const SizedBox(height: 16),
+                SizedBox(height: 56, child: FilledButton(onPressed: _open, child: const Text('Open shift', style: TextStyle(fontWeight: FontWeight.w700)))),
+              ]),
+            ),
+          ),
         ),
       );
     }
     final s = summary!;
-    Widget row(String l, int v) => ListTile(dense: true, title: Text(l), trailing: Text(formatPHP(v)));
+    Widget row(String l, int v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [Expanded(child: Text(l, style: const TextStyle(color: slate))), Text(formatPHP(v), style: numStyle(15, weight: FontWeight.w500))]),
+        );
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Shift opened ${shift!['opened_at']}', style: Theme.of(context).textTheme.titleMedium),
-      row('Opening cash', s.opening),
-      row('Cash sales', s.cashSales),
-      row('Cash in', s.cashIn),
-      row('Cash out', -s.cashOut),
-      row('Cash refunds', -s.cashRefunds),
-      const Divider(),
-      ListTile(title: const Text('Expected in drawer', style: TextStyle(fontWeight: FontWeight.bold)), trailing: Text(formatPHP(s.expected), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
-      const SizedBox(height: 16),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton(onPressed: () => _move('cash_in'), child: const Text('Cash in')),
-        OutlinedButton(onPressed: () => _move('cash_out'), child: const Text('Cash out')),
-        FilledButton(onPressed: _close, child: const Text('Close shift')),
+      ScreenHeader('Shift', subtitle: 'Opened ${shift!['opened_at']}'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8),
+        child: Panel(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Expected in drawer', style: TextStyle(color: muted)),
+            Text(formatPHP(s.expected), style: numStyle(36, weight: FontWeight.w800)),
+            const DashedRule(),
+            row('Opening cash', s.opening),
+            row('Cash sales', s.cashSales),
+            row('Cash in', s.cashIn),
+            row('Cash out', -s.cashOut),
+            row('Cash refunds', -s.cashRefunds),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_in'), icon: const Icon(Icons.add), label: const Text('Cash in')))),
+        const SizedBox(width: 10),
+        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_out'), icon: const Icon(Icons.remove), label: const Text('Cash out')))),
       ]),
+      const SizedBox(height: 10),
+      SizedBox(height: 56, child: FilledButton.icon(onPressed: _close, icon: const Icon(Icons.lock_clock), label: const Text('Count drawer and close shift', style: TextStyle(fontWeight: FontWeight.w700)))),
     ]);
   }
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
+import { industryLabel } from "@precodes/core";
 import { label, manilaTime } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Field, Input, Modal, PageHeader, Table, statusTone, useToast } from "@/components/ui";
@@ -61,7 +62,7 @@ export default function ProviderBusinesses() {
           empty="No businesses match."
           onRowClick={setSel}
           columns={[
-            { key: "name", header: "Business", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-stone-500">{label(r.business_type)}</div></> },
+            { key: "name", header: "Business", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-stone-500">{industryLabel(r.industry, r.industry_label, r.business_type)}</div></> },
             { key: "owner_name", header: "Owner", render: (r) => <><div>{r.owner_name}</div><div className="text-xs text-stone-500">{r.email}</div></> },
             { key: "standing", header: "Standing", render: (r) => { const s = standing(r); return <Badge tone={TONE[s]}>{TEXT[s]}</Badge>; } },
             { key: "plan_code", header: "Plan", render: (r) => label(r.plan_code) },
@@ -92,7 +93,7 @@ export default function ProviderBusinesses() {
               <dt className="text-stone-500">Contact</dt><dd className="col-span-2">{sel.contact_number}<br />{sel.email}</dd>
               <dt className="text-stone-500">Address</dt><dd className="col-span-2">{sel.address}</dd>
               <dt className="text-stone-500">Website</dt><dd className="col-span-2">{sel.website ? <a href={sel.website} target="_blank" rel="noreferrer" className="text-emerald-800 underline">{sel.website}</a> : "None"}</dd>
-              <dt className="text-stone-500">Type</dt><dd className="col-span-2 capitalize">{label(sel.business_type)}, {label(sel.deployment_mode)}</dd>
+              <dt className="text-stone-500">Type</dt><dd className="col-span-2">{industryLabel(sel.industry, sel.industry_label, sel.business_type)}, {label(sel.deployment_mode)}</dd>
               <dt className="text-stone-500">License</dt><dd className="col-span-2"><Badge tone={statusTone(sel.license_status)}>{sel.license_status}</Badge> {label(sel.plan_code)} until {String(sel.license_expires_at ?? "").slice(0, 10)}</dd>
               <dt className="text-stone-500">Size</dt><dd className="col-span-2">{sel.branches} branch(es), {sel.terminals} terminal(s)</dd>
               <dt className="text-stone-500">Joined</dt><dd className="col-span-2">{manilaTime(sel.created_at)}</dd>

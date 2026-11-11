@@ -365,3 +365,8 @@ POST /sales also accepts `staffId` per line and `rxReference`. It returns 400 wh
 | POST | /provider/settings/test-email | provider.settings.manage | Sends a test email to the signed-in admin |
 | GET | /provider/emails | provider.settings.manage | Last 100 emails with status |
 | GET | /provider/payments | provider.licenses.manage | Last 200 online payments |
+
+
+## Kinds of business (migration 0008)
+
+POST /auth/register accepts `industry` (an ID from `packages/core/src/industries.ts`) instead of `businessType`. The API stores the base type in `business_type`, the choice in `industry`, and for `custom` the owner's words from `industryLabel` (2 to 60 characters). An unknown industry returns 400. Older clients that send `businessType` still work. PATCH /businesses/me accepts `industry_label`. Provider lists and the overview's businesses-by-type use the industry.

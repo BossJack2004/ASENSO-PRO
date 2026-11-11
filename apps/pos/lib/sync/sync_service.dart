@@ -127,6 +127,8 @@ class SyncService extends ChangeNotifier {
       'contactNumber': contactNumber,
       'address': business.address,
       'businessType': business.businessType,
+      if (business.industry != null) 'industry': business.industry,
+      if (business.industry == 'custom') 'industryLabel': business.industryLabel,
       'deploymentMode': 'standalone_tablet',
       'vatRegistered': business.vatRegistered,
       if (business.tin != null) 'tin': business.tin,

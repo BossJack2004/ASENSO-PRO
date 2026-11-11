@@ -172,3 +172,25 @@ test("hotel: room, check-in, charges, folio priced in Manila nights, paid as a s
   const inv = (await call("GET", `/api/v1/inventory?branchId=${branchId}`, undefined, T)).data.find((x: any) => x.id === coke);
   assert.equal(inv.on_hand, 8, "minibar stock moves when the folio is paid");
 });
+
+test("a tablet closes a hotel stay and a salon booking through sync, after the sale", async () => {
+  const room = await call("POST", "/api/v1/rooms", { branchId, number: "305", roomType: "Standard", rate: 150000 }, T);
+  const stay = await call("POST", "/api/v1/stays", { roomId: room.data.id, guestName: "Offline Guest", expectedCheckOut: new Date(Date.now() + 86_400_000).toISOString() }, T);
+  const folio = await call("GET", `/api/v1/stays/${stay.data.id}/folio`, undefined, T);
+  const total = folio.data.lines.reduce((a: number, l: any) => a + l.unitPrice * l.quantity, 0);
+  const d = doc();
+  const svc = await product({ name: "Blow dry", selling_price: 20000, is_service: true, duration_min: 30, track_stock: false });
+  const ap = await call("POST", "/api/v1/appointments", { branchId, serviceId: svc, customerName: "Walk-in", startAt: new Date(Date.now() + 3 * 3_600_000).toISOString() }, T);
+  const r = await call("POST", "/api/v1/sync/push", {
+    deviceId,
+    operations: [
+      { idempotencyKey: `sale:${d}`, entity: "sale", entityId: "offline-folio-sale", createdAt: iso(), payload: { id: "offline-folio-sale", branchId, deviceId, docNumber: d, channel: "other", localCreatedAt: iso(), lines: folio.data.lines, clientTotal: total, payments: [{ method: "cash", amount: total }] } },
+      { idempotencyKey: `stay_checkout:${stay.data.id}`, entity: "stay_checkout", entityId: stay.data.id, createdAt: iso(), payload: { saleId: "offline-folio-sale" } },
+      { idempotencyKey: `appointment:${ap.data.id}:done`, entity: "appointment_status", entityId: ap.data.id, createdAt: iso(), payload: { status: "done" } },
+    ],
+  }, T);
+  assert.deepEqual(r.data.results.map((x: any) => x.result), ["applied", "applied", "applied"], JSON.stringify(r.data));
+  const board = (await call("GET", `/api/v1/rooms/board?branchId=${branchId}`, undefined, T)).data.find((x: any) => x.id === room.data.id);
+  assert.equal(board.stay_id, null);
+  assert.equal((await call("GET", `/api/v1/appointments/${ap.data.id}`, undefined, T)).data.status, "done");
+});
