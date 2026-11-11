@@ -194,7 +194,7 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
       out.tables = await all(ctx.db, "SELECT id, label, seats, sort_order, archived_at FROM tables WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);
       out.inventory = await all(ctx.db, "SELECT product_id, on_hand, manually_unavailable, hidden_channels, updated_at FROM inventory WHERE tenant_id = ? AND branch_id = ?", a.tenantId, branchId);
       // Staff who can sign in on this branch's terminals with a PIN while offline.
-      out.staff = await all(
+      const staffRows = await all<{ id: string; permissions: string | null }>(
         ctx.db,
         `SELECT u.id, u.full_name, u.pin_hash, GROUP_CONCAT(rp.permission_code) AS permissions
            FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN role_permissions rp ON rp.role_id = ur.role_id
@@ -205,6 +205,13 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
         a.tenantId,
         branchId,
       );
+      // Per-person access the owner set on the staff access board applies offline too.
+      const overrides = await all<{ user_id: string; permission_code: string; granted: number }>(ctx.db, "SELECT up.user_id, up.permission_code, up.granted FROM user_permissions up JOIN users u ON u.id = up.user_id WHERE u.tenant_id = ?", a.tenantId);
+      out.staff = staffRows.map((r) => {
+        const set = new Set((r.permissions ?? "").split(",").filter(Boolean));
+        for (const o of overrides) if (o.user_id === r.id) (o.granted ? set.add(o.permission_code) : set.delete(o.permission_code));
+        return { ...r, permissions: [...set].join(","), exact: true };
+      });
     }
     return json(out);
   });

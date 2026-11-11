@@ -9,3 +9,4 @@ export * from "./permissions.js";
 export * from "./orders.js";
 export * from "./industries.js";
 export * from "./modules.js";
+export * from "./access.js";

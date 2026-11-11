@@ -58,7 +58,8 @@ Business (`app/(business)`):
 | `/reports` | Date range, channel and grouping filters; gross, discounts, SC/PWD, refunds, net, VAT, COGS, gross and estimated profit; by product, payment method, cashier, delivery platform; CSV for each | reports |
 | `/readings` | X and Z readings per terminal, history with Z counter and grand total, journal integrity check | readings, journal |
 | `/expenses` | Add, edit, void (all audited) | expenses |
-| `/staff` | Staff with role, branches, terminal PIN; enable/disable; custom roles with a permission editor (owner-only permissions locked for others) | users, roles |
+| `/staff` | Staff with role, branches, terminal PIN; Access and enable/disable per person; custom roles with a permission editor (owner-only permissions locked for others) | users, roles |
+| `/staff/[id]/access` | Drag-and-drop access board: Can use and Cannot use columns of feature cards, quick-start sets, save bar. See [guides/staff-access.md](guides/staff-access.md) | users/:id/access |
 | `/branches` | Branches with plan limits; terminals with last seen, version, revoke | branches, devices, licenses |
 | `/integrations` | Connect GrabFood/foodpanda (mock, sandbox, production), deduction timing, auto-accept, store and menu mapping, unmapped counts, test orders, jobs with retry, logs, disconnect | integrations |
 | `/subscription` | Trial or plan status, days left, end date; plan cards with Pay and activate (HitPay); license key entry; payment history; usage. After returning from HitPay the page checks the payment every 3 seconds, up to 8 times. | onboarding, licenses, billing |

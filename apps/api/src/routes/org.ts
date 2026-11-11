@@ -3,7 +3,7 @@ import { isPermission, OWNER_ONLY } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword } from "../crypto.js";
-import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt } from "../context.js";
+import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt, type Auth } from "../context.js";
 import { currentLicense } from "./licensing.js";
 
 export function registerOrgRoutes(r: Router<Ctx>) {
@@ -214,6 +214,44 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     return json({ id, email }, 201);
   });
 
+  /**
+   * One staff member's access: what their role gives, the owner's changes on
+   * top, and the result. Used by the drag-and-drop access board.
+   */
+  r.get("/api/v1/users/:id/access", async (_req, ctx, p) => {
+    const a = requireTenant(ctx, "employees.manage");
+    const t = await accessTarget(ctx, a, p.id);
+    return json(t);
+  });
+
+  /**
+   * Sets exactly what this person may do. The API stores the difference from
+   * their role as per-person grants and removals, so changing the role later
+   * keeps the owner's choices. Owner-only permissions cannot be given, and a
+   * manager cannot give anything they do not have themselves.
+   */
+  r.put("/api/v1/users/:id/access", async (req, ctx, p) => {
+    const a = requireTenant(ctx, "employees.manage");
+    const t = await accessTarget(ctx, a, p.id);
+    if (t.isOwner) throw forbidden("the owner always has full access");
+    const b = await readJson(req);
+    if (!Array.isArray(b.permissions)) throw badRequest("permissions must be a list");
+    const want = new Set<string>();
+    for (const x of b.permissions as unknown[]) {
+      if (typeof x !== "string" || !isPermission(x)) throw badRequest(`unknown permission ${String(x)}`);
+      if (OWNER_ONLY.has(x)) throw forbidden(`only the owner has ${x}`);
+      if (!a.isOwner && !a.permissions.has(x)) throw forbidden(`you cannot give ${x} because you do not have it`);
+      want.add(x);
+    }
+    const role = new Set(t.rolePermissions);
+    const stmts = [stmt(ctx.db, "DELETE FROM user_permissions WHERE user_id = ?", p.id)];
+    for (const x of want) if (!role.has(x)) stmts.push(stmt(ctx.db, "INSERT INTO user_permissions (user_id, permission_code, granted) VALUES (?,?,1)", p.id, x));
+    for (const x of role) if (!want.has(x) && !OWNER_ONLY.has(x as never)) stmts.push(stmt(ctx.db, "INSERT INTO user_permissions (user_id, permission_code, granted) VALUES (?,?,0)", p.id, x));
+    stmts.push(auditStmt(ctx, "user.access_set", { type: "user", id: p.id, before: t.effective, after: [...want].sort() }));
+    await ctx.db.batch(stmts);
+    return json(await accessTarget(ctx, a, p.id));
+  });
+
   r.patch("/api/v1/users/:id", async (req, ctx, p) => {
     const a = requireTenant(ctx, "employees.manage");
     const target = await first<{ id: string }>(ctx.db, "SELECT id FROM users WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
@@ -234,4 +272,19 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     await ctx.db.batch(stmts);
     return json({ ok: true });
   });
+}
+
+async function accessTarget(ctx: Ctx, a: Auth & { tenantId: string }, userId: string) {
+  const u = await first<{ id: string; full_name: string; email: string }>(ctx.db, "SELECT id, full_name, email FROM users WHERE id = ? AND tenant_id = ?", userId, a.tenantId);
+  if (!u) throw notFound("user");
+  const role = await first<{ id: string; name: string; system_role: string | null }>(ctx.db, "SELECT r.id, r.name, r.system_role FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ?", userId);
+  if (!a.isOwner) {
+    const shared = await first(ctx.db, `SELECT 1 FROM user_branch_assignments WHERE user_id = ? AND ${branchFilter(a).sql}`, userId, ...branchFilter(a).params);
+    if (!shared) throw forbidden("this employee is not in your branch");
+  }
+  const rolePermissions = role ? (await all<{ permission_code: string }>(ctx.db, "SELECT permission_code FROM role_permissions WHERE role_id = ?", role.id)).map((r) => r.permission_code) : [];
+  const overrides = await all<{ permission_code: string; granted: number }>(ctx.db, "SELECT permission_code, granted FROM user_permissions WHERE user_id = ?", userId);
+  const eff = new Set(rolePermissions);
+  for (const o of overrides) o.granted ? eff.add(o.permission_code) : eff.delete(o.permission_code);
+  return { user: u, role, isOwner: role?.system_role === "owner", rolePermissions, overrides, effective: [...eff].sort() };
 }

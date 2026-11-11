@@ -101,7 +101,7 @@ class _StaffTabState extends State<_StaffTab> {
           for (final s in list)
             ListTile(
               title: Text(s.fullName),
-              subtitle: Text('${s.role.replaceAll('_', ' ')}${s.serverId != null ? ' · cloud account' : ''}'),
+              subtitle: Text('${s.role == 'custom' ? 'custom access' : s.role.replaceAll('_', ' ')}${s.serverId != null ? ' · cloud account' : ''}'),
               trailing: s.role == 'owner' || s.id == app.staff!.id
                   ? null
                   : IconButton(

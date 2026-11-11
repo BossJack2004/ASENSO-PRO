@@ -202,7 +202,8 @@ class LocalStore {
     await db.transaction((t) async {
       for (final r in rows) {
         final perms = (r['permissions'] as String? ?? '').split(',').where((x) => x.isNotEmpty).toList();
-        final role = perms.contains('business.manage') ? 'owner' : perms.contains('shifts.approve') ? 'branch_manager' : 'cashier';
+        // Cloud staff carry their exact access from the owner's access board; 'custom' means use that list as is.
+        final role = perms.contains('business.manage') ? 'owner' : r['exact'] == true ? 'custom' : perms.contains('shifts.approve') ? 'branch_manager' : 'cashier';
         final existing = await t.query('staff', where: 'server_id = ?', whereArgs: [r['id']]);
         final values = {'full_name': r['full_name'], 'pin_hash': r['pin_hash'], 'role': role, 'permissions': jsonEncode(perms), 'active': 1};
         if (existing.isEmpty) {

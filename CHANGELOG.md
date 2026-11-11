@@ -2,6 +2,18 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.14.0, 2026-11-11: Staff access board for owners (PR #14)
+
+### Added
+- **Access** board per staff member in the owner dashboard: drag feature cards between Can use and Cannot use, quick-start sets (Cashier, Cashier who also handles stock, Supervisor, Stock keeper, Kitchen staff), save bar.
+- 24 plain-language access cards in `packages/core/src/access.ts`, each mapped to permission codes and shown only when the business has the matching feature.
+- `GET` and `PUT /users/:id/access`. Owner-only permissions cannot be given, the owner cannot be edited, and a manager cannot give what they do not have.
+- `docs/guides/staff-access.md`. 2 API tests (API total 53).
+
+### Changed
+- Sync pull sends each staff member's effective permissions, and tablets use that exact list for PIN sign-in, so removals apply offline too.
+- Tablet Expiry tab uses `inventory.view` instead of a tablet-only permission.
+
 ## 0.13.0, 2026-11-11: Business Builder, white label and feature gating (PR #13)
 
 ### Added
