@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../sync/sync_service.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 const _next = {'queued': 'preparing', 'preparing': 'ready', 'ready': 'served'};
@@ -72,13 +74,13 @@ class _KitchenScreenState extends State<KitchenScreen> {
       return GestureDetector(
         onTap: () => setState(() => pickupView = false),
         child: Container(
-          color: Colors.black,
+          color: brandNavy,
           padding: const EdgeInsets.all(32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Ready for pickup', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
             const SizedBox(height: 24),
             Wrap(spacing: 24, runSpacing: 24, children: [
-              for (final t in ready) Container(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16), decoration: BoxDecoration(color: Colors.green.shade700, borderRadius: BorderRadius.circular(16)), child: Text('${t['ticket_number']}', style: const TextStyle(color: Colors.white, fontSize: 72, fontWeight: FontWeight.bold))),
+              for (final t in ready) Container(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16), decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(20)), child: Text('${t['ticket_number']}', style: numStyle(80, weight: FontWeight.w800, color: Colors.white))),
             ]),
             const Spacer(),
             Text('Preparing: ${tickets.where((t) => t['status'] != 'ready').map((t) => t['ticket_number']).join('  ')}', style: const TextStyle(color: Colors.white70, fontSize: 24)),
@@ -87,39 +89,62 @@ class _KitchenScreenState extends State<KitchenScreen> {
       );
     }
     return Column(children: [
-      ListTile(title: const Text('Order queue'), trailing: OutlinedButton.icon(onPressed: () => setState(() => pickupView = true), icon: const Icon(Icons.tv), label: const Text('Pickup screen'))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Row(children: [
+          const Expanded(child: Text('Order queue', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy, letterSpacing: -0.4))),
+          OutlinedButton.icon(onPressed: () => setState(() => pickupView = true), icon: const Icon(Icons.tv), label: const Text('Pickup screen')),
+        ]),
+      ),
       Expanded(
         child: tickets.isEmpty
-            ? const Center(child: Text('No orders waiting'))
+            ? const EmptyState(icon: Icons.soup_kitchen_outlined, title: 'No orders waiting', body: 'Orders sent from the sell screen appear here.')
             : GridView.builder(
-                padding: const EdgeInsets.all(12),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 320, mainAxisExtent: 260, crossAxisSpacing: 12, mainAxisSpacing: 12),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 340, mainAxisExtent: 280, crossAxisSpacing: 12, mainAxisSpacing: 12),
                 itemCount: tickets.length,
                 itemBuilder: (_, i) {
                   final t = tickets[i];
                   final mins = DateTime.now().toUtc().difference(DateTime.parse(t['created_at'] as String)).inMinutes;
                   final items = (jsonDecode(t['items'] as String) as List).cast<Map<String, dynamic>>();
-                  return Card(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: mins >= 15 && t['status'] != 'ready' ? Colors.red : Colors.transparent, width: 2)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Text('#${t['ticket_number']}', style: Theme.of(context).textTheme.headlineSmall),
-                          const Spacer(),
-                          Text('${t['table_label'] != null ? 'Table ${t['table_label']}' : '${t['channel']}'.replaceAll('_', ' ')} · $mins min'),
-                        ]),
-                        Text('${t['status']}'),
-                        const Divider(),
-                        Expanded(
-                          child: ListView(children: [
-                            for (final it in items)
-                              Text('${(it['quantity'] as num).toStringAsFixed((it['quantity'] as num) == (it['quantity'] as num).roundToDouble() ? 0 : 2)}× ${it['name']}', style: const TextStyle(fontSize: 17)),
-                          ]),
-                        ),
-                        SizedBox(width: double.infinity, child: FilledButton(onPressed: () => _move(t), child: Text(_action[t['status']] ?? 'Done'))),
+                  final ready = t['status'] == 'ready';
+                  final late = mins >= 15 && !ready;
+                  return Container(
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: late ? const Color(0xFFD92D20) : ready ? const Color(0xFF1E7B48) : brandLine, width: late || ready ? 2 : 1)),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Text('#${t['ticket_number']}', style: numStyle(30, weight: FontWeight.w800)),
+                        const Spacer(),
+                        Pill('$mins min', color: late ? const Color(0xFFB42318) : brandNavy, background: late ? const Color(0xFFFDE4E1) : softNavy),
                       ]),
-                    ),
+                      Text(t['table_label'] != null ? 'Table ${t['table_label']}' : '${t['channel']}'.replaceAll('_', ' '), style: const TextStyle(color: slate, fontWeight: FontWeight.w600)),
+                      const DashedRule(padding: EdgeInsets.symmetric(vertical: 8)),
+                      Expanded(
+                        child: ListView(children: [
+                          for (final it in items)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                SizedBox(width: 36, child: Text('${(it['quantity'] as num).toStringAsFixed((it['quantity'] as num) == (it['quantity'] as num).roundToDouble() ? 0 : 2)}×', style: numStyle(17, weight: FontWeight.w800, color: brandOrange))),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('${it['name']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                                  if ((it['notes'] ?? '').toString().isNotEmpty) Text('${it['notes']}', style: const TextStyle(color: Color(0xFFB54708))),
+                                ])),
+                              ]),
+                            ),
+                        ]),
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: ready ? const Color(0xFF1E7B48) : brandNavy),
+                          onPressed: () => _move(t),
+                          child: Text(_action[t['status']] ?? 'Done', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ]),
                   );
                 },
               ),

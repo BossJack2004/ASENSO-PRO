@@ -128,4 +128,22 @@ To stay inside the Cloudflare free plan (see [cloudflare-free-tier.md](cloudflar
 
 ## Look
 
-The tablet uses the same colors, rounded shapes and motion as the web app: navy side rail with the logo, white cards, orange focus rings, fading tab changes, and shimmering placeholders while cloud data loads. Bricolage Grotesque, the web font, is not bundled yet; add the font files to `assets/fonts/` in Phase 4 and register them in `pubspec.yaml`.
+The tablet, phone and desktop app share the web app's palette and shapes. `lib/ui/theme.dart` holds the colors from the logo; `lib/ui/widgets/brand.dart` holds the shared pieces: `Panel` (white card), `Pill` (small status label), `EmptyState` (icon, title and next step), `QtyStepper` (− 2 +), `ProductInitials` (tinted square with the product's first letters when there is no photo), `DashedRule` (the receipt divider from asensopro.com) and `numStyle` (tabular figures so money lines up).
+
+| Screen | Design |
+|---|---|
+| PIN | Navy screen with the full logo, orange dots that fill as digits are typed, large rounded keys, orange sign-in key |
+| Sell | Search with scan hint, category pills, product tiles with photo or initials, an orange count badge on items already in the cart, stock pills (left, out) |
+| Cart | Order name or table, order type tabs, swipe a line left to remove it, quantity stepper, actions in one scrollable row (Discount, SC/PWD, Send to kitchen, Save to table, Split, Hold), totals that read like the bottom of a receipt, the total counts up when it changes, a 60 px Charge button |
+| Cart on phones | A navy View cart bar with the item count slides up from the bottom and opens the cart as a sheet |
+| Payment | One large number: amount due, then the change in orange. Payment methods as icon tiles. Exact and bill-size quick buttons for cash. |
+| Receipt | Navy banner with a check mark that pops in, the sale number and the change |
+| Tables | Free and busy counts, white tiles for free tables, orange tiles for tables with an open order |
+| Orders (kitchen) | Ticket cards with a large number, minutes waiting (red after 15), dashed divider, quantities in orange, green Ready state. The pickup display is navy with orange numbers. |
+| Daily report | Two number tiles, then Summary, payment methods, top products and expenses in cards. Skeleton while it loads. |
+
+Motion is short and stops when the device asks for reduced motion.
+
+`docs/brand/app-design-preview.png` is an HTML drawing of the sell screen, phone view and PIN screen made to check the layout. It is not a screenshot of the running app; compare it with real screenshots in Phase 4.
+
+Bricolage Grotesque, the web font, is not bundled yet; add the font files to `assets/fonts/` in Phase 4 and register them in `pubspec.yaml`.

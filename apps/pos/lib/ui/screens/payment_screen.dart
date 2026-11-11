@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'receipt_screen.dart';
 
@@ -63,56 +65,121 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  static const _icons = {
+    'cash': Icons.payments_outlined,
+    'gcash': Icons.account_balance_wallet_outlined,
+    'maya': Icons.account_balance_wallet_outlined,
+    'debit_card': Icons.credit_card,
+    'credit_card': Icons.credit_card,
+    'bank_transfer': Icons.account_balance_outlined,
+    'qr_ph': Icons.qr_code_2,
+  };
+
   @override
   Widget build(BuildContext context) {
     final change = tendered - widget.total;
+    final done = remaining == 0;
+    final needsRx = context.read<AppState>().needsRx;
     return Scaffold(
-      appBar: AppBar(title: Text('Charge ${formatPHP(widget.total)}')),
+      appBar: AppBar(title: const Text('Payment')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(padding: const EdgeInsets.all(24), children: [
-            if (context.read<AppState>().needsRx) ...[
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
+            // The number the cashier says out loud: what is still owed, or the change to hand back.
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+              child: Column(children: [
+                Text(done ? (change > 0 ? 'Change' : 'Fully paid') : 'Amount due', style: const TextStyle(color: slate, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(formatPHP(done ? change : remaining), key: ValueKey(done ? change : remaining), style: numStyle(44, weight: FontWeight.w800, color: done && change > 0 ? brandOrange : brandNavy)),
+                ),
+                if (payments.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Total ${formatPHP(widget.total)}, paid ${formatPHP(tendered)}', style: const TextStyle(color: muted, fontFeatures: tabular))),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            if (needsRx) ...[
               TextField(controller: rx, decoration: const InputDecoration(labelText: 'Prescription reference', helperText: 'Doctor, PRC number and Rx date. Required for prescription medicine.')),
               const SizedBox(height: 16),
             ],
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final m in paymentMethods.where((m) => m != 'other'))
-                ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => setState(() => method = m)),
-            ]),
-            const SizedBox(height: 16),
-            PesoField(controller: amount, label: method == 'cash' ? 'Cash received' : 'Amount'),
-            if (method == 'cash') ...[
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                for (final bill in [2000, 5000, 10000, 20000, 50000, 100000])
-                  if (bill >= remaining) ActionChip(label: Text(formatPHP(bill)), onPressed: () => amount.text = (bill / 100).toStringAsFixed(2)),
-              ]),
-            ],
-            if (referenceRequired.contains(method)) ...[
+            if (!done) ...[
+              const Text('How is the customer paying?', style: TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
+              const SizedBox(height: 10),
+              LayoutBuilder(builder: (_, c) {
+                final cols = c.maxWidth > 480 ? 4 : 3;
+                final w = (c.maxWidth - (cols - 1) * 8) / cols;
+                return Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final m in paymentMethods.where((m) => m != 'other'))
+                    SizedBox(
+                      width: w,
+                      height: 74,
+                      child: Material(
+                        color: method == m ? brandNavy : Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: method == m ? brandNavy : brandLine)),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setState(() {
+                            method = m;
+                            if (m != 'cash' && (parsePesos(amount.text) ?? 0) > remaining) amount.text = (remaining / 100).toStringAsFixed(2);
+                          }),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(_icons[m] ?? Icons.payments_outlined, color: method == m ? Colors.white : brandNavy),
+                            const SizedBox(height: 4),
+                            Text(paymentLabels[m]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: method == m ? Colors.white : brandNavy)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]);
+              }),
+              const SizedBox(height: 16),
+              PesoField(controller: amount, label: method == 'cash' ? 'Cash received' : 'Amount'),
+              if (method == 'cash') ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  ActionChip(label: const Text('Exact'), onPressed: () => amount.text = (remaining / 100).toStringAsFixed(2)),
+                  for (final bill in [2000, 5000, 10000, 20000, 50000, 100000])
+                    if (bill >= remaining) ActionChip(label: Text(formatPHP(bill), style: const TextStyle(fontFeatures: tabular)), onPressed: () => amount.text = (bill / 100).toStringAsFixed(2)),
+                ]),
+              ],
+              if (referenceRequired.contains(method)) ...[
+                const SizedBox(height: 12),
+                TextField(controller: reference, decoration: InputDecoration(labelText: '${paymentLabels[method]} reference number', helperText: 'Copy it from the customer\'s app or transfer slip')),
+              ],
+              if (method == 'debit_card' || method == 'credit_card') ...[
+                const SizedBox(height: 12),
+                TextField(controller: last4, maxLength: 4, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Last 4 digits (optional)', helperText: 'Never type the full card number')),
+              ],
               const SizedBox(height: 12),
-              TextField(controller: reference, decoration: InputDecoration(labelText: '${paymentLabels[method]} reference number', helperText: 'Copy it from the customer\'s app or transfer slip')),
+              SizedBox(height: 52, child: OutlinedButton.icon(onPressed: _add, icon: const Icon(Icons.add), label: Text('Add ${paymentLabels[method]} payment'))),
             ],
-            if (method == 'debit_card' || method == 'credit_card') ...[
-              const SizedBox(height: 12),
-              TextField(controller: last4, maxLength: 4, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Last 4 digits (optional)', helperText: 'Never type the full card number')),
-            ],
-            const SizedBox(height: 12),
-            OutlinedButton(onPressed: remaining == 0 ? null : _add, child: const Text('Add payment')),
-            const SectionTitle('Payments'),
-            if (payments.isEmpty) const Text('None yet'),
-            for (final p in payments)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(paymentLabels[p.method]!),
-                subtitle: p.reference == null ? null : Text('Ref ${p.reference}'),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(formatPHP(p.amount)), IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => payments.remove(p)))]),
+            if (payments.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Column(children: [
+                  for (final p in payments)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(_icons[p.method] ?? Icons.payments_outlined, color: brandNavy),
+                      title: Text(paymentLabels[p.method]!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: p.reference == null ? null : Text('Ref ${p.reference}'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(formatPHP(p.amount), style: numStyle(16)), IconButton(tooltip: 'Remove', icon: const Icon(Icons.close, color: muted), onPressed: () => setState(() => payments.remove(p)))]),
+                    ),
+                ]),
               ),
-            const Divider(),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Balance'), Text(formatPHP(remaining), style: const TextStyle(fontSize: 20))]),
-            if (change > 0) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Change'), Text(formatPHP(change), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold))]),
+            ],
             const SizedBox(height: 24),
-            FilledButton(onPressed: remaining > 0 || saving ? null : _complete, child: Text(saving ? 'Saving…' : 'Complete sale')),
+            SizedBox(
+              height: 60,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: brandNavy, disabledBackgroundColor: brandLine, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                onPressed: !done || saving ? null : _complete,
+                child: saving ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : Text(done ? 'Complete sale' : 'Add payments to continue', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+            ),
           ]),
         ),
       ),

@@ -49,7 +49,9 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
 
 /// Numeric keypad for PIN entry. Large keys for counter use.
 class PinPad extends StatefulWidget {
-  const PinPad({super.key, required this.onSubmit, this.length = 4, this.maxLength = 6});
+  const PinPad({super.key, required this.onSubmit, this.length = 4, this.maxLength = 6, this.dark = false});
+  /// White keys on the navy PIN screen; navy keys inside dialogs.
+  final bool dark;
   final Future<bool> Function(String pin) onSubmit;
   final int length;
   final int maxLength;
@@ -88,23 +90,53 @@ class _PinPadState extends State<PinPad> {
   @override
   Widget build(BuildContext context) {
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0', 'ok'];
+    final fg = widget.dark ? Colors.white : const Color(0xFF02205F);
+    final keyBg = widget.dark ? const Color(0x1AFFFFFF) : const Color(0xFFEEF2FA);
+    final shown = pin.length.clamp(widget.length, widget.maxLength).toInt();
     return SizedBox(
       width: 300,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(busy ? 'Checking…' : wrong ? 'Wrong PIN' : '•' * pin.length + '○' * (widget.length - pin.length).clamp(0, 6).toInt(), style: TextStyle(fontSize: 28, letterSpacing: 8, color: wrong ? Theme.of(context).colorScheme.error : null)),
+        SizedBox(
+          height: 36,
+          child: busy
+              ? Text('Checking…', style: TextStyle(color: fg, fontSize: 16))
+              : wrong
+                  ? const Text('Wrong PIN, try again', style: TextStyle(color: Color(0xFFFC5E00), fontSize: 16, fontWeight: FontWeight.w600))
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (var i = 0; i < shown; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          margin: const EdgeInsets.symmetric(horizontal: 7),
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: i < pin.length ? const Color(0xFFFC5E00) : Colors.transparent, border: Border.all(color: i < pin.length ? const Color(0xFFFC5E00) : fg.withAlpha(110), width: 2)),
+                        ),
+                    ]),
+        ),
         const SizedBox(height: 16),
         GridView.count(
           shrinkWrap: true,
           crossAxisCount: 3,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.4,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.25,
           physics: const NeverScrollableScrollPhysics(),
           children: [
             for (final k in keys)
-              FilledButton.tonal(
-                onPressed: () => _press(k),
-                child: k == '<' ? const Icon(Icons.backspace_outlined) : k == 'ok' ? const Icon(Icons.check) : Text(k, style: const TextStyle(fontSize: 24)),
+              Material(
+                color: k == 'ok' ? const Color(0xFFFC5E00) : keyBg,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _press(k),
+                  child: Center(
+                    child: k == '<'
+                        ? Icon(Icons.backspace_outlined, color: fg, semanticLabel: 'Delete')
+                        : k == 'ok'
+                            ? const Icon(Icons.arrow_forward_rounded, color: Colors.white, semanticLabel: 'Sign in')
+                            : Text(k, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: fg)),
+                  ),
+                ),
               ),
           ],
         ),

@@ -2,6 +2,20 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.11.0, 2026-11-11: App redesign for tablet, phone and desktop (PR #11)
+
+### Added
+- `lib/ui/widgets/brand.dart`: Panel, Pill, EmptyState, QtyStepper, ProductInitials, DashedRule and tabular number style.
+- `docs/brand/app-design-preview.png`, an HTML drawing of the new sell, phone and PIN screens.
+
+### Changed
+- PIN screen: navy with the full logo, filling orange dots, large rounded keys.
+- Sell screen: category pills, product tiles with initials when there is no photo, in-cart count badges, stock pills, empty states that say what to do.
+- Cart: order type tabs, swipe to remove, quantity stepper, scrollable action row, receipt-style totals, animated total, 60 px Charge button. Phones get a sliding View cart bar.
+- Payment: one large amount due or change figure, icon tiles for payment methods, Exact and bill quick buttons.
+- Receipt: navy success banner with an animated check and the change.
+- Tables, kitchen orders, pickup display, daily report and the top bar (sync status dot, cashier initials) restyled with the brand colors.
+
 ## 0.10.0, 2026-11-11: Google sign-in, Brevo email, HitPay payments, motion and free-tier savings (PR #10)
 
 ### Added
