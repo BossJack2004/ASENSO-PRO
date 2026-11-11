@@ -11,6 +11,7 @@ cd apps/pos
 # Generates android/, ios/, windows/, macos/, linux/ folders. Run once.
 flutter create --org ph.precodes --project-name precodes_pos --platforms=android,ios,windows,macos,linux .
 flutter pub get
+dart run flutter_launcher_icons   # app icons from assets/brand/app-icon-1024.png
 flutter analyze
 flutter test
 ```
