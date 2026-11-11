@@ -55,7 +55,17 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final sync = context.watch<SyncService>();
-    final dests = _all.where((d) => (d.permission == null || app.can(d.permission!)) && (d.modules == null || d.modules!.any(app.business!.has))).toList();
+    var dests = _all.where((d) => (d.permission == null || app.can(d.permission!)) && (d.modules == null || d.modules!.any(app.business!.has))).toList();
+    // Tab order and hidden tabs come from the Business Builder. Sell and Settings always stay.
+    final layout = app.business!.tabletLayout;
+    if (layout.isNotEmpty) {
+      String id(_Dest d) => d.label.toLowerCase();
+      dests = dests.where((d) => layout.contains(id(d)) || id(d) == 'sell' || id(d) == 'settings').toList()
+        ..sort((a, b) {
+          int pos(_Dest d) => layout.contains(id(d)) ? layout.indexOf(id(d)) : 999;
+          return pos(a).compareTo(pos(b));
+        });
+    }
     if (index >= dests.length) index = 0;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final lic = sync.license;
@@ -72,8 +82,8 @@ class _HomeShellState extends State<HomeShell> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: wide ? null : Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/brand/mark-512.png')),
-        title: Text(app.business!.name),
+        leading: wide ? null : Padding(padding: const EdgeInsets.all(10), child: BusinessLogo(brand: app.business!.brand, size: 36)),
+        title: Text(app.business!.displayName),
         actions: [
           _SyncChip(sync: sync),
           const SizedBox(width: 8),
@@ -88,7 +98,7 @@ class _HomeShellState extends State<HomeShell> {
       body: wide
           ? Row(children: [
               NavigationRail(
-                leading: Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: Image.asset('assets/brand/mark-512.png', width: 44, height: 44, semanticLabel: 'AsensoPro')),
+                leading: Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: BusinessLogo(brand: app.business!.brand, size: 44)),
                 selectedIndex: index,
                 labelType: NavigationRailLabelType.all,
                 onDestinationSelected: (i) => setState(() => index = i),

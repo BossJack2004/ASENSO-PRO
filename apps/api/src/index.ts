@@ -18,6 +18,7 @@ import { registerIndustryRoutes } from "./routes/industry.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerBillingRoutes } from "./routes/billing.js";
 import { registerPlatformRoutes, sendTrialReminders } from "./routes/platform.js";
+import { registerBuilderRoutes } from "./routes/builder.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -36,6 +37,7 @@ registerIndustryRoutes(router);
 registerAccountRoutes(router);
 registerBillingRoutes(router);
 registerPlatformRoutes(router);
+registerBuilderRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 
 /** Per-IP limits for unauthenticated endpoints. Counts live in D1 (fixed one-minute windows). */

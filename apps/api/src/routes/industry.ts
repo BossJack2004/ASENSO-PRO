@@ -1,3 +1,4 @@
+import { requireModule } from "../modules-gate.js";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { assertBranch, auditStmt, branchFilter, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
@@ -31,6 +32,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Upsert by id so a tablet can create tables offline and sync them. */
   r.post("/api/v1/tables", async (req, ctx) => {
     const a = requireTenant(ctx, "tables.manage");
+    await requireModule(ctx, a.tenantId, "tables");
     const b = await readJson(req);
     const branchId = v.str(b, "branchId");
     await assertBranch(ctx, a, branchId);
@@ -59,6 +61,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.delete("/api/v1/tables/:id", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "tables.manage");
+    await requireModule(ctx, a.tenantId, "tables");
     const busy = await first(ctx.db, "SELECT id FROM held_orders WHERE table_id = ? AND tenant_id = ? AND status = 'held'", p.id, a.tenantId);
     if (busy) throw conflict("this table has an open order");
     const res = await ctx.db.batch([stmt(ctx.db, "UPDATE tables SET archived_at = ? WHERE id = ? AND tenant_id = ?", nowIso(), p.id, a.tenantId), changeFeedStmt(ctx, a.tenantId, "table", p.id)]);
@@ -69,6 +72,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Floor view: each table with its open order (a held order linked to the table). */
   r.get("/api/v1/tables/board", async (req, ctx) => {
     const a = requireTenant(ctx, "tables.serve");
+    await requireModule(ctx, a.tenantId, "tables");
     const branchId = new URL(req.url).searchParams.get("branchId");
     if (!branchId) throw badRequest("branchId is required");
     await assertBranch(ctx, a, branchId);
@@ -82,6 +86,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.post("/api/v1/tables/:id/transfer", async (req, ctx, p) => {
     const a = requireTenant(ctx, "tables.serve");
+    await requireModule(ctx, a.tenantId, "tables");
     const to = v.str(await readJson(req), "toTableId");
     const order = await first<{ id: string; branch_id: string }>(ctx.db, "SELECT id, branch_id FROM held_orders WHERE table_id = ? AND tenant_id = ? AND status = 'held'", p.id, a.tenantId);
     if (!order) throw notFound("open order on this table");
@@ -106,6 +111,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
    */
   r.post("/api/v1/kitchen/tickets", async (req, ctx) => {
     const a = requireTenant(ctx, "kitchen.view");
+    await requireModule(ctx, a.tenantId, "kitchen_tickets", "order_queue", "tables");
     const b = await readJson(req);
     const id = v.str(b, "id", { optional: true, max: 100 }) ?? uuid();
     const existing = await first(ctx.db, "SELECT id, ticket_number FROM kitchen_tickets WHERE id = ? AND tenant_id = ?", id, a.tenantId);
@@ -143,6 +149,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/kitchen/tickets", async (req, ctx) => {
     const a = requireTenant(ctx, "kitchen.view");
+    await requireModule(ctx, a.tenantId, "kitchen_tickets", "order_queue", "tables");
     const u = new URL(req.url).searchParams;
     const branchId = u.get("branchId");
     if (!branchId) throw badRequest("branchId is required");
@@ -165,6 +172,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Status only moves forward (queued → preparing → ready → served), or to cancelled. */
   r.post("/api/v1/kitchen/tickets/:id/status", async (req, ctx, p) => {
     const a = requireTenant(ctx, "kitchen.view");
+    await requireModule(ctx, a.tenantId, "kitchen_tickets", "order_queue", "tables");
     const to = v.oneOf(await readJson(req), "status", [...KITCHEN_FLOW, "cancelled"] as const);
     const t = await first<{ status: string; branch_id: string }>(ctx.db, "SELECT status, branch_id FROM kitchen_tickets WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!t) throw notFound("ticket");
@@ -198,6 +206,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.post("/api/v1/appointments", async (req, ctx) => {
     const a = requireTenant(ctx, "appointments.manage");
+    await requireModule(ctx, a.tenantId, "appointments");
     const b = await readJson(req);
     const branchId = v.str(b, "branchId");
     await assertBranch(ctx, a, branchId);
@@ -237,6 +246,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/appointments", async (req, ctx) => {
     const a = requireTenant(ctx, "appointments.manage");
+    await requireModule(ctx, a.tenantId, "appointments");
     const u = new URL(req.url).searchParams;
     const branchId = u.get("branchId");
     if (!branchId) throw badRequest("branchId is required");
@@ -263,6 +273,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/appointments/:id", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "appointments.manage");
+    await requireModule(ctx, a.tenantId, "appointments");
     const ap = await first<{ branch_id: string }>(ctx.db, "SELECT ap.*, p.name AS service_name, u.full_name AS staff_name FROM appointments ap JOIN products p ON p.id = ap.service_id LEFT JOIN users u ON u.id = ap.staff_id WHERE ap.id = ? AND ap.tenant_id = ?", p.id, a.tenantId);
     if (!ap) throw notFound("appointment");
     await assertBranch(ctx, a, ap.branch_id);
@@ -271,6 +282,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.patch("/api/v1/appointments/:id", async (req, ctx, p) => {
     const a = requireTenant(ctx, "appointments.manage");
+    await requireModule(ctx, a.tenantId, "appointments");
     const ap = await first<{ status: string; staff_id: string | null; start_at: string; end_at: string; branch_id: string }>(ctx.db, "SELECT status, staff_id, start_at, end_at, branch_id FROM appointments WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!ap) throw notFound("appointment");
     await assertBranch(ctx, a, ap.branch_id);
@@ -298,6 +310,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Commission = line net × service's commission rate, per staff member who did the work. */
   r.get("/api/v1/reports/commissions", async (req, ctx) => {
     const a = requireTenant(ctx, "reports.branch");
+    await requireModule(ctx, a.tenantId, "appointments");
     const u = new URL(req.url).searchParams;
     const from = u.get("from");
     const to = u.get("to");
@@ -328,6 +341,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Receive stock under a batch number and expiry date. */
   r.post("/api/v1/inventory/batches", async (req, ctx) => {
     const a = requireTenant(ctx, "inventory.adjust");
+    await requireModule(ctx, a.tenantId, "batches", "expiry");
     const b = await readJson(req);
     const branchId = v.str(b, "branchId");
     await assertBranch(ctx, a, branchId);
@@ -352,6 +366,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/inventory/batches", async (req, ctx) => {
     const a = requireTenant(ctx, "inventory.view");
+    await requireModule(ctx, a.tenantId, "batches", "expiry");
     const u = new URL(req.url).searchParams;
     const branchId = u.get("branchId");
     if (!branchId) throw badRequest("branchId is required");
@@ -381,6 +396,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Take an expired or damaged batch out of stock in one step. */
   r.post("/api/v1/inventory/batches/:id/dispose", async (req, ctx, p) => {
     const a = requireTenant(ctx, "inventory.adjust");
+    await requireModule(ctx, a.tenantId, "batches", "expiry");
     const bt = await first<{ branch_id: string; product_id: string; batch_no: string }>(ctx.db, "SELECT branch_id, product_id, batch_no FROM product_batches WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!bt) throw notFound("batch");
     await assertBranch(ctx, a, bt.branch_id);
@@ -402,6 +418,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Each room gets a service product for its nightly rate, so room revenue goes through normal sales, VAT and reports. */
   r.post("/api/v1/rooms", async (req, ctx) => {
     const a = requireTenant(ctx, "rooms.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const b = await readJson(req);
     const branchId = v.str(b, "branchId");
     await assertBranch(ctx, a, branchId);
@@ -427,6 +444,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.patch("/api/v1/rooms/:id", async (req, ctx, p) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const room = await first<{ branch_id: string; product_id: string; status: string }>(ctx.db, "SELECT branch_id, product_id, status FROM rooms WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!room) throw notFound("room");
     await assertBranch(ctx, a, room.branch_id);
@@ -446,6 +464,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/rooms/board", async (req, ctx) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const branchId = new URL(req.url).searchParams.get("branchId");
     if (!branchId) throw badRequest("branchId is required");
     await assertBranch(ctx, a, branchId);
@@ -465,6 +484,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.post("/api/v1/stays", async (req, ctx) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const b = await readJson(req);
     const room = await first<{ branch_id: string; status: string; product_id: string }>(ctx.db, "SELECT branch_id, status, product_id FROM rooms WHERE id = ? AND tenant_id = ? AND archived_at IS NULL", v.str(b, "roomId"), a.tenantId);
     if (!room) throw notFound("room");
@@ -508,6 +528,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Minibar, laundry, restaurant charges to the room. Stock moves when the folio is paid as a sale. */
   r.post("/api/v1/stays/:id/charges", async (req, ctx, p) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const stay = await first<{ status: string; branch_id: string }>(ctx.db, "SELECT status, branch_id FROM stays WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!stay) throw notFound("stay");
     await assertBranch(ctx, a, stay.branch_id);
@@ -525,6 +546,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
 
   r.delete("/api/v1/stays/:id/charges/:chargeId", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const res = await ctx.db.batch([
       stmt(ctx.db, "UPDATE stay_charges SET voided_at = ?, voided_by = ? WHERE id = ? AND stay_id = ? AND tenant_id = ? AND voided_at IS NULL AND stay_id IN (SELECT id FROM stays WHERE status = 'in_house')", nowIso(), a.userId, p.chargeId, p.id, a.tenantId),
       auditStmt(ctx, "stay.charge_voided", { type: "stay", id: p.id, after: { chargeId: p.chargeId } }),
@@ -540,6 +562,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
    */
   r.get("/api/v1/stays/:id/folio", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const stay = await first<{ room_id: string; nightly_rate: number; check_in_at: string; checked_out_at: string | null; guest_name: string; status: string; branch_id: string }>(ctx.db, "SELECT * FROM stays WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!stay) throw notFound("stay");
     await assertBranch(ctx, a, stay.branch_id);
@@ -558,6 +581,7 @@ export function registerIndustryRoutes(r: Router<Ctx>) {
   /** Called after the folio sale is recorded. Frees the room for cleaning. */
   r.post("/api/v1/stays/:id/checkout", async (req, ctx, p) => {
     const a = requireTenant(ctx, "stays.manage");
+    await requireModule(ctx, a.tenantId, "rooms");
     const stay = await first<{ room_id: string; status: string; branch_id: string }>(ctx.db, "SELECT room_id, status, branch_id FROM stays WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
     if (!stay) throw notFound("stay");
     await assertBranch(ctx, a, stay.branch_id);

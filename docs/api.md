@@ -370,3 +370,15 @@ POST /sales also accepts `staffId` per line and `rxReference`. It returns 400 wh
 ## Kinds of business (migration 0008)
 
 POST /auth/register accepts `industry` (an ID from `packages/core/src/industries.ts`) instead of `businessType`. The API stores the base type in `business_type`, the choice in `industry`, and for `custom` the owner's words from `industryLabel` (2 to 60 characters). An unknown industry returns 400. Older clients that send `businessType` still work. PATCH /businesses/me accepts `industry_label`. Provider lists and the overview's businesses-by-type use the industry.
+
+
+## Business Builder (migration 0009)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /provider/businesses/:tenantId/config | provider.builder.manage | Business, modules, saved tablet layout, resolved tabs, brand |
+| PUT | /provider/businesses/:tenantId/config | provider.builder.manage | Any of `modules`, `tabletLayout`, `brand`. Unknown module or tab IDs return 400; a logo that is not a small PNG, JPEG or WebP data URL returns 400 |
+| GET, POST | /provider/templates | provider.builder.manage | Body `{ name, description?, industry?, modules, tabletLayout }`. Duplicate name returns 409 |
+| DELETE | /provider/templates/:id | provider.builder.manage | |
+
+Industry endpoints (tables, kitchen, appointments, commissions, batches, rooms, stays) return 403 when the business does not have the matching module.

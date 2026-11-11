@@ -103,7 +103,7 @@ const TABS: { href: string; label: string; icon: IconName }[] = [
 ];
 
 export function Shell({ children, area }: { children: ReactNode; area: "business" | "provider" }) {
-  const { me, branches, branchId, setBranchId, isProvider, modules } = useMe();
+  const { me, branches, branchId, setBranchId, isProvider, modules, brand, businessName } = useMe();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -115,6 +115,21 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     if (area === "provider" && !isProvider) router.replace("/");
   }, [me, isProvider, area, path, router]);
   useEffect(() => setOpen(false), [path]);
+
+  // White label: Tailwind 4 colors are CSS variables, so a business's own
+  // colors from the Business Builder recolor the whole dashboard.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const p = !isProvider ? brand.primary : undefined;
+    const a = !isProvider ? brand.accent : undefined;
+    const set = (k: string, v?: string) => (v ? root.setProperty(k, v) : root.removeProperty(k));
+    set("--color-navy", p);
+    set("--color-emerald-800", p);
+    set("--color-emerald-900", p);
+    set("--color-accent", a);
+    set("--color-emerald-700", a);
+    if (!isProvider && brand.displayName) document.title = brand.displayName;
+  }, [brand, isProvider]);
 
   if (!me)
     return (
@@ -145,7 +160,16 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
   const role = isProvider ? "Precodes admin" : me.isOwner ? "Owner" : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
   const initials = me.user.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
-  const brand = (
+  const whiteLabel = !isProvider && (brand.displayName || brand.logo);
+  const brandBlock = whiteLabel ? (
+    <div className="flex items-center gap-3">
+      <img src={brand.logo || "/mark-192.png"} alt="" width={40} height={40} className="h-10 w-10 rounded-lg bg-white object-contain p-0.5" />
+      <div className="min-w-0">
+        <div className="truncate text-lg font-extrabold tracking-tight">{brand.displayName || businessName}</div>
+        <div className="text-xs text-white/60">Powered by AsensoPro</div>
+      </div>
+    </div>
+  ) : (
     <div className="flex items-center gap-3">
       <img src="/mark-192.png" alt="" width={40} height={40} className="h-10 w-10" />
       <div>
@@ -167,7 +191,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
       {/* Navigation: full-screen sheet on phones (More), fixed sidebar from md up */}
       {open && <div className="fixed inset-0 z-40 bg-navy/50 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} />}
       <aside className={`${open ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-50 flex w-[86%] max-w-xs flex-col overflow-y-auto bg-navy text-white transition-transform duration-200 md:sticky md:top-0 md:h-screen md:w-64 md:max-w-none md:translate-x-0`}>
-        <div className="px-5 pb-5 pt-[max(1.5rem,env(safe-area-inset-top))]">{brand}</div>
+        <div className="px-5 pb-5 pt-[max(1.5rem,env(safe-area-inset-top))]">{brandBlock}</div>
         {branchPicker && <div className="px-4 pb-4 md:hidden">{branchPicker}</div>}
         <nav className="flex-1 space-y-5 px-3 pb-6">
           {nav.map((g) => (
@@ -194,7 +218,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar */}
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-stone-200/70 bg-white/85 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md md:hidden">
-          <img src="/mark-192.png" alt="" width={32} height={32} className="h-8 w-8" />
+          <img src={(!isProvider && brand.logo) || "/mark-192.png"} alt="" width={32} height={32} className="h-8 w-8 rounded-md object-contain" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[17px] font-bold text-navy">{current}</div>
             <div className="truncate text-xs text-stone-500">{isProvider ? "All businesses" : branchId ? branches.find((b) => b.id === branchId)?.name : branches.length === 1 ? branches[0].name : "All branches"}</div>

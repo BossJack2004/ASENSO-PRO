@@ -1,8 +1,9 @@
+import { clearModuleCache } from "../modules-gate.js";
 import { isPermission, OWNER_ONLY } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword } from "../crypto.js";
-import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx } from "../context.js";
+import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt } from "../context.js";
 import { currentLicense } from "./licensing.js";
 
 export function registerOrgRoutes(r: Router<Ctx>) {
@@ -30,7 +31,9 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     await ctx.db.batch([
       stmt(ctx.db, `UPDATE businesses SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE tenant_id = ?`, ...keys.map((k) => fields[k]), nowIso(), a.tenantId),
       auditStmt(ctx, "business.updated", { type: "business", before, after: fields }),
+      changeFeedStmt(ctx, a.tenantId, "business", a.tenantId),
     ]);
+    clearModuleCache(a.tenantId);
     return json(await first(ctx.db, "SELECT * FROM businesses WHERE tenant_id = ?", a.tenantId));
   });
 

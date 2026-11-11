@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { industryLabel } from "@precodes/core";
@@ -98,6 +99,11 @@ export default function ProviderBusinesses() {
               <dt className="text-stone-500">Size</dt><dd className="col-span-2">{sel.branches} branch(es), {sel.terminals} terminal(s)</dd>
               <dt className="text-stone-500">Joined</dt><dd className="col-span-2">{manilaTime(sel.created_at)}</dd>
             </dl>
+            {can("provider.builder.manage") && (
+              <Link href={`/provider/businesses/${sel.tenant_id}/builder`} className="flex min-h-11 items-center justify-center rounded-xl bg-navy px-4 text-sm font-semibold text-white">
+                Open Business Builder: features, tabs, white label
+              </Link>
+            )}
             {can("provider.licenses.manage") && sel.license_id && (
               <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-3">
                 <Button variant="secondary" onClick={() => extend(7)}>Extend 7 days</Button>
