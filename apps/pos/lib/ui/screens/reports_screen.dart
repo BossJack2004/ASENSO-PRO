@@ -5,6 +5,8 @@ import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
 import '../../data/store.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -99,13 +101,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final r = t;
-    if (r == null) return const Center(child: CircularProgressIndicator());
-    Widget row(String l, int v, {bool bold = false}) => ListTile(dense: true, title: Text(l, style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null), trailing: Text(formatPHP(v), style: bold ? const TextStyle(fontWeight: FontWeight.bold, fontSize: 18) : null));
+    if (r == null) {
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        const Skeleton(height: 28, width: 220),
+        const SizedBox(height: 16),
+        Row(children: [for (var i = 0; i < 2; i++) const Expanded(child: Padding(padding: EdgeInsets.only(right: 12), child: Skeleton(height: 96, radius: 18)))]),
+        const SizedBox(height: 16),
+        const Skeleton(height: 220, radius: 18),
+      ]);
+    }
+    Widget row(String l, int v, {bool bold = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            Expanded(child: Text(l, style: TextStyle(color: bold ? brandNavy : slate, fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
+            Text(formatPHP(v), style: numStyle(bold ? 18 : 15, weight: bold ? FontWeight.w800 : FontWeight.w500)),
+          ]),
+        );
+    Widget tile(String label, String value, {Color color = brandNavy}) => Expanded(
+          child: Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: muted, fontSize: 13)),
+              const SizedBox(height: 4),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: numStyle(26, weight: FontWeight.w800, color: color))),
+            ]),
+          ),
+        );
+    Widget section(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy, fontSize: 16)), const SizedBox(height: 6), ...children])),
+        );
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [
-        Expanded(child: Text('Daily report · $day', style: Theme.of(context).textTheme.titleLarge)),
-        IconButton(
-          icon: const Icon(Icons.calendar_month),
+        Expanded(child: Text('Daily report', style: Theme.of(context).textTheme.headlineSmall)),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.calendar_month, size: 18),
+          label: Text(day, style: const TextStyle(fontFeatures: tabular)),
           onPressed: () async {
             final d = await showDatePicker(context: context, firstDate: DateTime(2024), lastDate: DateTime.now(), initialDate: DateTime.parse(day));
             if (d != null) {
@@ -115,21 +145,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
           },
         ),
       ]),
-      Text('${r['transactions']} sale(s)'),
+      const SizedBox(height: 14),
+      Row(children: [
+        if (app.can('reports.branch')) tile('Net sales', formatPHP(r['net_sales'] as int)),
+        if (app.can('reports.branch')) const SizedBox(width: 12),
+        tile('Sales', '${r['transactions']}', color: brandOrange),
+      ]),
       if (app.can('reports.branch')) ...[
-        row('Gross sales', r['gross_sales'] as int),
-        row('Discounts', -(r['regular_discounts'] as int)),
-        row('SC/PWD discounts', -(r['sc_pwd_discounts'] as int)),
-        row('Refunds', -((r['refunds'] as Map)['amount'] as int)),
-        row('Net sales', r['net_sales'] as int, bold: true),
-        if (app.business!.vatRegistered) row('VAT included', r['vat_amount'] as int),
-        row('Expenses', -(r['expenses'] as int)),
-        const SectionTitle('By payment method'),
-        for (final p in (r['payments'] as List).cast<Map<String, Object?>>()) row(paymentLabels[p['method']] ?? '${p['method']}', p['amount'] as int),
-        const SectionTitle('Top products'),
-        for (final p in (r['top_products'] as List).cast<Map<String, Object?>>()) ListTile(dense: true, title: Text(p['name'] as String), subtitle: Text('qty ${p['qty']}'), trailing: Text(formatPHP(p['net'] as int))),
-        const SectionTitle('Expenses'),
-        for (final e in expenses) ListTile(dense: true, title: Text(e['category'] as String), subtitle: e['description'] == null ? null : Text(e['description'] as String), trailing: Text(formatPHP(e['amount'] as int))),
+        section('Summary', [
+          row('Gross sales', r['gross_sales'] as int),
+          row('Discounts', -(r['regular_discounts'] as int)),
+          row('SC/PWD discounts', -(r['sc_pwd_discounts'] as int)),
+          row('Refunds', -((r['refunds'] as Map)['amount'] as int)),
+          const DashedRule(padding: EdgeInsets.symmetric(vertical: 4)),
+          row('Net sales', r['net_sales'] as int, bold: true),
+          if (app.business!.vatRegistered) row('VAT included', r['vat_amount'] as int),
+          row('Expenses', -(r['expenses'] as int)),
+        ]),
+        section('By payment method', [for (final p in (r['payments'] as List).cast<Map<String, Object?>>()) row(paymentLabels[p['method']] ?? '${p['method']}', p['amount'] as int)]),
+        section('Top products', [
+          for (final p in (r['top_products'] as List).cast<Map<String, Object?>>())
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Expanded(child: Text(p['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Text('${p['qty']}×  ', style: const TextStyle(color: muted, fontFeatures: tabular)),
+                Text(formatPHP(p['net'] as int), style: numStyle(15)),
+              ]),
+            ),
+        ]),
+        if (expenses.isNotEmpty) section('Expenses', [for (final e in expenses) row('${e['category']}${e['description'] == null ? '' : ', ${e['description']}'}', e['amount'] as int)]),
       ],
       const SizedBox(height: 16),
       Wrap(spacing: 8, runSpacing: 8, children: [

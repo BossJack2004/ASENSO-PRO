@@ -6,6 +6,8 @@ import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../data/store.dart';
 import '../../receipts/receipt_pdf.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 /// Digital receipt. Shown after every sale whether or not a printer exists.
@@ -20,16 +22,28 @@ class ReceiptScreen extends StatelessWidget {
     final app = context.read<AppState>();
     final b = app.business!;
     return Scaffold(
-      appBar: AppBar(title: Text(receipt.docNumber), automaticallyImplyLeading: !justSold),
+      appBar: AppBar(title: Text(justSold ? 'Receipt' : receipt.docNumber), automaticallyImplyLeading: !justSold, backgroundColor: justSold ? brandNavy : null, foregroundColor: justSold ? Colors.white : null),
       body: Column(children: [
         if (justSold)
           Container(
             width: double.infinity,
-            color: Theme.of(context).colorScheme.primaryContainer,
-            padding: const EdgeInsets.all(16),
+            color: brandNavy,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
             child: Column(children: [
-              const Text('Sale saved'),
-              if (receipt.change > 0) Text('Change ${formatPHP(receipt.change)}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: MediaQuery.of(context).disableAnimations ? 1 : 0, end: 1),
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeOutBack,
+                builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                child: Container(width: 52, height: 52, decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, color: Colors.white, size: 32)),
+              ),
+              const SizedBox(height: 10),
+              Text('Sale saved, ${receipt.docNumber}', style: const TextStyle(color: Color(0xCCFFFFFF), fontWeight: FontWeight.w600)),
+              if (receipt.change > 0) ...[
+                const SizedBox(height: 6),
+                const Text('Change', style: TextStyle(color: Color(0xCCFFFFFF))),
+                Text(formatPHP(receipt.change), style: numStyle(40, weight: FontWeight.w800, color: Colors.white)),
+              ],
             ]),
           ),
         Expanded(
@@ -44,7 +58,7 @@ class ReceiptScreen extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+          child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
             OutlinedButton.icon(onPressed: () => shareReceipt(b, receipt), icon: const Icon(Icons.share), label: const Text('Share / save PDF')),
             OutlinedButton.icon(
               onPressed: () async {
@@ -57,7 +71,7 @@ class ReceiptScreen extends StatelessWidget {
               icon: const Icon(Icons.print_outlined),
               label: const Text('Print'),
             ),
-            if (justSold) FilledButton(onPressed: () => Navigator.pop(context), child: const Text('New sale')),
+            if (justSold) FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.add_shopping_cart), label: const Text('New sale')),
           ]),
         ),
       ]),

@@ -5,6 +5,8 @@ import '../../app_state.dart';
 import '../../core/rules.dart';
 import '../../sync/sync_service.dart';
 import 'history_screen.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
 import 'inventory_screen.dart';
 import 'kitchen_screen.dart';
 import 'tables_screen.dart';
@@ -71,8 +73,12 @@ class _HomeShellState extends State<HomeShell> {
         actions: [
           _SyncChip(sync: sync),
           const SizedBox(width: 8),
-          Center(child: Text(app.staff!.fullName)),
-          IconButton(tooltip: 'Lock', icon: const Icon(Icons.lock_outline), onPressed: app.signOut),
+          Tooltip(
+            message: app.staff!.fullName,
+            child: CircleAvatar(radius: 17, backgroundColor: brandOrange, child: Text(app.staff!.fullName.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join(), style: const TextStyle(color: brandNavy, fontWeight: FontWeight.w800, fontSize: 13))),
+          ),
+          IconButton(tooltip: 'Lock and switch cashier', icon: const Icon(Icons.lock_outline), onPressed: app.signOut),
+          const SizedBox(width: 4),
         ],
       ),
       body: wide
@@ -114,6 +120,29 @@ class _SyncChip extends StatelessWidget {
       SyncState.failed => ('Retrying $pending', Icons.cloud_off_outlined),
       SyncState.attention => ('Needs attention', Icons.error_outline),
     };
-    return ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: sync.state == SyncState.standalone ? null : sync.run);
+    final dot = switch (sync.state) {
+      SyncState.synced => const Color(0xFF1E7B48),
+      SyncState.standalone => muted,
+      SyncState.attention || SyncState.failed => const Color(0xFFD92D20),
+      _ => brandOrange,
+    };
+    return Material(
+      color: Colors.white,
+      shape: const StadiumBorder(side: BorderSide(color: brandLine)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: sync.state == SyncState.standalone ? null : sync.run,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Icon(icon, size: 16, color: brandNavy),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy, fontSize: 13)),
+          ]),
+        ),
+      ),
+    );
   }
 }
