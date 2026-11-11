@@ -252,8 +252,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
 
   r.get("/api/v1/auth/me", async (_req, ctx) => {
     const a = requireAuth(ctx);
-    const user = await first(ctx.db, "SELECT id, tenant_id, email, full_name, (totp_secret_enc IS NOT NULL) AS has_2fa FROM users WHERE id = ?", a.userId);
-    return json({ user, permissions: [...a.permissions].sort(), isOwner: a.isOwner, branches: a.branches === "all" ? "all" : [...a.branches] });
+    const user = await first(ctx.db, "SELECT id, tenant_id, email, full_name, (totp_secret_enc IS NOT NULL) AS has_2fa, must_change_password FROM users WHERE id = ?", a.userId);
+    return json({ user, mustChangePassword: !!(user as any)?.must_change_password, permissions: [...a.permissions].sort(), isOwner: a.isOwner, branches: a.branches === "all" ? "all" : [...a.branches] });
   });
 
   r.post("/api/v1/auth/2fa/setup", async (_req, ctx) => {

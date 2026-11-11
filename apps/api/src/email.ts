@@ -26,6 +26,8 @@ type Templates = {
   license_activated: { name: string; business: string; plan: string; until: string };
   payment_received: { name: string; business: string; plan: string; amount: string; reference: string; until: string };
   password_reset: { name: string; minutes: number };
+  staff_invite: { name: string; business: string; role: string; email: string; tempPassword: string; branches: string; by: string };
+  staff_password: { name: string; business: string; email: string; tempPassword: string; by: string };
   test: Record<string, never>;
 };
 export type TemplateName = keyof Templates;
@@ -52,6 +54,22 @@ function render<T extends TemplateName>(t: T, d: Templates[T], web: string): { s
     case "payment_received": {
       const x = d as Templates["payment_received"];
       return { subject: `Payment received: ${x.amount}`, text: `We received ${x.amount} for ${x.plan}. Reference ${x.reference}.`, html: layout("Payment received", p(`We received <b>${esc(x.amount)}</b> from ${esc(x.business)} for <b>${esc(x.plan)}</b>.`) + p(`Reference: ${esc(x.reference)}<br>Active until: ${esc(x.until)}`) + p("This is an acknowledgement of payment, not an official receipt."), { label: "See your subscription", url: `${web}/subscription` }) };
+    }
+    case "staff_invite": {
+      const x = d as Templates["staff_invite"];
+      return {
+        subject: `Your ${x.business} account on AsensoPro`,
+        text: `Hi ${x.name}, ${x.by} made your account at ${x.business}. Role: ${x.role}. Branch: ${x.branches}. Sign in at ${web}/login with ${x.email} and the temporary password ${x.tempPassword}. You will choose your own password after signing in.`,
+        html: layout(`Welcome to ${esc(x.business)}`, p(`Hi ${esc(x.name)}, ${esc(x.by)} made your AsensoPro account.`) + p(`Role: <b>${esc(x.role)}</b><br>Branch: <b>${esc(x.branches)}</b>`) + p(`Email: <b>${esc(x.email)}</b><br>Temporary password: <b style="font-family:monospace;font-size:16px">${esc(x.tempPassword)}</b>`) + p("After you sign in, you will be asked to choose your own password. On My work you can see your schedule, time record, leave and payslips."), { label: "Sign in", url: `${web}/login` }),
+      };
+    }
+    case "staff_password": {
+      const x = d as Templates["staff_password"];
+      return {
+        subject: `Your ${x.business} password was reset`,
+        text: `Hi ${x.name}, ${x.by} reset your AsensoPro password. Sign in at ${web}/login with ${x.email} and the temporary password ${x.tempPassword}, then choose a new one.`,
+        html: layout("Your password was reset", p(`Hi ${esc(x.name)}, ${esc(x.by)} reset your password for ${esc(x.business)}. You were signed out on every device.`) + p(`Temporary password: <b style="font-family:monospace;font-size:16px">${esc(x.tempPassword)}</b>`) + p("Sign in and choose a new password right away. If you did not expect this, tell your manager."), { label: "Sign in", url: `${web}/login` }),
+      };
     }
     case "password_reset": {
       const x = d as Templates["password_reset"] & { url?: string };

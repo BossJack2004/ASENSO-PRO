@@ -13,7 +13,7 @@
 import { roundCentavos, type Centavos } from "./money.js";
 
 export type PaySchedule = "semi_monthly" | "monthly" | "weekly";
-export type RateType = "daily" | "monthly";
+export type RateType = "hourly" | "daily" | "monthly";
 
 export const PERIODS_PER_MONTH: Record<PaySchedule, number> = { semi_monthly: 2, monthly: 1, weekly: 4 };
 
@@ -144,8 +144,12 @@ export function dtrDay(date: string, timeIn: string, timeOut: string | null, pla
 
 export interface PayInput {
   rateType: RateType;
-  /** Daily rate, or monthly salary for monthly-rated staff. */
+  /** Hourly rate, daily rate, or monthly salary, depending on rateType. */
   rate: Centavos;
+  /** Paid hours in one working day. Turns an hourly rate into a daily rate and back. Default 8. */
+  hoursPerDay?: number;
+  /** Hourly-rated staff: regular minutes worked, overtime not included. */
+  regularMin?: number;
   schedule: PaySchedule;
   /** Working days in a year, used to turn a monthly salary into a daily rate. 261 for five days a week, 313 for six. */
   daysPerYear?: number;
@@ -195,19 +199,22 @@ export interface Payslip {
   net: Centavos;
 }
 
-export function dailyRateOf(rateType: RateType, rate: Centavos, daysPerYear = 261): Centavos {
+export function dailyRateOf(rateType: RateType, rate: Centavos, daysPerYear = 261, hoursPerDay = 8): Centavos {
+  if (rateType === "hourly") return roundCentavos(rate * hoursPerDay);
   return rateType === "daily" ? rate : roundCentavos((rate * 12) / daysPerYear);
 }
 
 /** Monthly basic used for contributions. Daily-rated staff use the daily rate times days in a year over 12. */
-export function monthlyBasicOf(rateType: RateType, rate: Centavos, daysPerYear = 261): Centavos {
-  return rateType === "monthly" ? rate : roundCentavos((rate * daysPerYear) / 12);
+export function monthlyBasicOf(rateType: RateType, rate: Centavos, daysPerYear = 261, hoursPerDay = 8): Centavos {
+  if (rateType === "monthly") return rate;
+  return roundCentavos((dailyRateOf(rateType, rate, daysPerYear, hoursPerDay) * daysPerYear) / 12);
 }
 
 export function computePayslip(i: PayInput): Payslip {
   const dpy = i.daysPerYear ?? 261;
-  const daily = dailyRateOf(i.rateType, i.rate, dpy);
-  const hourly = daily / 8;
+  const hpd = i.hoursPerDay && i.hoursPerDay > 0 ? i.hoursPerDay : 8;
+  const daily = dailyRateOf(i.rateType, i.rate, dpy, hpd);
+  const hourly = i.rateType === "hourly" ? i.rate : daily / hpd;
   const perMin = hourly / 60;
   const ppm = PERIODS_PER_MONTH[i.schedule];
 
@@ -217,6 +224,21 @@ export function computePayslip(i: PayInput): Payslip {
     basic = roundCentavos(i.rate / ppm) - roundCentavos(i.daysAbsent * daily);
     earnings.push({ label: "Basic pay", amount: roundCentavos(i.rate / ppm) });
     if (i.daysAbsent) earnings.push({ label: `Absences (${i.daysAbsent} day${i.daysAbsent === 1 ? "" : "s"})`, amount: -roundCentavos(i.daysAbsent * daily) });
+  } else if (i.rateType === "hourly") {
+    // Paid for the hours actually worked, so late and undertime are already out.
+    const min = Math.max(0, i.regularMin ?? 0);
+    basic = roundCentavos(min * perMin);
+    earnings.push({ label: `Basic pay (${(min / 60).toFixed(2)} h at ${(i.rate / 100).toFixed(2)}/h)`, amount: basic });
+    if (i.paidLeaveDays) {
+      const v = roundCentavos(i.paidLeaveDays * daily);
+      basic += v;
+      earnings.push({ label: `Paid leave (${i.paidLeaveDays} day${i.paidLeaveDays === 1 ? "" : "s"} of ${hpd} h)`, amount: v });
+    }
+    if (i.regularHolidaysUnworked) {
+      const v = roundCentavos(i.regularHolidaysUnworked * daily);
+      basic += v;
+      earnings.push({ label: "Regular holiday pay", amount: v });
+    }
   } else {
     const days = i.daysWorked + i.regularHolidaysWorked + i.specialDaysWorked;
     basic = roundCentavos(days * daily);
@@ -232,7 +254,7 @@ export function computePayslip(i: PayInput): Payslip {
       earnings.push({ label: "Regular holiday pay", amount: v });
     }
   }
-  const lateUnder = roundCentavos((i.lateMin + i.undertimeMin) * perMin);
+  const lateUnder = i.rateType === "hourly" ? 0 : roundCentavos((i.lateMin + i.undertimeMin) * perMin);
   if (lateUnder) earnings.push({ label: `Late and undertime (${i.lateMin + i.undertimeMin} min)`, amount: -lateUnder });
   basic = Math.max(0, basic - lateUnder);
 
@@ -251,7 +273,7 @@ export function computePayslip(i: PayInput): Payslip {
   const employer: PayLine[] = [];
   let govEe = 0;
   if (!i.skipContributions) {
-    const mb = monthlyBasicOf(i.rateType, i.rate, dpy);
+    const mb = monthlyBasicOf(i.rateType, i.rate, dpy, hpd);
     const s = sss(mb);
     const ph = philhealth(mb);
     const pi = pagibig(mb);

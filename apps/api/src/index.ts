@@ -21,6 +21,7 @@ import { registerPlatformRoutes, sendTrialReminders } from "./routes/platform.js
 import { registerBuilderRoutes } from "./routes/builder.js";
 import { registerPeopleRoutes } from "./routes/people.js";
 import { registerKioskRoutes } from "./routes/kiosk.js";
+import { registerStaffPasswordRoutes } from "./routes/org.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -41,6 +42,7 @@ registerBillingRoutes(router);
 registerPlatformRoutes(router);
 registerBuilderRoutes(router);
 registerPeopleRoutes(router);
+registerStaffPasswordRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 

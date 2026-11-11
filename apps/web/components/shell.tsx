@@ -7,6 +7,7 @@ import { Icon, type IconName } from "./icons";
 import { useMe } from "./me";
 import { Select } from "./ui";
 import { TrialBanner } from "@/components/onboarding";
+import { ChangePassword } from "@/components/change-password";
 
 interface NavItem {
   href: string;
@@ -251,7 +252,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main key={path} className="ap-page mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{children}</main>
+        <main key={path} className="ap-page mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{me?.mustChangePassword ? <div className="mx-auto max-w-md"><ChangePassword first onDone={() => window.location.reload()} /></div> : children}</main>
       </div>
 
       {/* Phone bottom tab bar */}

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useMe } from "@/components/me";
+import { ChangePassword } from "@/components/change-password";
 import { Button, Card, ErrorText, Field, Input, PageHeader, useToast } from "@/components/ui";
 
-/** Two-factor setup. Required for Precodes staff, optional for business owners. */
+/** Password and two-factor setup. */
 export default function AccountPage() {
   const { me } = useMe();
   const toast = useToast();
@@ -28,6 +29,7 @@ export default function AccountPage() {
   return (
     <div className="max-w-xl space-y-6">
       <PageHeader title="My account" description={me ? `${me.user.full_name} · ${me.user.email}` : undefined} />
+      <ChangePassword />
       <Card title="Two-factor authentication">
         {me?.user.has_2fa ? (
           <p className="text-sm">On. You will be asked for a code from your authenticator app at each sign-in.</p>
@@ -50,3 +52,4 @@ export default function AccountPage() {
     </div>
   );
 }
+
