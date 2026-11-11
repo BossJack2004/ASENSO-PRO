@@ -52,9 +52,9 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen md:grid-cols-[1fr_480px]">
       <div className="hidden flex-col justify-between bg-navy p-12 text-white md:flex">
-        <div>
-          <div className="text-2xl font-extrabold tracking-tight">AsensoPro</div>
-          <div className="text-sm text-white/60">by Precodes IT Solutions</div>
+        <div className="flex items-center gap-4">
+          <img src="/logo.png" alt="AsensoPro, Sell Manage Grow" width={112} height={112} className="h-28 w-28" />
+          <div className="text-sm text-white/70">by Precodes IT Solutions</div>
         </div>
         <div className="max-w-md">
           <p className="text-4xl font-bold leading-tight tracking-tight">Your sales, stock and staff, from the counter or from home.</p>
@@ -65,7 +65,7 @@ export default function LoginPage() {
       <div className="flex items-center justify-center bg-white p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 md:hidden">
-            <div className="text-2xl font-extrabold tracking-tight text-navy">AsensoPro</div>
+            <img src="/logo.png" alt="AsensoPro, Sell Manage Grow" width={96} height={96} className="mb-2 h-24 w-24" />
             <div className="text-sm text-stone-500">by Precodes IT Solutions</div>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-navy">Sign in</h1>

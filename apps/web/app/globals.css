@@ -1,17 +1,19 @@
 @import "tailwindcss";
 @source "../../../packages/core/src";
 
-/* AsensoPro palette, shared with asensopro.com. The emerald scale is remapped
-   to the brand green so every existing emerald class follows the brand. */
+/* AsensoPro palette, taken from the logo and shared with asensopro.com.
+   The emerald scale is remapped to the brand navy and orange so every
+   existing emerald class follows the brand. Success badges use green. */
 @theme {
-  --color-navy: #14233c;
-  --color-navy-2: #1c2e4c;
-  --color-mango: #f6c343;
-  --color-emerald-50: #eaf4ee;
-  --color-emerald-100: #d3eadc;
-  --color-emerald-700: #2a8f5c;
-  --color-emerald-800: #1f7a4d;
-  --color-emerald-900: #17603c;
+  --color-navy: #02205f;
+  --color-navy-2: #0b2d73;
+  --color-accent: #fc5e00;
+  --color-accent-dark: #c44a00;
+  --color-emerald-50: #eef2fa;
+  --color-emerald-100: #dce4f5;
+  --color-emerald-700: #fc5e00;
+  --color-emerald-800: #02205f;
+  --color-emerald-900: #011744;
   --font-sans: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -20,9 +22,9 @@
 }
 body {
   font-family: var(--font-sans);
-  background: #eef1f0;
+  background: #f2f4f8;
 }
 :focus-visible {
-  outline: 3px solid #1f7a4d;
+  outline: 3px solid #fc5e00;
   outline-offset: 2px;
 }

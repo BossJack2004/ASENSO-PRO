@@ -5,19 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AsensoPro by Precodes IT Solutions</title>
 <meta name="description" content="Point of sale for Philippine stores, carinderias, cafes, salons, pharmacies and hotels. Sells offline, computes SC and PWD discounts correctly, and syncs when the internet is back. Built by Precodes IT Solutions.">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="assets/mark-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#14233C;
-  --slate:#5A6577;
-  --green:#1F7A4D;
-  --green-dk:#17603C;
-  --paper:#FDFDFB;
-  --page:#EEF1F0;
-  --line:#D6DCDF;
-  --mango:#F6C343;
+  /* From the AsensoPro logo */
+  --ink:#02205F;
+  --slate:#4F5B72;
+  --green:#02205F;   /* primary buttons use the logo navy */
+  --green-dk:#011744;
+  --paper:#FFFFFF;
+  --page:#F2F4F8;
+  --line:#D5DBE6;
+  --mango:#FC5E00;   /* logo orange */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -29,7 +33,10 @@ p{max-width:62ch}
 
 header{padding:22px 0}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{text-decoration:none;line-height:1.1}
+.brand{text-decoration:none;line-height:1.1;display:flex;align-items:center;gap:12px}
+.brand img{width:48px;height:48px}
+.brand em{font-style:normal;color:var(--mango)}
+.brand b{color:var(--ink)}
 .brand b{font-size:24px;font-weight:800;letter-spacing:-.02em}
 .brand span{display:block;font-size:13px;color:var(--slate)}
 .bar nav{display:flex;gap:26px;align-items:center;font-size:16px}
@@ -58,8 +65,8 @@ h1{font-size:clamp(40px,6vw,76px);line-height:.98;letter-spacing:-.04em;font-wei
 .receipt .r{display:flex;justify-content:space-between;gap:10px}
 .receipt hr{border:0;border-top:1px dashed #9aa0a6;margin:10px 0}
 .receipt .big{font-size:17px;font-weight:600}
-.receipt mark{background:var(--mango);padding:0 3px}
-.printer{height:14px;background:var(--ink);border-radius:7px;margin:0 -10px -7px;position:relative;z-index:2}
+.receipt mark{background:#FFD8C0;padding:0 3px}
+.printer{height:14px;background:var(--mango);border-radius:7px;margin:0 -10px -7px;position:relative;z-index:2}
 @media (prefers-reduced-motion:no-preference){
   .receipt{animation:print 2.4s steps(24,end) .3s both}
   @keyframes print{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
@@ -119,7 +126,7 @@ label{display:grid;gap:6px;font-size:15px;color:#D5DCE6}
 input,select{font:inherit;font-size:17px;padding:12px 14px;border-radius:8px;border:1px solid #3A4A64;background:#1C2E4C;color:#fff}
 input::placeholder{color:#8291A8}
 .contact .btn-go{background:var(--mango);border-color:var(--mango);color:var(--ink)}
-.contact .btn-go:hover{background:#ffd462;border-color:#ffd462}
+.contact .btn-go:hover{background:#ff7a26;border-color:#ff7a26}
 .sent{display:none;color:var(--mango);font-weight:700;margin-left:12px}
 .email{margin-top:28px;color:#B8C2D1;font-size:16px}
 .email b{color:#fff}
@@ -131,7 +138,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <body>
 
 <header><div class="wrap bar">
-  <a class="brand" href="#top"><b>AsensoPro</b><span>by Precodes IT Solutions</span></a>
+  <a class="brand" href="#top"><img src="assets/mark-192.png" alt=""><span style="display:block"><b>Asenso<em>Pro</em></b><span>by Precodes IT Solutions</span></span></a>
   <nav>
     <a class="hide-sm" href="#businesses">Businesses</a>
     <a class="hide-sm" href="#offline">Offline</a>
@@ -257,7 +264,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </main>
 
 <footer><div class="wrap">
-  <span>AsensoPro is made by Precodes IT Solutions.</span>
+  <span style="display:flex;align-items:center;gap:12px"><img src="assets/logo.png" alt="AsensoPro, Sell Manage Grow" width="72" height="72">AsensoPro is made by Precodes IT Solutions.</span>
   <span>&copy; <span id="y">2026</span> Precodes IT Solutions</span>
 </div></footer>
 

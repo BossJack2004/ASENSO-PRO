@@ -30,6 +30,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1   # run: dart run flutter_launcher_icons
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/
+
+# App icon from the AsensoPro logo mark.
+flutter_launcher_icons:
+  image_path: assets/brand/app-icon-1024.png
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  windows:
+    generate: true
+  macos:
+    generate: true

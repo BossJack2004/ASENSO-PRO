@@ -114,9 +114,12 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     <div className="flex min-h-screen text-stone-900">
       {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
       <aside className={`${open ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-64 flex-col overflow-y-auto bg-navy text-white md:static md:flex`}>
-        <div className="px-5 pb-5 pt-6">
-          <div className="text-xl font-extrabold tracking-tight">AsensoPro</div>
+        <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+          <img src="/mark-192.png" alt="" width={40} height={40} className="h-10 w-10" />
+          <div>
+          <div className="text-xl font-extrabold tracking-tight">Asenso<span className="text-accent">Pro</span></div>
           <div className="text-xs text-white/60">{isProvider ? "Precodes IT Solutions console" : "by Precodes IT Solutions"}</div>
+          </div>
         </div>
         <nav className="flex-1 space-y-5 px-3 pb-6">
           {nav.map((g) => (
@@ -134,7 +137,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
           ))}
         </nav>
         <div className="flex items-center gap-3 border-t border-white/10 px-5 py-4">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-mango text-sm font-bold text-navy">{initials}</span>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-accent text-sm font-bold text-navy">{initials}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{me.user.full_name}</div>
             <div className="text-xs text-white/60">{role}</div>

@@ -79,16 +79,15 @@ Public: `/login` (split layout; authenticator code when needed), `/register` (fo
 
 ## Look and feel
 
-The app uses the same palette and typeface as asensopro.com, set in `app/globals.css` and `app/layout.tsx`:
+The app uses the colors from the AsensoPro logo, set in `app/globals.css`. See [brand.md](brand.md) for the full palette and logo files.
 
 | Token | Value | Use |
 |---|---|---|
-| `navy` | #14233C | Sidebar, headings, login panel |
-| `emerald-800` | #1F7A4D | Buttons and links. The Tailwind emerald scale is remapped to the brand green. |
-| `mango` | #F6C343 | User initials badge |
+| `navy` | #02205F | Sidebar, headings, primary buttons, chart bars. Tailwind `emerald-800` and `emerald-900` are remapped to navy. |
+| `accent` | #FC5E00 | "Pro" in the wordmark, today's bar, progress bars, user initials. Tailwind `emerald-700` is remapped to orange. |
 | Font | Bricolage Grotesque via `next/font/google` | All text |
 
-The sidebar shows the signed-in user's name and role (Owner, Manager, Cashier or Precodes admin). Labels use sentence case.
+The sidebar shows the logo mark, the user's name and role (Owner, Manager, Cashier or Precodes admin). The login page shows the full logo. Labels use sentence case.
 
 ## Web POS limits
 

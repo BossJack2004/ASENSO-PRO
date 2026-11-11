@@ -47,7 +47,7 @@ export default function Overview() {
         <div className="flex h-40 items-end gap-2">
           {(week.data ?? []).map((r) => (
             <div key={r.bucket} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-              <div className="w-full rounded-t bg-emerald-700" style={{ height: `${(r.total_sales / max) * 85}%` }} title={`${peso(r.total_sales)}, ${r.transactions} sales`} />
+              <div className={`w-full rounded-t ${r.bucket === today ? "bg-accent" : "bg-navy"}`} style={{ height: `${(r.total_sales / max) * 85}%` }} title={`${peso(r.total_sales)}, ${r.transactions} sales`} />
               <div className="text-xs text-stone-500">{String(r.bucket).slice(5)}</div>
             </div>
           ))}

@@ -2,6 +2,17 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.8.0, 2026-11-11: Logo and colors (PR #8)
+
+### Added
+- AsensoPro logo and mark in the web app sidebar, login and sign-up, the website header and footer, and the tablet setup and PIN screens.
+- Favicons and app icons from the mark: `apps/web/app/icon.png`, `apple-icon.png`, `favicon.ico`; website `assets/`; tablet `assets/brand/` with a `flutter_launcher_icons` config.
+- `docs/brand.md` with logo files, colors and usage.
+
+### Changed
+- Colors now come from the logo: navy #02205F and orange #FC5E00 across the web app, website and tablet theme. The green from 0.7.0 is gone except on success badges.
+- The owner overview chart shows past days in navy and today in orange.
+
 ## 0.7.0, 2026-11-11: Dashboard polish (PR #7)
 
 ### Added

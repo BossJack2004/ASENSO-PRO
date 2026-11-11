@@ -60,9 +60,12 @@ export default function RegisterPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
       <form onSubmit={submit} className="w-full max-w-xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <div>
+        <div className="flex items-center gap-3">
+          <img src="/mark-192.png" alt="" width={48} height={48} className="h-12 w-12" />
+          <div>
           <p className="text-xs font-medium text-stone-500">AsensoPro by Precodes IT Solutions</p>
           <h1 className="text-xl font-semibold text-emerald-900">Start your 14-day free trial</h1>
+          </div>
         </div>
         <ol className="flex gap-2 text-xs">
           {STEPS.map((s, i) => (

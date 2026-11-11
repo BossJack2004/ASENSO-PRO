@@ -69,7 +69,7 @@ export function Stat({ label, value, note, href }: { label: string; value: React
 }
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
-  const t = { neutral: "bg-stone-100 text-stone-700", good: "bg-emerald-100 text-emerald-800", warn: "bg-amber-100 text-amber-800", bad: "bg-red-100 text-red-800" }[tone];
+  const t = { neutral: "bg-stone-100 text-stone-700", good: "bg-green-100 text-green-800", warn: "bg-amber-100 text-amber-800", bad: "bg-red-100 text-red-800" }[tone];
   return <span className={cx("inline-block rounded px-2 py-0.5 text-xs font-medium", t)}>{children}</span>;
 }
 

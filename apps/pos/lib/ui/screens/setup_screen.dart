@@ -55,6 +55,8 @@ class _SetupScreenState extends State<SetupScreen> {
           child: Form(
             key: _form,
             child: ListView(padding: const EdgeInsets.all(24), children: [
+              Center(child: Image.asset('assets/brand/logo.png', width: 140, height: 140, semanticLabel: 'AsensoPro, Sell Manage Grow')),
+              const SizedBox(height: 16),
               const Text('This tablet is all you need. No printer, scanner or cash drawer is required. You can add them, more terminals, branches and cloud backup later.'),
               const SectionTitle('Business'),
               TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Business name'), validator: req),

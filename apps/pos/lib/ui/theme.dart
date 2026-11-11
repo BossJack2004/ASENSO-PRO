@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+/// Colors from the AsensoPro logo.
+const brandNavy = Color(0xFF02205F);
+const brandOrange = Color(0xFFFC5E00);
+
 /// Large touch targets for counter use: buttons are at least 56 px tall and
 /// body text is 16 px, so a cashier can work without precise taps.
 ThemeData buildTheme() {
-  const brand = Color(0xFF0E5E4E);
-  final scheme = ColorScheme.fromSeed(seedColor: brand);
+  final scheme = ColorScheme.fromSeed(seedColor: brandNavy, primary: brandNavy, secondary: brandOrange, tertiary: brandOrange);
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
