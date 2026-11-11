@@ -324,7 +324,7 @@ export default function BusinessBuilder() {
         </div>
       </div>
 
-      <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/90 px-4 py-3 backdrop-blur-md transition md:left-64 ${dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"}`}>
+      <div className={`fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t md:bottom-0 border-stone-200 bg-white/90 px-4 py-3 backdrop-blur-md transition md:left-64 ${dirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0"}`}>
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <span className="text-sm font-medium text-navy">Unsaved changes for {b.name}</span>
           <Button variant="secondary" className="ml-auto" onClick={() => cfg.reload()}>Discard</Button>

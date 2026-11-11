@@ -127,8 +127,8 @@ class Business {
 /// packages/core/src/permissions.ts for the actions the tablet offers.
 const rolePermissions = <String, Set<String>>{
   'owner': {'*'},
-  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'batches.view'},
-  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'batches.view'},
+  'branch_manager': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'refunds.approve', 'voids.approve', 'shifts.operate', 'shifts.approve', 'inventory.adjust', 'products.manage', 'expenses.manage', 'customers.manage', 'reports.branch', 'readings.x', 'readings.z', 'receipts.reprint', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'inventory.view'},
+  'cashier': {'pos.sell', 'pos.discount.apply', 'pos.hold', 'shifts.operate', 'customers.manage', 'readings.x', 'tables.serve', 'kitchen.view', 'appointments.manage', 'stays.manage', 'inventory.view'},
 };
 
 class Staff {

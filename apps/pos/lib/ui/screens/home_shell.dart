@@ -37,7 +37,7 @@ final _all = <_Dest>[
   _Dest('Shift', Icons.payments_outlined, 'shifts.operate', (_) => const ShiftScreen()),
   _Dest('Products', Icons.inventory_2_outlined, 'products.manage', (_) => const ProductsScreen()),
   _Dest('Stock', Icons.warehouse_outlined, 'inventory.adjust', (_) => const InventoryScreen()),
-  _Dest('Expiry', Icons.event_busy_outlined, 'batches.view', (_) => const BatchesScreen(), ['batches', 'expiry']),
+  _Dest('Expiry', Icons.event_busy_outlined, 'inventory.view', (_) => const BatchesScreen(), ['batches', 'expiry']),
   _Dest('Reports', Icons.bar_chart, 'readings.x', (_) => const ReportsScreen()),
   _Dest('Settings', Icons.settings_outlined, 'settings.manage', (_) => const SettingsScreen()),
 ];

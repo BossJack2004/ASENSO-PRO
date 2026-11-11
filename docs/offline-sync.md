@@ -145,3 +145,8 @@ Push also accepts `stay_checkout` (entity ID is the stay, payload `{ saleId }`) 
 ## Business settings on incremental pulls
 
 Pull includes `business` (modules, tablet layout, brand, industry) on a full pull and whenever the business changed since the cursor: the Business Builder and the owner's Settings both write a `business` change-feed entry. Before 0.13.0 it came only on a full pull, so module changes did not reach tablets until they were re-synced from scratch.
+
+
+## Staff access on tablets
+
+Pull sends each staff member's effective permissions after the owner's per-person changes, marked `exact: true`. The tablet stores these staff with role `custom` and uses the list as is, so a removed permission is also removed for offline PIN sign-in.

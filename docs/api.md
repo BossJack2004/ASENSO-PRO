@@ -382,3 +382,13 @@ POST /auth/register accepts `industry` (an ID from `packages/core/src/industries
 | DELETE | /provider/templates/:id | provider.builder.manage | |
 
 Industry endpoints (tables, kitchen, appointments, commissions, batches, rooms, stays) return 403 when the business does not have the matching module.
+
+
+## Staff access board
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | /users/:id/access | employees.manage | Role, role permissions, per-person changes, effective list |
+| PUT | /users/:id/access | employees.manage | Body `{ permissions: [...] }`, the full list the person should have. 403 for owner-only permissions, for the owner's own account, and for anything a manager does not have; 400 for unknown codes |
+
+Sync pull returns staff with their effective permissions (role plus per-person changes) and `exact: true`.

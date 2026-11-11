@@ -1,6 +1,7 @@
 "use client";
 
 import { PERMISSIONS, OWNER_ONLY } from "@precodes/core";
+import Link from "next/link";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { label } from "@/lib/format";
@@ -62,9 +63,9 @@ export default function StaffPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Staff & roles" description="Permissions are checked by the server on every request, on every terminal." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
+      <PageHeader title="Staff & roles" description="Press Access on a person to choose what they can use, by dragging features on or off. The server checks it on every request and every terminal." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
       <Card title="Staff">
-        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button> : null) }]} />
+        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link><Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
       </Card>
       {can("roles.manage") && (
         <Card title="Roles" actions={<Button variant="secondary" onClick={() => openRole()}>New role</Button>}>
