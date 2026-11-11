@@ -48,7 +48,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget build(BuildContext context) {
     String? req(String? v) => (v == null || v.trim().isEmpty) ? 'Required' : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Set up Precodes POS')),
+      appBar: AppBar(title: const Text('Set up AsensoPro'), bottom: const PreferredSize(preferredSize: Size.fromHeight(20), child: Padding(padding: EdgeInsets.only(bottom: 6), child: Text('by Precodes IT Solutions', style: TextStyle(fontSize: 12))))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -73,7 +73,7 @@ class _SetupScreenState extends State<SetupScreen> {
               TextFormField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (4 to 6 digits)'), validator: (v) => RegExp(r'^\d{4,6}$').hasMatch(v ?? '') ? null : '4 to 6 digits'),
               TextFormField(controller: pin2, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Repeat PIN'), validator: (v) => v == pin.text ? null : 'PINs do not match'),
               const SizedBox(height: 8),
-              const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to Precodes cloud.', style: TextStyle(fontSize: 14)),
+              const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to AsensoPro cloud.', style: TextStyle(fontSize: 14)),
               const SizedBox(height: 24),
               FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving…' : 'Start selling')),
             ]),

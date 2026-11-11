@@ -4,60 +4,135 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
-const TYPES = { grocery: "Grocery / sari-sari / minimart", cafe: "Café / coffee / milk tea", restaurant: "Restaurant", fast_food: "Fast food", retail: "Retail", pharmacy: "Pharmacy", salon: "Salon / spa / barbershop", hotel: "Hotel", other: "Other" };
-const MODES = { standalone_tablet: "One Android tablet", tablet_with_printer: "Tablet with printer", desktop: "Desktop POS", multi_terminal: "Several terminals, one branch", multi_branch: "Several branches" };
+const TYPES: Record<string, { label: string; icon: string; note: string }> = {
+  grocery: { label: "Grocery, sari-sari or minimart", icon: "🛒", note: "Barcodes, stock alerts, quick checkout" },
+  retail: { label: "Retail shop", icon: "🛍️", note: "Sizes and variants, stock per branch" },
+  cafe: { label: "Cafe, coffee or milk tea", icon: "☕", note: "Add-ons, pickup numbers, kitchen tickets" },
+  restaurant: { label: "Restaurant", icon: "🍽️", note: "Tables, kitchen screen, split bills" },
+  fast_food: { label: "Fast food", icon: "🍔", note: "Order queue and pickup numbers" },
+  salon: { label: "Salon, spa or barbershop", icon: "✂️", note: "Appointments and staff commissions" },
+  pharmacy: { label: "Pharmacy", icon: "💊", note: "Batches, expiry dates, Rx capture" },
+  hotel: { label: "Hotel or resort", icon: "🏨", note: "Rooms, check-in, folio" },
+  other: { label: "Something else", icon: "✨", note: "Start with the basics and add modules later" },
+};
+const MODES = { standalone_tablet: "One tablet or phone", tablet_with_printer: "Tablet with receipt printer", desktop: "Desktop or laptop", multi_terminal: "Several counters, one branch", multi_branch: "Several branches" };
+const STEPS = ["You", "Business", "Details", "Account"];
+
+function Choice({ active, onClick, icon, title, note }: { active: boolean; onClick: () => void; icon: string; title: string; note?: string }) {
+  return (
+    <button type="button" onClick={onClick} className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition ${active ? "border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700" : "border-stone-200 hover:border-emerald-400"}`}>
+      <span className="text-2xl">{icon}</span>
+      <span>
+        <span className="block font-medium">{title}</span>
+        {note && <span className="block text-xs text-stone-500">{note}</span>}
+      </span>
+    </button>
+  );
+}
 
 export default function RegisterPage() {
-  const [f, setF] = useState({ businessName: "", ownerName: "", email: "", password: "", contactNumber: "", address: "", businessType: "grocery", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "" });
+  const [step, setStep] = useState(0);
+  const [role, setRole] = useState<"owner" | "staff" | null>(null);
+  const [hasSite, setHasSite] = useState<boolean | null>(null);
+  const [f, setF] = useState({ businessName: "", ownerName: "", email: "", password: "", contactNumber: "", address: "", businessType: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value });
 
+  const canNext = [role === "owner", !!f.businessType, !!f.businessName && !!f.address && !!f.contactNumber && hasSite !== null && (!hasSite || /^https?:\/\/\S+\.\S+/.test(f.website)), true][step];
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step < 3) {
+      if (canNext) setStep(step + 1);
+      return;
+    }
     setBusy(true);
     setError(null);
-    const body = { ...f, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined };
+    const body = { ...f, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? f.website : undefined };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(data?.error?.message ?? "Registration failed");
-    window.location.href = "/products?welcome=1";
+    window.location.href = "/?welcome=1";
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-stone-50 p-4">
-      <form onSubmit={submit} className="w-full max-w-lg space-y-4 rounded-lg border border-stone-200 bg-white p-6">
-        <h1 className="text-xl font-semibold text-emerald-900">Create your business account</h1>
-        <p className="text-sm text-stone-600">Start with one tablet. Add a printer, terminals or branches whenever you need them. Leave the license key empty for a 14-day trial.</p>
-        <Field label="Business name"><Input value={f.businessName} onChange={set("businessName")} required /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Type of business">
-            <Select value={f.businessType} onChange={set("businessType")}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-          </Field>
-          <Field label="How you will start">
-            <Select value={f.deploymentMode} onChange={set("deploymentMode")}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-          </Field>
+      <form onSubmit={submit} className="w-full max-w-xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div>
+          <p className="text-xs font-medium text-stone-500">AsensoPro by Precodes IT Solutions</p>
+          <h1 className="text-xl font-semibold text-emerald-900">Start your 14-day free trial</h1>
         </div>
-        <Field label="Address (printed on receipts)"><Input value={f.address} onChange={set("address")} required /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Owner name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
-          <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
-          <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
-        </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={f.vatRegistered} onChange={set("vatRegistered")} /> VAT-registered (prices include 12% VAT)
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="TIN (optional)"><Input value={f.tin} onChange={set("tin")} /></Field>
-          <Field label="License key (optional)"><Input value={f.licenseKey} onChange={set("licenseKey")} placeholder="PCPOS-XXXX-XXXX-XXXX-XXXX" /></Field>
-        </div>
+        <ol className="flex gap-2 text-xs">
+          {STEPS.map((s, i) => (
+            <li key={s} className={`flex-1 rounded-full py-1 text-center ${i <= step ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-500"}`}>{i + 1}. {s}</li>
+          ))}
+        </ol>
+
+        {step === 0 && (
+          <div className="space-y-3">
+            <p className="font-medium">Which describes you?</p>
+            <Choice active={role === "owner"} onClick={() => setRole("owner")} icon="👤" title="I own or manage the business" note="Create the business account and invite your staff" />
+            <Choice active={role === "staff"} onClick={() => setRole("staff")} icon="🧑‍💼" title="I work as a cashier or staff member" note="Your owner creates your login" />
+            {role === "staff" && (
+              <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Staff accounts are created by the owner in <b>Staff</b>. Ask your owner or manager to add you, then <Link href="/login" className="underline">sign in here</Link> with the email or PIN they give you.
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-3">
+            <p className="font-medium">What kind of business do you have?</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {Object.entries(TYPES).map(([k, t]) => <Choice key={k} active={f.businessType === k} onClick={() => setF({ ...f, businessType: k })} icon={t.icon} title={t.label} note={t.note} />)}
+            </div>
+            <Field label="How will you start?">
+              <Select value={f.deploymentMode} onChange={set("deploymentMode")}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+            </Field>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            <Field label="Business name"><Input value={f.businessName} onChange={set("businessName")} required /></Field>
+            <Field label="Address (printed on receipts)"><Input value={f.address} onChange={set("address")} required /></Field>
+            <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Does your business have its own website?</p>
+              <div className="flex gap-2">
+                <Button type="button" variant={hasSite === true ? "primary" : "secondary"} onClick={() => setHasSite(true)}>Yes</Button>
+                <Button type="button" variant={hasSite === false ? "primary" : "secondary"} onClick={() => setHasSite(false)}>No, not yet</Button>
+              </div>
+              {hasSite && <Field label="Website address" hint="Example: https://mybakeshop.ph"><Input value={f.website} onChange={set("website")} placeholder="https://" required /></Field>}
+              {hasSite === false && <p className="text-xs text-stone-500">No problem. You can add it later in Settings.</p>}
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={f.vatRegistered} onChange={set("vatRegistered")} /> VAT-registered (prices include 12% VAT)
+            </label>
+            {f.vatRegistered && <Field label="TIN"><Input value={f.tin} onChange={set("tin")} /></Field>}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            <Field label="Your full name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
+            <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
+            <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
+            <Field label="License key (optional)" hint="Leave empty to use the 14-day trial. You can enter a key later in Subscription.">
+              <Input value={f.licenseKey} onChange={set("licenseKey")} placeholder="PCPOS-XXXX-XXXX-XXXX-XXXX" />
+            </Field>
+          </div>
+        )}
+
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy} className="w-full">{busy ? "Creating…" : "Create account"}</Button>
-        <p className="text-sm text-stone-600">Already registered? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
+        <div className="flex gap-2">
+          {step > 0 && <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>Back</Button>}
+          <Button type="submit" disabled={busy || !canNext} className="flex-1">{step < 3 ? "Continue" : busy ? "Creating…" : "Create account"}</Button>
+        </div>
+        <p className="text-sm text-stone-600">Already have an account? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
       </form>
     </div>
   );

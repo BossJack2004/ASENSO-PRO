@@ -1,4 +1,4 @@
-# Precodes POS app (Flutter)
+# AsensoPro app (Flutter)
 
 `apps/pos` is the cashier app for Android tablets and phones, iOS, and Windows/macOS/Linux desktops. One tablet with no other hardware runs the whole basic POS (PRD section 8). Cloud sync is optional and can be turned on later without losing anything recorded before.
 

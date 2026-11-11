@@ -149,7 +149,7 @@ class _CloudTab extends StatefulWidget {
 }
 
 class _CloudTabState extends State<_CloudTab> {
-  final url = TextEditingController(text: 'https://api.precodes.ph');
+  final url = TextEditingController(text: 'https://api.asensopro.com');
   final email = TextEditingController();
   final password = TextEditingController();
   final owner = TextEditingController();
@@ -181,7 +181,7 @@ class _CloudTabState extends State<_CloudTab> {
     final sync = context.watch<SyncService>();
     if (sync.state != SyncState.standalone) return _status(sync);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Connect to Precodes cloud to back up automatically, see reports from anywhere, add terminals or branches, and receive delivery orders. Everything recorded on this tablet so far is uploaded, with the same receipt numbers.'),
+      const Text('Connect to AsensoPro cloud to back up automatically, see reports from anywhere, add terminals or branches, and receive delivery orders. Everything recorded on this tablet so far is uploaded, with the same receipt numbers.'),
       const SizedBox(height: 16),
       SegmentedButton(segments: const [ButtonSegment(value: true, label: Text('New cloud account')), ButtonSegment(value: false, label: Text('Join existing account'))], selected: {createNew}, onSelectionChanged: (s) => setState(() => createNew = s.first)),
       const SizedBox(height: 16),
@@ -249,7 +249,7 @@ class _BackupTab extends StatelessWidget {
     final store = context.read<AppState>().store;
     final dir = await getApplicationDocumentsDirectory();
     final r = await store.backupTo(dir.path);
-    await Share.shareXFiles([XFile(r.file.path)], text: 'Precodes POS backup. SHA-256 ${r.sha256}');
+    await Share.shareXFiles([XFile(r.file.path)], text: 'AsensoPro backup. SHA-256 ${r.sha256}');
   }
 
   Future<void> _restore(BuildContext context) async {
@@ -275,7 +275,7 @@ class _BackupTab extends StatelessWidget {
       if (await f.exists()) await f.delete();
     }
     if (!context.mounted) return;
-    await showDialog(context: context, barrierDismissible: false, builder: (_) => const AlertDialog(title: Text('Restore complete'), content: Text('Close Precodes POS and open it again to load the restored data.')));
+    await showDialog(context: context, barrierDismissible: false, builder: (_) => const AlertDialog(title: Text('Restore complete'), content: Text('Close AsensoPro and open it again to load the restored data.')));
   }
 
   @override

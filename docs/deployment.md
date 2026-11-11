@@ -53,7 +53,7 @@ curl https://<worker-host>/api/v1/health
 npx wrangler secret put ALLOW_PROVIDER_BOOTSTRAP     # value: 1
 curl -X POST https://<worker-host>/api/v1/auth/provider-bootstrap \
   -H 'content-type: application/json' \
-  -d '{"email":"admin@precodes.ph","fullName":"…","password":"at least 12 characters"}'
+  -d '{"email":"admin@asensopro.com","fullName":"…","password":"at least 12 characters"}'
 npx wrangler secret delete ALLOW_PROVIDER_BOOTSTRAP
 ```
 
@@ -61,7 +61,17 @@ Sign in, enable 2FA (`/auth/2fa/setup`, then `/auth/2fa/enable`), and sign in ag
 
 ## 6. Custom domain
 
-Add a route such as `api.precodes.ph/*` in the Cloudflare dashboard or `wrangler.toml`. Platform webhooks will point to `https://api.precodes.ph/api/v1/integrations/webhooks/<platform>/<environment>`.
+Add a route such as `api.asensopro.com/*` in the Cloudflare dashboard or `wrangler.toml`. Platform webhooks will point to `https://api.asensopro.com/api/v1/integrations/webhooks/<platform>/<environment>`.
+
+### Domains
+
+| Host | Points to |
+|---|---|
+| asensopro.com | Marketing site |
+| app.asensopro.com | Next.js dashboards (apps/web). Set `API_URL=https://api.asensopro.com` |
+| api.asensopro.com | Cloudflare Worker (apps/api) |
+
+Register asensopro.com with Cloudflare Registrar or add it as a zone so the Worker route and the web app share one account.
 
 ## Cron
 

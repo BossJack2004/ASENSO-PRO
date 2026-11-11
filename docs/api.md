@@ -336,3 +336,11 @@ License actions: `suspend`, `reactivate`, `extend` (`days`), `change_plan` (`pla
 | POST | /stays/:id/checkout | stays.manage | Needs the saleId of the paid folio |
 
 POST /sales also accepts `staffId` per line and `rxReference`. It returns 400 when a product needs a prescription and no reference is sent.
+
+## Sign-up and licensing (migration 0006)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /auth/register | public | Also accepts `website` (must start with http:// or https://) |
+| GET | /onboarding | any business user | Trial flag, days left, `locked`, and counts for the setup checklist |
+| POST | /licenses/activate | subscriptions.manage | Body `{ licenseKey }`. 404 if unknown, 409 if already used |

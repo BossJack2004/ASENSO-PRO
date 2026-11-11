@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMe } from "./me";
 import { Select } from "./ui";
+import { TrialBanner } from "@/components/onboarding";
 
 interface NavItem {
   href: string;
@@ -109,7 +110,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
   return (
     <div className="flex min-h-screen bg-stone-50 text-stone-900">
       <aside className={`${open ? "block" : "hidden"} fixed inset-y-0 left-0 z-40 w-60 overflow-y-auto border-r border-stone-200 bg-white md:static md:block`}>
-        <div className="px-4 py-4 text-lg font-semibold text-emerald-900">Precodes POS</div>
+        <div className="px-4 py-4 text-lg font-semibold text-emerald-900">AsensoPro<div className="text-xs font-normal text-stone-500">by Precodes IT Solutions</div></div>
         <nav className="space-y-4 px-2 pb-6">
           {nav.map((g) => (
             <div key={g.group}>
@@ -156,7 +157,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{area === "business" && <TrialBanner />}{children}</main>
       </div>
     </div>
   );

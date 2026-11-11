@@ -1,4 +1,14 @@
-# Precodes POS
+# AsensoPro
+
+AsensoPro is a point of sale and business management platform built and maintained by **Precodes IT Solutions**. It runs retail stores, restaurants, cafes, salons, pharmacies and hotels from one system.
+
+| | |
+|---|---|
+| Product | AsensoPro |
+| Developer and owner | Precodes IT Solutions |
+| Website | https://asensopro.com |
+| Owner and staff dashboard | https://app.asensopro.com |
+| API | https://api.asensopro.com |
 
 Point of sale and business management software by Precodes IT Solutions, built for Philippine businesses. A sari-sari store can run it on one Android tablet with no printer. A restaurant chain can run it on many terminals across branches, with GrabFood and foodpanda orders in the same inbox.
 
@@ -91,6 +101,6 @@ npm run dev                                   # http://localhost:8787
 
 ## Compliance statements
 
-- Precodes POS is not accredited by the BIR. The system records the data the BIR usually asks for (document sequences, electronic journal, X/Z readings, grand total, SC/PWD details), but accreditation needs an application to the BIR and review by a Philippine tax professional.
+- AsensoPro is not accredited by the BIR. The system records the data the BIR usually asks for (document sequences, electronic journal, X/Z readings, grand total, SC/PWD details), but accreditation needs an application to the BIR and review by a Philippine tax professional.
 - GCash and Maya payments are recorded manually: the cashier types the reference number from the customer's app. The system does not confirm the payment with GCash or Maya.
 - GrabFood and foodpanda production connections need official API access from each platform. Until then both connectors refuse production mode, and test orders are labelled as tests.

@@ -82,7 +82,7 @@ class SyncService extends ChangeNotifier {
     if (token == null || licensePublicJwk.isEmpty) {
       final setup = DateTime.tryParse(await store.getSetting('setup_at') ?? '') ?? now;
       final days = now.difference(setup).inDays;
-      if (days > 14) return const LicenseEvaluation(LicenseMode.restricted, ['local trial ended; connect to Precodes cloud with a license key']);
+      if (days > 14) return const LicenseEvaluation(LicenseMode.restricted, ['local trial ended; connect to AsensoPro cloud with a license key']);
       if (days > 10) return LicenseEvaluation(LicenseMode.grace, ['local trial ends in ${14 - days} day(s)']);
       return const LicenseEvaluation(LicenseMode.full, []);
     }
