@@ -133,6 +133,76 @@ input::placeholder{color:#8291A8}
 
 footer{padding:32px 0;font-size:15px;color:var(--slate)}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* Devices and downloads: a 3D stage that opens up as you scroll */
+#devices{background:var(--ink);color:#fff;border:0;overflow:hidden;padding:96px 0 110px}
+#devices h2{color:#fff}
+#devices .intro{color:#B8C2D1}
+.dv-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 36px}
+.dv-tab{font:inherit;font-size:16px;font-weight:700;color:#fff;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 18px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background .2s,border-color .2s}
+.dv-tab:hover{border-color:rgba(255,255,255,.5)}
+.dv-tab[aria-selected="true"]{background:#fff;color:var(--ink);border-color:#fff}
+.dv-tab svg{width:18px;height:18px}
+.dv-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:center}
+@media(max-width:980px){.dv-grid{grid-template-columns:1fr}}
+.scene{height:520px;perspective:1700px;perspective-origin:50% 30%;position:relative}
+@media(max-width:620px){.scene{height:380px}}
+.stage{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.dev{position:absolute;left:50%;top:50%;transform-style:preserve-3d;transition:filter .3s,opacity .3s;will-change:transform}
+.dev.dim{filter:saturate(.6) brightness(.75)}
+.screen{background:#F2F4F8;overflow:hidden;color:#02205F;font-size:10px;line-height:1.3}
+/* laptop */
+.lap{width:560px;margin:-200px 0 0 -280px}
+.lap .lid{background:#11182a;border-radius:16px 16px 4px 4px;padding:12px 12px 14px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.lap .screen{height:320px;border-radius:6px;display:flex}
+.lap .base{height:16px;background:linear-gradient(#c9ced8,#9aa1ae);border-radius:0 0 14px 14px;margin:0 -34px;transform:rotateX(70deg);transform-origin:top}
+.os-bar{height:18px;display:flex;align-items:center;gap:5px;padding:0 8px;background:#e7ebf2;font-size:9px;color:#4F5B72}
+.os-bar i{width:8px;height:8px;border-radius:50%;background:#d0d5df;display:inline-block}
+.os-mac i:nth-child(1){background:#ff5f57}.os-mac i:nth-child(2){background:#febc2e}.os-mac i:nth-child(3){background:#28c840}
+.os-win{justify-content:flex-end}.os-win b{font-weight:400;margin-left:12px}
+.side{width:96px;background:var(--ink);color:#fff;padding:10px 8px;font-size:9px}
+.side .it{padding:5px 6px;border-radius:6px;color:#ffffffb3}.side .it.on{background:#fff;color:var(--ink);font-weight:700}
+.dash{flex:1;padding:10px;display:flex;flex-direction:column;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kpi{background:#fff;border:1px solid #D5DBE6;border-radius:8px;padding:6px}
+.kpi b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.chart{flex:1;background:#fff;border:1px solid #D5DBE6;border-radius:8px;padding:8px;display:flex;align-items:flex-end;gap:6px}
+.chart span{flex:1;background:var(--ink);border-radius:4px 4px 0 0;height:0;transition:height .9s cubic-bezier(.2,.8,.2,1)}
+.chart span:last-child{background:var(--mango)}
+/* tablet */
+.tab{width:380px;margin:-125px 0 0 -190px}
+.tab .frame{background:#0f1526;border-radius:22px;padding:11px;box-shadow:0 40px 70px -25px rgba(0,0,0,.65)}
+.tab .screen{height:250px;border-radius:12px;display:grid;grid-template-columns:1fr 128px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px;align-content:start}
+.tl{background:#fff;border:1px solid #D5DBE6;border-radius:8px;padding:4px;height:58px;display:flex;flex-direction:column;justify-content:space-between;font-weight:600}
+.tl i{height:24px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-weight:800}
+.tl.in{border-color:var(--ink)}
+.cart{background:#fff;border-left:1px solid #D5DBE6;padding:8px;display:flex;flex-direction:column;gap:4px}
+.cart .ln{display:flex;justify-content:space-between}
+.cart .tot{margin-top:auto;border-top:1.5px dashed #D5DBE6;padding-top:5px;font-weight:800;font-size:13px;display:flex;justify-content:space-between}
+.cart .pay{background:var(--ink);color:#fff;border-radius:7px;text-align:center;padding:6px;font-weight:700}
+/* phone */
+.ph{width:170px;margin:-170px 0 0 -85px}
+.ph .frame{background:#0f1526;border-radius:30px;padding:8px;box-shadow:0 40px 70px -25px rgba(0,0,0,.7)}
+.ph .screen{height:330px;border-radius:23px;position:relative;padding:22px 7px 7px}
+.ph .notch{position:absolute;top:6px;left:50%;width:46px;height:12px;margin-left:-23px;background:#0f1526;border-radius:8px}
+.ph .tiles{grid-template-columns:1fr 1fr;padding:0}
+.ph .vc{position:absolute;left:7px;right:7px;bottom:34px;background:var(--ink);color:#fff;border-radius:9px;padding:7px;font-weight:700;display:flex;justify-content:space-between}
+.ph .nav{position:absolute;left:0;right:0;bottom:0;height:28px;background:#fff;border-top:1px solid #D5DBE6;display:flex;justify-content:space-around;align-items:center;font-size:8px;color:#6B7690}
+.toast{position:absolute;right:10px;top:-34px;background:#fff;color:var(--ink);border-radius:10px;padding:7px 10px;font-size:10px;font-weight:700;box-shadow:0 10px 25px -10px rgba(2,32,95,.5);opacity:0;transform:translateY(-6px);transition:all .4s}
+.toast.show{opacity:1;transform:none}
+.dl{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:28px}
+.dl h3{font-size:26px;letter-spacing:-.02em;margin-bottom:6px}
+.dl p{color:#B8C2D1;font-size:16px;margin-bottom:18px}
+.dl ul{list-style:none;color:#D5DCE6;font-size:15px;margin:0 0 22px;display:grid;gap:6px}
+.dl li:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mango);margin-right:10px;vertical-align:middle}
+.dl .btn-go{background:var(--mango);border-color:var(--mango);color:var(--ink);display:inline-flex;align-items:center;gap:10px;font-size:17px;padding:14px 22px}
+.dl .btn-go:hover{background:#ff7a26;border-color:#ff7a26}
+.dl small{display:block;margin-top:14px;color:#8291A8;font-size:13px}
+.dl-panel[hidden]{display:none}
+.dl-panel{animation:dlIn .35s ease both}
+@keyframes dlIn{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.dl-panel{animation:none}.chart span{transition:none}.toast{transition:none}}
 </style>
 </head>
 <body>
@@ -140,6 +210,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <header><div class="wrap bar">
   <a class="brand" href="#top"><img src="assets/mark-192.png" alt=""><span style="display:block"><b>Asenso<em>Pro</em></b><span>by Precodes IT Solutions</span></span></a>
   <nav>
+    <a class="hide-sm" href="#devices">Download</a>
     <a class="hide-sm" href="#businesses">Businesses</a>
     <a class="hide-sm" href="#offline">Offline</a>
     <a class="hide-sm" href="#faq">Questions</a>
@@ -191,6 +262,86 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <p class="note">The senior's share drops the VAT first, then takes 20% off. The other two guests pay full price.</p>
   </div>
 </div>
+
+
+<section id="devices" aria-labelledby="devices-title"><div class="wrap">
+  <h2 id="devices-title">One account on every screen you already own</h2>
+  <p class="intro">The owner checks sales on a laptop, the counter sells on a tablet, and a waiter takes orders on a phone. Sales made on one show up on the others.</p>
+  <div class="dv-tabs" role="tablist" aria-label="Choose your device">
+    <button class="dv-tab" role="tab" aria-selected="true" aria-controls="dl-windows" id="tab-windows" data-dev="lap" data-os="win"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Windows</button>
+    <button class="dv-tab" role="tab" aria-selected="false" aria-controls="dl-mac" id="tab-mac" data-dev="lap" data-os="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="10" rx="2"/><path d="M2 19h20"/></svg>Mac</button>
+    <button class="dv-tab" role="tab" aria-selected="false" aria-controls="dl-android" id="tab-android" data-dev="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M11 17h2"/></svg>Android</button>
+    <button class="dv-tab" role="tab" aria-selected="false" aria-controls="dl-ios" id="tab-ios" data-dev="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/></svg>iPhone and iPad</button>
+  </div>
+  <div class="dv-grid">
+    <div class="scene" id="scene" aria-hidden="true">
+      <div class="stage" id="stage">
+        <div class="dev lap" id="dev-lap">
+          <div class="lid"><div class="screen" style="flex-direction:column">
+            <div class="os-bar os-win" id="osbar"><span style="margin-right:auto">AsensoPro</span><b>—</b><b>☐</b><b>✕</b></div>
+            <div style="display:flex;flex:1;min-height:0">
+              <div class="side"><div style="font-weight:800;font-size:11px;margin:2px 0 8px">Asenso<span style="color:var(--mango)">Pro</span></div><div class="it on">Overview</div><div class="it">Sales</div><div class="it">Products</div><div class="it">Inventory</div><div class="it">Reports</div><div class="it">Staff</div></div>
+              <div class="dash">
+                <div style="font-size:13px;font-weight:800">Magandang araw, Rey</div>
+                <div class="kpis"><div class="kpi">Sales today<b id="k-sales">₱0</b></div><div class="kpi">Transactions<b id="k-tx">0</b></div><div class="kpi">Low stock<b>4</b></div></div>
+                <div class="chart" id="chart"><span data-h="45"></span><span data-h="62"></span><span data-h="38"></span><span data-h="74"></span><span data-h="88"></span><span data-h="66"></span><span data-h="92"></span></div>
+              </div>
+            </div>
+          </div></div>
+          <div class="base"></div>
+        </div>
+        <div class="dev tab" id="dev-tab">
+          <div class="frame"><div class="screen">
+            <div class="tiles">
+              <div class="tl in"><i style="background:#DCE4F5">PC</i>Cement ₱265</div><div class="tl"><i style="background:#FFE6D6">DB</i>Rebar ₱185</div><div class="tl"><i style="background:#E3F1E8">PW</i>Plywood ₱620</div>
+              <div class="tl"><i style="background:#FDF0CF">GI</i>GI wire ₱95</div><div class="tl in"><i style="background:#EDE7F8">PT</i>Paint ₱480</div><div class="tl"><i style="background:#DCE4F5">NL</i>Nails ₱70</div>
+            </div>
+            <div class="cart"><b style="font-size:11px">Current order</b><div class="ln"><span>2 Cement</span><span>530</span></div><div class="ln"><span>1 Paint</span><span>480</span></div><div class="tot"><span>Total</span><span id="t-total">₱0</span></div><div class="pay">Charge</div></div>
+          </div></div>
+          <div class="toast" id="toast">✓ Sale synced</div>
+        </div>
+        <div class="dev ph" id="dev-ph">
+          <div class="frame"><div class="screen"><div class="notch"></div>
+            <div style="font-weight:800;font-size:11px;margin-bottom:6px">Kape Kanto</div>
+            <div class="tiles"><div class="tl in"><i style="background:#DCE4F5">IL</i>Iced Latte</div><div class="tl"><i style="background:#FFE6D6">SL</i>Spanish</div><div class="tl"><i style="background:#E3F1E8">EN</i>Ensaymada</div><div class="tl"><i style="background:#EDE7F8">CB</i>Cheese</div></div>
+            <div class="vc"><span>View cart</span><span>₱290</span></div>
+            <div class="nav"><b style="color:var(--ink)">Sell</b><span>Orders</span><span>Sales</span><span>More</span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="dl dl-panel" role="tabpanel" id="dl-windows" aria-labelledby="tab-windows">
+        <h3>AsensoPro for Windows</h3>
+        <p>For the counter computer or the owner's laptop.</p>
+        <ul><li>Windows 10 or 11, 64-bit</li><li>USB and Bluetooth receipt printers, scanners, cash drawers</li><li>Sells offline and syncs when back online</li></ul>
+        <a class="btn btn-go" href="https://app.asensopro.com/downloads#windows">Download for Windows</a>
+        <small>Also works in any browser at app.asensopro.com</small>
+      </div>
+      <div class="dl dl-panel" role="tabpanel" id="dl-mac" aria-labelledby="tab-mac" hidden>
+        <h3>AsensoPro for Mac</h3>
+        <p>For owners and managers who work on a MacBook or iMac.</p>
+        <ul><li>macOS 12 Monterey or later, Apple silicon and Intel</li><li>Same sell screen as the tablet</li><li>Reports, stock and staff in the same app</li></ul>
+        <a class="btn btn-go" href="https://app.asensopro.com/downloads#mac">Download for Mac</a>
+        <small>Also works in Safari or Chrome at app.asensopro.com</small>
+      </div>
+      <div class="dl dl-panel" role="tabpanel" id="dl-android" aria-labelledby="tab-android" hidden>
+        <h3>AsensoPro for Android</h3>
+        <p>The main counter app. One Android tablet is all a store needs.</p>
+        <ul><li>Android 8 or later, tablets and phones</li><li>Built-in camera barcode scanning</li><li>Works through brownouts and slow internet</li></ul>
+        <a class="btn btn-go" href="https://app.asensopro.com/downloads#android">Get it for Android</a>
+        <small>Google Play listing and direct APK from the download center</small>
+      </div>
+      <div class="dl dl-panel" role="tabpanel" id="dl-ios" aria-labelledby="tab-ios" hidden>
+        <h3>AsensoPro for iPhone and iPad</h3>
+        <p>For waiters taking orders at the table and owners on the go.</p>
+        <ul><li>iOS and iPadOS 15 or later</li><li>Tables, kitchen orders and bookings on the phone</li><li>Owner reports from anywhere</li></ul>
+        <a class="btn btn-go" href="https://app.asensopro.com/downloads#ios">Get it for iPhone and iPad</a>
+        <small>App Store listing linked from the download center</small>
+      </div>
+    </div>
+  </div>
+</div></section>
 
 <section id="businesses"><div class="wrap">
   <h2>Pick your business type and the right screens turn on</h2>
@@ -275,6 +426,80 @@ document.getElementById('f').addEventListener('submit', function (e) {
   document.getElementById('sent').style.display = 'inline';
   e.target.querySelector('button').disabled = true;
 });
+
+// Devices: 3D stage tied to scroll, tilt that follows the pointer, and the download tabs.
+(function () {
+  var scene = document.getElementById('scene'), stage = document.getElementById('stage');
+  var devs = { lap: document.getElementById('dev-lap'), tab: document.getElementById('dev-tab'), ph: document.getElementById('dev-ph') };
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var narrow = function () { return window.innerWidth < 620; };
+  var mx = 0, my = 0, focus = 'lap', progress = still ? 1 : 0, shown = false;
+  var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+  function layout() {
+    var p = ease(Math.min(1, Math.max(0, progress)));
+    var k = narrow() ? 0.5 : window.innerWidth < 1200 ? 0.72 : 0.8;
+    stage.style.transform = 'rotateX(' + (26 * (1 - p) + my * -6) + 'deg) rotateY(' + (-22 * (1 - p) + mx * 8) + 'deg) scale(' + (0.86 + 0.14 * p) * k + ')';
+    // Stacked together at the start, spread to their places as the section scrolls in.
+    var pos = { lap: [0, -10 * p, -80], tab: [-200 * p, 115 * p, 60 * p], ph: [235 * p, 90 * p, 120 * p] };
+    Object.keys(devs).forEach(function (id) {
+      var d = devs[id], q = pos[id], f = focus === id ? 40 : 0, r = id === 'lap' ? 0 : id === 'tab' ? 10 * (1 - p) + 4 : -10 * (1 - p) - 6;
+      d.style.transform = 'translate3d(' + q[0] + 'px,' + q[1] + 'px,' + (q[2] + f) + 'px) rotateY(' + r + 'deg)';
+      d.classList.toggle('dim', p > 0.6 && focus !== id);
+    });
+  }
+  function onScroll() {
+    var r = scene.getBoundingClientRect(), vh = window.innerHeight;
+    progress = still ? 1 : (vh - r.top) / (vh * 0.85);
+    if (!shown && r.top < vh * 0.7) { shown = true; play(); }
+    layout();
+  }
+  var ticking = false;
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; onScroll(); }); } }, { passive: true });
+  window.addEventListener('resize', onScroll);
+  if (!still) scene.addEventListener('pointermove', function (e) {
+    var r = scene.getBoundingClientRect();
+    mx = (e.clientX - r.left) / r.width - 0.5; my = (e.clientY - r.top) / r.height - 0.5;
+    requestAnimationFrame(layout);
+  });
+  scene.addEventListener('pointerleave', function () { mx = 0; my = 0; requestAnimationFrame(layout); });
+  // Counters and chart run once, when the stage first comes into view.
+  function count(el, to, money) {
+    if (still) { el.textContent = money ? '₱' + to.toLocaleString('en-PH') : to; return; }
+    var t0 = performance.now();
+    (function step(t) { var k = Math.min(1, (t - t0) / 1100), v = Math.round(to * ease(k)); el.textContent = money ? '₱' + v.toLocaleString('en-PH') : v; if (k < 1) requestAnimationFrame(step); })(t0);
+  }
+  function play() {
+    document.querySelectorAll('#chart span').forEach(function (b) { b.style.height = b.dataset.h + '%'; });
+    count(document.getElementById('k-sales'), 48250, true);
+    count(document.getElementById('k-tx'), 126, false);
+    count(document.getElementById('t-total'), 1010, true);
+    setTimeout(function () { document.getElementById('toast').classList.add('show'); }, still ? 0 : 1400);
+  }
+  // Tabs: choosing a platform brings its device forward and shows its download.
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.dv-tab'));
+  function select(btn) {
+    tabs.forEach(function (t) { var on = t === btn; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute('aria-controls')).hidden = !on; });
+    focus = btn.dataset.dev;
+    var bar = document.getElementById('osbar');
+    if (btn.dataset.os) {
+      bar.className = 'os-bar ' + (btn.dataset.os === 'mac' ? 'os-mac' : 'os-win');
+      bar.innerHTML = btn.dataset.os === 'mac' ? '<i></i><i></i><i></i><span style="margin:0 auto">AsensoPro</span>' : '<span style="margin-right:auto">AsensoPro</span><b>—</b><b>☐</b><b>✕</b>';
+    }
+    layout();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { select(t); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); select(n);
+    });
+  });
+  // Visitors on a phone or Mac start on their own platform.
+  var ua = navigator.userAgent;
+  var guess = /iPhone|iPad/.test(ua) ? 'tab-ios' : /Android/.test(ua) ? 'tab-android' : /Mac OS X/.test(ua) ? 'tab-mac' : 'tab-windows';
+  select(document.getElementById(guess));
+  onScroll();
+})();
 </script>
 </body>
 </html>
