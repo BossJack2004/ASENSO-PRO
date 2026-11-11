@@ -47,6 +47,7 @@ class PrecodesPosApp extends StatelessWidget {
     } else {
       home = const HomeShell();
     }
-    return MaterialApp(title: 'AsensoPro', theme: buildTheme(), debugShowCheckedModeBanner: false, home: home);
+    final brand = app.business?.brand ?? const {};
+    return MaterialApp(title: app.business?.displayName ?? 'AsensoPro', theme: buildTheme(primary: hexColor(brand['primary']), accent: hexColor(brand['accent'])), debugShowCheckedModeBanner: false, home: home);
   }
 }

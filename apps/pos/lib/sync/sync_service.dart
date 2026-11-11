@@ -57,6 +57,9 @@ class SyncService extends ChangeNotifier {
   DateTime _lastHeartbeat = DateTime.fromMillisecondsSinceEpoch(0);
   bool liveScreens = false;
 
+  /// Set by AppState so a new layout or brand from the cloud redraws the app.
+  VoidCallback? onBusinessChanged;
+
   /// Call when the cashier does something that other devices should see soon.
   void touch() => _lastActivity = DateTime.now();
 
@@ -265,9 +268,13 @@ class SyncService extends ChangeNotifier {
     // Modules switched on in the dashboard (Settings → Modules) apply here too.
     final biz = data['business'] as Map<String, dynamic>?;
     final local = await store.business();
-    if (biz != null && local != null && biz['enabled_modules'] != null) {
-      final mods = (jsonDecode(biz['enabled_modules'] as String) as List).cast<String>();
-      await store.saveBusiness(local.copyWith(modules: mods));
+    // Features, tab order and white label set in the Business Builder apply here too.
+    if (biz != null && local != null) {
+      final mods = biz['enabled_modules'] == null ? null : (jsonDecode(biz['enabled_modules'] as String) as List).cast<String>();
+      final layout = biz['tablet_layout'] == null ? const <String>[] : (jsonDecode(biz['tablet_layout'] as String) as List).cast<String>();
+      final brand = biz['brand'] == null ? const <String, String>{} : (jsonDecode(biz['brand'] as String) as Map).map((k, v) => MapEntry('$k', '$v'));
+      await store.saveBusiness(local.copyWith(modules: mods, tabletLayout: layout, brand: brand));
+      onBusinessChanged?.call();
     }
   }
 

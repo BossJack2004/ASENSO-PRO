@@ -24,6 +24,9 @@ interface MeState {
   branchId: string | null;
   /** Industry modules turned on for the business (Settings → Modules). */
   modules: string[];
+  /** White label set by Precodes in the Business Builder. */
+  brand: { displayName?: string; primary?: string; accent?: string; logo?: string };
+  businessName: string | null;
   setBranchId: (id: string | null) => void;
   can: (permission: string) => boolean;
   isProvider: boolean;
@@ -37,6 +40,8 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchIdState] = useState<string | null>(null);
   const [modules, setModules] = useState<string[]>([]);
+  const [brand, setBrand] = useState<MeState["brand"]>({});
+  const [businessName, setBusinessName] = useState<string | null>(null);
 
   const reloadBranches = async () => {
     const b = await api<Branch[]>("/branches");
@@ -50,8 +55,12 @@ export function MeProvider({ children }: { children: ReactNode }) {
       setMe(m);
       if (m.user.tenant_id) {
         await reloadBranches();
-        const biz = await api<{ enabled_modules: string }>("/businesses/me").catch(() => null);
-        if (biz) setModules(JSON.parse(biz.enabled_modules || "[]"));
+        const biz = await api<{ enabled_modules: string; brand: string | null; name: string }>("/businesses/me").catch(() => null);
+        if (biz) {
+          setModules(JSON.parse(biz.enabled_modules || "[]"));
+          setBrand(biz.brand ? JSON.parse(biz.brand) : {});
+          setBusinessName(biz.name);
+        }
       }
       try {
         const saved = localStorage.getItem("pc_branch");
@@ -77,6 +86,8 @@ export function MeProvider({ children }: { children: ReactNode }) {
     branchId: branchId && branches.some((b) => b.id === branchId) ? branchId : branches.length === 1 ? branches[0].id : null,
     setBranchId,
     modules,
+    brand,
+    businessName,
     can: (p) => !!me?.permissions.includes(p),
     isProvider: !!me && me.user.tenant_id === null,
     reloadBranches,

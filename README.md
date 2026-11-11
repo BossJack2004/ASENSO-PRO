@@ -97,6 +97,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/guides/business-builder.md](docs/guides/business-builder.md) | For Precodes: switching features per business, arranging tablet tabs, white label and templates |
 | [docs/guides/platform-setup.md](docs/guides/platform-setup.md) | For Precodes: entering Google, Brevo and HitPay keys in the provider console |
 | [docs/cloudflare-free-tier.md](docs/cloudflare-free-tier.md) | Free plan limits, what the code does to stay under them, and when to upgrade |
 | [docs/brand.md](docs/brand.md) | Logo files, colors, tagline and where each asset is used |

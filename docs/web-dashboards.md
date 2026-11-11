@@ -73,6 +73,7 @@ Provider (`app/provider`):
 - **Overview** (`/provider`): paying businesses, businesses on trial, monthly recurring revenue, sign-ups in 7 and 30 days; trials that end in the next 7 days or ended in the last 7, with owner contact details and an Extend 7 days button; latest sign-ups with their website; businesses by type; system health (failed webhooks, failed integration jobs, sync errors in 24 hours, open tickets). No sales or customer figures appear here.
 - **Businesses** (`/provider/businesses`): filters for All, Paying, On trial, Trial or plan ended, Suspended, plus search. Clicking a row opens contact details, address, website, license and size, with Extend 7 or 30 days and Suspend or Reactivate (reason required).
 
+- **Business Builder** (`/provider/businesses/[tenantId]/builder`): drag-and-drop features, tablet tab order, white label and templates. See [guides/business-builder.md](guides/business-builder.md).
 - **Settings & API keys** (`/provider/settings`): addresses, Google sign-in, Brevo and HitPay cards with setup steps, copy buttons for the redirect and webhook URLs, a test email button, and the last 100 emails. See [guides/platform-setup.md](guides/platform-setup.md).
 - **Payments** (`/provider/payments`): online plan payments with totals for the month.
 
@@ -103,6 +104,10 @@ Every page is built for a phone screen first, then widens for tablets and deskto
 | Number tiles (`Stat`) | Two per row | Four per row |
 | Web POS | A "View cart" bar with the item count and total stays above the tab bar and jumps to the cart. Quantity buttons are 36 px circles. | Cart sits beside the products |
 | Forms | Inputs use 16 px text so iPhones do not zoom in. Buttons are at least 44 px tall. | 14 px text, 40 px buttons |
+
+### White label
+
+When Precodes sets a brand in the Business Builder, `components/shell.tsx` sets the CSS variables `--color-navy`, `--color-emerald-800/900` (main color) and `--color-accent`, `--color-emerald-700` (accent) on the page, and shows the business's name and logo with "Powered by AsensoPro". Tailwind 4 reads colors from these variables, so every page follows without changes.
 
 ### Loading and motion
 

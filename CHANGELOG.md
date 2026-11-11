@@ -2,6 +2,22 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.13.0, 2026-11-11: Business Builder, white label and feature gating (PR #13)
+
+### Added
+- **Business Builder** in the provider console: drag features on or off for one business, drag its tablet tabs into order or hide them, set its own name, colors and logo, preview it on a phone frame, apply starter setups or saved templates, save a setup as a template.
+- Feature catalog in `packages/core/src/modules.ts` (19 features in 7 groups) with the tab each one adds, and `resolveTabs` shared by API, web and tablet.
+- Migration 0009: `businesses.tablet_layout`, `businesses.brand`, `pos_templates`, permission `provider.builder.manage`.
+- API: provider config and template endpoints. Industry endpoints refuse features a business does not have.
+- White label on the web dashboard (CSS variables) and the tablet (theme, logo, name), with "Powered by AsensoPro".
+- `docs/guides/business-builder.md` and preview images. 4 API tests (API total 51).
+
+### Changed
+- Tablet tabs follow the Business Builder order; Sell and Settings always stay.
+
+### Fixed
+- Sync pull sent business settings only on a full pull, so module changes from Settings never reached tablets. It now sends them whenever the business changed.
+
 ## 0.12.0, 2026-11-11: More kinds of business, every tablet screen redesigned, salon, pharmacy and hotel on the tablet (PR #12)
 
 ### Added

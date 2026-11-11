@@ -21,6 +21,10 @@ class Business {
   final String terminalCode;
   /// Industry modules. Defaults come from the business type; the cloud setting replaces them once synced.
   final List<String> modules;
+  /// Tab order set in the Business Builder (ids such as sell, tables, stock). Empty means the default order.
+  final List<String> tabletLayout;
+  /// White label from the Business Builder: displayName, primary, accent (#RRGGBB), logo (data URL).
+  final Map<String, String> brand;
 
   bool has(String module) => modules.contains(module);
 
@@ -42,7 +46,12 @@ class Business {
     this.receiptFooter,
     this.terminalCode = 'T01',
     this.modules = const [],
+    this.tabletLayout = const [],
+    this.brand = const {},
   });
+
+  /// Name on the top bar and PIN screen.
+  String get displayName => (brand['displayName']?.isNotEmpty ?? false) ? brand['displayName']! : name;
 
   static List<String> defaultModules(String type) => switch (type) {
         'restaurant' => const ['tables', 'kitchen_tickets', 'modifiers'],
@@ -71,6 +80,8 @@ class Business {
         'receiptFooter': receiptFooter,
         'terminalCode': terminalCode,
         'modules': modules,
+        'tabletLayout': tabletLayout,
+        'brand': brand,
       };
 
   factory Business.fromJson(Map<String, dynamic> j) => Business(
@@ -88,9 +99,11 @@ class Business {
         receiptFooter: j['receiptFooter'] as String?,
         terminalCode: j['terminalCode'] as String? ?? 'T01',
         modules: (j['modules'] as List?)?.cast<String>() ?? industryById(j['industry'] as String?)?.modules ?? defaultModules(j['businessType'] as String),
+        tabletLayout: (j['tabletLayout'] as List?)?.cast<String>() ?? const [],
+        brand: (j['brand'] as Map?)?.cast<String, String>() ?? const {},
       );
 
-  Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode, List<String>? modules}) => Business(
+  Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode, List<String>? modules, List<String>? tabletLayout, Map<String, String>? brand}) => Business(
         name: name ?? this.name,
         address: address ?? this.address,
         tin: tin ?? this.tin,
@@ -105,6 +118,8 @@ class Business {
         receiptFooter: receiptFooter ?? this.receiptFooter,
         terminalCode: terminalCode ?? this.terminalCode,
         modules: modules ?? this.modules,
+        tabletLayout: tabletLayout ?? this.tabletLayout,
+        brand: brand ?? this.brand,
       );
 }
 

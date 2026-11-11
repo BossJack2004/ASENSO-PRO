@@ -150,6 +150,8 @@ The tablet, phone and desktop app share the web app's palette and shapes. `lib/u
 | Bookings, Expiry, Rooms | See [guides/industry-modules.md](guides/industry-modules.md). Shown only when the module is on. |
 | Daily report | Two number tiles, then Summary, payment methods, top products and expenses in cards. Skeleton while it loads. |
 
+Tabs follow the order and hidden list set in the Business Builder (`Business.tabletLayout`); Sell and Settings always stay. A business brand (`Business.brand`) changes the app name, logo, buttons, side rail, tabs and focus color through `buildTheme(primary:, accent:)`; screens that use `brandNavy` directly for text keep the AsensoPro navy.
+
 On phones with more than five tabs, the bar shows the first four and More, which lists the rest.
 
 Motion is short and stops when the device asks for reduced motion.

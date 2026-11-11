@@ -13,6 +13,8 @@ const T = reg.data.accessToken as string;
 const branchId = reg.data.branchId as string;
 // Room for staff and devices in these tests.
 d1.db.exec(`UPDATE license_keys SET max_users = 20, max_terminals = 5 WHERE tenant_id = '${reg.data.tenantId}'`);
+// One test business tries every industry module, as if Precodes switched them all on in the Business Builder.
+d1.db.exec(`UPDATE businesses SET enabled_modules = '["tables","kitchen_tickets","appointments","batches","expiry","rooms"]' WHERE tenant_id = '${reg.data.tenantId}'`);
 const dev = await call("POST", "/api/v1/devices", { branchId, name: "Counter", platform: "android", hardwareFingerprint: "multi-1" }, T);
 const deviceId = dev.data.deviceId as string;
 let seq = 0;

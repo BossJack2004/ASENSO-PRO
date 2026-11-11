@@ -90,3 +90,14 @@ It also adds the `provider.settings.manage` permission and grants it to existing
 ## Migration 0008
 
 Adds `businesses.industry` and `businesses.industry_label`, and copies `business_type` into `industry` for existing businesses. `business_type` keeps its CHECK list of nine base types, so no table rebuild is needed.
+
+
+## Migration 0009
+
+| Table or column | Purpose |
+|---|---|
+| `businesses.tablet_layout` | JSON list of tab IDs in the order set in the Business Builder |
+| `businesses.brand` | JSON `{ displayName, primary, accent, logo }` for white label |
+| `pos_templates` | Saved setups: name, description, industry, modules, tablet layout |
+
+It also adds `provider.builder.manage` and grants it to provider admin roles.

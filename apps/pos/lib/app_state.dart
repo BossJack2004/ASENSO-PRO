@@ -8,7 +8,9 @@ import 'data/store.dart';
 import 'sync/sync_service.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.store, this.sync);
+  AppState(this.store, this.sync) {
+    sync.onBusinessChanged = load;
+  }
   final LocalStore store;
   final SyncService sync;
 

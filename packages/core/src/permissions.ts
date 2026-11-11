@@ -62,6 +62,7 @@ export const PROVIDER_PERMISSIONS = [
   "provider.support.manage",
   "provider.audit.view",
   "provider.settings.manage",
+  "provider.builder.manage",
 ] as const;
 export type ProviderPermission = (typeof PROVIDER_PERMISSIONS)[number];
 

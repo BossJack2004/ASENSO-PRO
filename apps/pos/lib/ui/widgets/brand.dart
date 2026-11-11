@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
@@ -180,4 +181,25 @@ class Thumb extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => SizedBox(width: size, height: size, child: image == null ? ProductInitials(name) : ClipRRect(borderRadius: BorderRadius.circular(12), child: image));
+}
+
+/// The business's own logo from the Business Builder, or the AsensoPro mark.
+class BusinessLogo extends StatelessWidget {
+  const BusinessLogo({super.key, required this.brand, this.size = 40, this.full = false});
+  final Map<String, String> brand;
+  final double size;
+  /// Use the full AsensoPro logo (with tagline) when the business has none.
+  final bool full;
+  @override
+  Widget build(BuildContext context) {
+    final data = brand['logo'];
+    if (data != null && data.startsWith('data:image/') && data.contains(',')) {
+      try {
+        return ClipRRect(borderRadius: BorderRadius.circular(size * 0.2), child: Image.memory(base64Decode(data.split(',').last), width: size, height: size, fit: BoxFit.contain, semanticLabel: brand['displayName']));
+      } on FormatException {
+        // fall through to the AsensoPro mark
+      }
+    }
+    return Image.asset(full ? 'assets/brand/logo.png' : 'assets/brand/mark-512.png', width: size, height: size, semanticLabel: 'AsensoPro');
+  }
 }

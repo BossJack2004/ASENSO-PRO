@@ -140,3 +140,8 @@ Push accepts `table`, `kitchen_ticket` (append-only) and `kitchen_ticket_status`
 ## Closing bookings and stays from the tablet
 
 Push also accepts `stay_checkout` (entity ID is the stay, payload `{ saleId }`) and `appointment_status` (entity ID is the appointment, payload `{ status }`). The tablet queues them right after the folio or service sale, so they always replay after the sale they depend on.
+
+
+## Business settings on incremental pulls
+
+Pull includes `business` (modules, tablet layout, brand, industry) on a full pull and whenever the business changed since the cursor: the Business Builder and the owner's Settings both write a `business` change-feed entry. Before 0.13.0 it came only on a full pull, so module changes did not reach tablets until they were re-synced from scratch.
