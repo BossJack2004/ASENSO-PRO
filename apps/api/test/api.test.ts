@@ -811,3 +811,21 @@ test("event bookings: from a quote, deposit, same-day clash, pay balance with de
   assert.equal(done.data.deposit_applied, 2000000);
   assert.equal((await call("GET", `/api/v1/public/track/${bk.data.code}`)).data.statusLabel, "Done");
 });
+
+test("packs: receive 2 trays adds 60 eggs, selling a tray takes 30, pack list", async () => {
+  const egg = await call("POST", "/api/v1/products", { name: "Egg (large)", unit: "pc", selling_price: 900, track_stock: true }, T);
+  assert.equal(egg.status, 201, JSON.stringify(egg.data));
+  const eggId = egg.data.id;
+  const tray = await call("POST", `/api/v1/products/${eggId}/packs`, { unit: "tray", factor: 30, price: 25000 }, T);
+  assert.equal(tray.status, 201, JSON.stringify(tray.data));
+  assert.match(tray.data.name, /tray of 30 pc/);
+  assert.equal((await call("GET", `/api/v1/products/${eggId}/packs`, undefined, T)).data[0].factor, 30);
+  const rcv = await call("POST", "/api/v1/inventory/movements", { branchId: biz.branchId, type: "stock_in", reason: "Delivery", items: [{ productId: tray.data.id, quantity: 2 }] }, T);
+  assert.equal(rcv.status, 201, JSON.stringify(rcv.data));
+  const onHand = async () => (await call("GET", `/api/v1/inventory?branchId=${biz.branchId}`, undefined, T)).data.find((x: any) => x.id === eggId)?.on_hand;
+  assert.equal(await onHand(), 60);
+  const doc = nextDoc();
+  const s = await call("POST", "/api/v1/sales", { idempotencyKey: `tray-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: tray.data.id, unitPrice: 25000, quantity: 1 }, { lineId: "2", productId: eggId, unitPrice: 900, quantity: 3 }], clientTotal: 27700, payments: [{ method: "cash", amount: 27700 }] }, T);
+  assert.equal(s.status, 201, JSON.stringify(s.data));
+  assert.equal(await onHand(), 27);
+});

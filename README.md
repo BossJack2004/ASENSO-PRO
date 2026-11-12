@@ -22,9 +22,9 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 
 | Part | Status | Location |
 |---|---|---|
-| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 47 tests, shared fixtures | `packages/core` |
+| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 48 tests, shared fixtures | `packages/core` |
 | Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 75 end-to-end tests | `apps/api` |
+| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 76 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
 | Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
 | Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked, screens checked in a preview harness | `apps/web` |
@@ -98,6 +98,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/guides/scale-palista-packs.md](docs/guides/scale-palista-packs.md) | Weighing scale on app and web, palista on the app, packs (sack, tray, case) |
 | [docs/guides/quotations-and-events.md](docs/guides/quotations-and-events.md) | Quotations customers accept online, event calendar, booking deposits |
 | [docs/guides/deposits-and-memberships.md](docs/guides/deposits-and-memberships.md) | Gallon and tank deposits, gym memberships, passes, check-in |
 | [docs/guides/job-orders-and-codes.md](docs/guides/job-orders-and-codes.md) | Job orders, claim stubs with QR, deposits at pick-up, Scan, public status page |

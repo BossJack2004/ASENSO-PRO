@@ -1,3 +1,4 @@
+import { packToBase } from "./packs.js";
 import { availability } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso } from "../db.js";
 import { badRequest, conflict, json, notFound, readJson, v, type Router } from "../http.js";
@@ -60,7 +61,10 @@ export function registerInventoryRoutes(r: Router<Ctx>) {
     for (const [i, it] of items.entries()) {
       const productId = v.str(it, "productId");
       if (!(await first(ctx.db, "SELECT id FROM products WHERE id = ? AND tenant_id = ?", productId, a.tenantId))) throw notFound(`product ${productId}`);
-      movements.push({ productId, branchId, quantity: v.num(it, "quantity"), type, reason, referenceType: "stock_adjustment", referenceId: id, dedupeKey: `adj:${id}:${i}` });
+      // Receiving 3 sacks adds 150 kg of the base product.
+      const pack = await packToBase(ctx, a.tenantId, productId);
+      const qty = v.num(it, "quantity");
+      movements.push({ productId: pack?.baseId ?? productId, branchId, quantity: pack ? Math.round(qty * pack.factor * 1000) / 1000 : qty, type, reason: pack ? `${reason} (${qty} pack of ${pack.factor})` : reason, referenceType: "stock_adjustment", referenceId: id, dedupeKey: `adj:${id}:${i}` });
     }
     try {
       await ctx.db.batch([
@@ -217,7 +221,9 @@ export function registerInventoryRoutes(r: Router<Ctx>) {
       line.quantity_received += qty;
       updates.push(stmt(ctx.db, "UPDATE purchase_order_items SET quantity_received = ? WHERE id = ?", line.quantity_received, line.id));
       updates.push(stmt(ctx.db, "UPDATE products SET cost_price = ?, updated_at = ? WHERE id = ? AND tenant_id = ?", line.unit_cost, nowIso(), line.product_id, a.tenantId));
-      movements.push({ productId: line.product_id, branchId: po.branch_id, quantity: qty, type: "purchase_receipt" as const, referenceType: "stock_receipt", referenceId: receiptId, dedupeKey: `rcv:${receiptId}:${line.id}` });
+      // A pack on the order (sack, tray, case) is received as base units.
+      const pack = await packToBase(ctx, a.tenantId, line.product_id);
+      movements.push({ productId: pack?.baseId ?? line.product_id, branchId: po.branch_id, quantity: pack ? Math.round(qty * pack.factor * 1000) / 1000 : qty, type: "purchase_receipt" as const, referenceType: "stock_receipt", referenceId: receiptId, dedupeKey: `rcv:${receiptId}:${line.id}` });
     }
     const complete = lines.every((l) => l.quantity_received >= l.quantity_ordered - 1e-9);
     await ctx.db.batch([

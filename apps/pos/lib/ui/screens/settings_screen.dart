@@ -14,17 +14,17 @@ import '../../sync/sync_service.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/scale_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
+    return DefaultTabController(length: 5,
       child: Column(children: [
-        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Backup')])),
-        const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), _BackupTab()])),
+        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Scale'), Tab(text: 'Backup')])),
+        const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), ScaleSettings(), _BackupTab()])),
       ]),
     );
   }

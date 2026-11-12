@@ -334,8 +334,16 @@ class LocalStore {
   }
 
   /// Manual stock movement. Types and signs match packages/core/src/inventory.ts.
-  Future<void> moveStock(String type, String reason, List<({String productId, double quantity})> items, Staff by) async {
+  Future<void> moveStock(String type, String reason, List<({String productId, double quantity})> raw, Staff by) async {
     const sign = {'stock_in': 1, 'stock_out': -1, 'damaged': -1, 'expired': -1};
+    // A pack (sack, tray, case) is moved as base units: 3 sacks of 50 kg is 150 kg of rice.
+    final items = <({String productId, double quantity})>[];
+    for (final it in raw) {
+      final p = await db.query('products', columns: ['track_stock'], where: 'id = ?', whereArgs: [it.productId]);
+      final r = await db.query('product_recipes', where: 'product_id = ?', whereArgs: [it.productId]);
+      final isPack = p.isNotEmpty && p.first['track_stock'] == 0 && r.length == 1;
+      items.add(isPack ? (productId: r.first['ingredient_id'] as String, quantity: ((it.quantity * (r.first['quantity'] as num)) * 1000).round() / 1000) : it);
+    }
     final id = newId();
     final key = 'inventory_movement:$id';
     await db.transaction((t) async {

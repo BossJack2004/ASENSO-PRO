@@ -2,6 +2,17 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.29.0 - 2026-11-12
+
+### Added
+- Weighing scale: live weight for kg, g and lb items on the app (Windows, macOS, Linux by USB or serial; Android by USB-OTG) and on the web POS (Chrome or Edge with serial access). Settings, Scale on the app with port, speed and a test. Add to order waits for a steady reading.
+- Palista on the app: balances, overdue and over-limit, payments, limits and days to pay, reminders, history.
+- Packs (sack, tray, case, bale): sell a pack at its own price and take base units out of stock; receiving packs adds base units on the app, the web and purchase orders.
+- `docs/guides/scale-palista-packs.md`. Tests: core 48, API 76.
+
+### Changed
+- App: `flutter_libserialport` and `usb_serial` added for scales. The Receive screen lists packs.
+
 ## 0.28.0 - 2026-11-12
 
 ### Added

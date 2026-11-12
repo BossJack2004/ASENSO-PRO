@@ -366,6 +366,7 @@ class _ProductFormState extends State<ProductForm> {
               OutlinedButton.icon(onPressed: () => _addOption(size: false), icon: const Icon(Icons.add), label: const Text('Option')),
             ]),
             const SectionTitle('Recipe'),
+            const Text('Also for packs: a Sack of rice with "Rice 50 kg", or a Tray of eggs with "Egg 30". Selling the pack takes the base item out of stock, and receiving a pack adds base items.', style: TextStyle(color: slate)),
             for (final r in recipe)
               ListTile(title: Text(ingName[r.ingredientId]?.name ?? r.ingredientId), subtitle: Text('${r.quantity} ${ingName[r.ingredientId]?.unit ?? ''} per item'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => recipe.remove(r)))),
             OutlinedButton.icon(onPressed: _addIngredient, icon: const Icon(Icons.add), label: const Text('Add ingredient')),

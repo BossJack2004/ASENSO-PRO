@@ -1,8 +1,14 @@
 import 'dart:ui' show FontFeature;
 
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
 import '../../core/money.dart';
+import '../../core/scale.dart';
+import '../../hardware/scale.dart';
 import '../../data/models.dart';
 import '../theme.dart';
 
@@ -11,14 +17,32 @@ bool isMeasured(String unit) => measuredUnits.contains(unit.toLowerCase());
 
 /// How much of a product sold by weight or measure: type the weight from the
 /// scale, tap a quick amount, or type how much money the customer wants.
-Future<double?> askQuantity(BuildContext context, Product p, {double? current}) {
+Future<double?> askQuantity(BuildContext context, Product p, {double? current}) async {
   final weight = TextEditingController(text: current == null ? '' : current.toString());
   final amount = TextEditingController();
   var byAmount = false;
-  return showModalBottomSheet<double>(
+  // A saved scale feeds the weight live; the Add button waits until it is steady.
+  final store = context.read<AppState>().store;
+  final port = await store.getSetting('scale_port');
+  final baud = int.tryParse(await store.getSetting('scale_baud') ?? '') ?? 9600;
+  StreamSubscription<ScaleReading>? sub;
+  bool? steady;
+  String? scaleError;
+  if (!context.mounted) return null;
+  final result = await showModalBottomSheet<double>(
     context: context,
     isScrollControlled: true,
     builder: (c) => StatefulBuilder(builder: (c, set) {
+      if (sub == null && port != null && port.isNotEmpty && ScaleService.supported && gramsToUnit(1000, p.unit) != null) {
+        sub = ScaleService.read(port, baud: baud).listen((r) {
+          final q = gramsToUnit(r.grams, p.unit);
+          if (q == null || q < 0 || byAmount) return;
+          set(() {
+            weight.text = q.toString();
+            steady = r.stable;
+          });
+        }, onError: (e) => set(() => scaleError = 'Scale: $e'));
+      }
       final w = double.tryParse(weight.text.replaceAll(',', '.'));
       final pesos = double.tryParse(amount.text.replaceAll(',', ''));
       final qty = byAmount ? (pesos == null || p.sellingPrice == 0 ? null : ((pesos * 100 / p.sellingPrice) * 1000).floor() / 1000) : w;
@@ -36,6 +60,8 @@ Future<double?> askQuantity(BuildContext context, Product p, {double? current}) 
           ),
           const SizedBox(height: 12),
           if (!byAmount) ...[
+            if (steady != null) Text(steady! ? 'Scale steady' : 'Scale moving…', style: TextStyle(color: steady! ? const Color(0xFF067647) : brandOrange, fontWeight: FontWeight.w700)),
+            if (scaleError != null) Text(scaleError!, style: TextStyle(color: Theme.of(c).colorScheme.error)),
             TextField(controller: weight, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()]), decoration: InputDecoration(suffixText: p.unit, labelText: 'Weight from the scale'), onChanged: (_) => set(() {})),
             const SizedBox(height: 8),
             Wrap(spacing: 8, children: [for (final q in quick) ActionChip(label: Text('$q ${p.unit}'), onPressed: () => set(() => weight.text = q.toString()))]),
@@ -47,9 +73,11 @@ Future<double?> askQuantity(BuildContext context, Product p, {double? current}) 
           const SizedBox(height: 12),
           if (qty != null && qty > 0) Text('${qty.toStringAsFixed(3)} ${p.unit} = ${formatPHP((qty * p.sellingPrice).round())}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          FilledButton(onPressed: qty == null || qty <= 0 ? null : () => Navigator.pop(c, qty), child: const Text('Add to order')),
+          FilledButton(onPressed: qty == null || qty <= 0 || (steady == false && !byAmount) ? null : () => Navigator.pop(c, qty), child: const Text('Add to order')),
         ]),
       );
     }),
   );
+  await sub?.cancel();
+  return result;
 }

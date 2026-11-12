@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:precodes_pos/core/cart.dart';
 import 'package:precodes_pos/core/codes.dart';
 import 'package:precodes_pos/core/members.dart';
+import 'package:precodes_pos/core/scale.dart';
 import 'package:precodes_pos/core/money.dart';
 import 'package:precodes_pos/core/rules.dart';
 
@@ -13,6 +14,17 @@ import 'package:precodes_pos/core/rules.dart';
 Discount? _disc(Map<String, dynamic>? j) => j == null ? null : j['kind'] == 'percent' ? PercentDiscount(j['bps'] as int) : FixedDiscount(j['amount'] as int);
 
 void main() {
+  test('scale lines match packages/core/src/scale.ts', () {
+    final a = parseScaleLine('ST,GS,+  0.250kg\r\n')!;
+    expect(a.grams, 250);
+    expect(a.stable, true);
+    expect(parseScaleLine('US,GS,+  0.255kg')!.stable, false);
+    expect(parseScaleLine('  250 g')!.grams, 250);
+    expect(parseScaleLine('OL'), isNull);
+    expect(gramsToUnit(250, 'kg'), 0.25);
+    expect(gramsToUnit(250, 'pc'), isNull);
+  });
+
   test('membership state matches packages/core/src/members.ts', () {
     final m = {'status': 'active', 'starts_on': '2026-11-12', 'ends_on': '2026-12-11', 'visits_left': null};
     expect(membershipState(m, '2026-11-12').daysLeft, 30);
