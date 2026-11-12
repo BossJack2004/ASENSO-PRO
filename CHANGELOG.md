@@ -11,7 +11,7 @@ Every pull request adds an entry here before it is merged. Newest first. Dates a
 - Sign-up: "I want to build my own", a feature picker, tablet screens with order, and setup questions that switch on matching features.
 - Plan limits return `plan_limit` with the add-on and price; business tools are checked by plan (`plan_feature`, `feature_off`).
 - Pricing section on asensopro.com with monthly and yearly prices, add-ons and Custom.
-- Migration 0017. `docs/guides/plans-and-features.md`. Tests: core 45, API 69.
+- Migration 0017. `docs/guides/plans-and-features.md`. Tests: core 41, API 69.
 
 ### Changed
 - The free trial now has Pro limits so every feature can be tried. Older plans stay valid but are no longer sold.

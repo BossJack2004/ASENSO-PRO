@@ -22,7 +22,7 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 
 | Part | Status | Location |
 |---|---|---|
-| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 45 tests, shared fixtures | `packages/core` |
+| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 41 tests, shared fixtures | `packages/core` |
 | Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
 | Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 69 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
