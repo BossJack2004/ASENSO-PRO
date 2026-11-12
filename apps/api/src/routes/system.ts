@@ -1,6 +1,8 @@
 import { all, first, stmt, uuid, nowIso } from "../db.js";
 import { d1Bucket } from "../d1-bucket.js";
 import { thread } from "./provider-tools.js";
+import { notifyAdmin } from "../notify.js";
+import { sendLater } from "../email.js";
 import { badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { sha256Hex, redact } from "../crypto.js";
 import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.js";
@@ -90,6 +92,7 @@ export function registerSystemRoutes(r: Router<Ctx>) {
       v.str(b, "contact", { max: 160 }),
       nowIso(),
     ).run();
+    await sendLater(ctx, notifyAdmin(ctx, "demo request", `New demo request: ${b.name} of ${b.businessName} (${b.businessType}), ${b.contact}`));
     return json({ id, ok: true }, 201);
   });
 
@@ -117,6 +120,8 @@ export function registerSystemRoutes(r: Router<Ctx>) {
       nowIso(),
       nowIso(),
     ).run();
+    const biz = await first<{ name: string }>(ctx.db, "SELECT name FROM businesses WHERE tenant_id = ?", a.tenantId);
+    await sendLater(ctx, notifyAdmin(ctx, "support ticket", `New ticket from ${biz?.name ?? "a business"}: ${b.subject}`));
     return json({ id }, 201);
   });
 

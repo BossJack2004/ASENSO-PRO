@@ -8,6 +8,7 @@ import { useMe } from "./me";
 import { Select } from "./ui";
 import { TrialBanner } from "@/components/onboarding";
 import { ChangePassword } from "@/components/change-password";
+import { Announcements } from "@/components/announcements";
 
 interface NavItem {
   href: string;
@@ -85,12 +86,17 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/provider", label: "Overview", any: ["provider.monitoring.view"] },
       { href: "/provider/businesses", label: "Businesses", any: ["provider.businesses.view"] },
+      { href: "/provider/trials", label: "Trials to follow up", any: ["provider.businesses.view"] },
+      { href: "/provider/revenue", label: "Revenue", any: ["provider.licenses.manage"] },
+      { href: "/provider/compliance", label: "PTU and tax service", any: ["provider.businesses.view"] },
       { href: "/provider/licenses", label: "Licenses", any: ["provider.licenses.manage"] },
       { href: "/provider/plans", label: "Plans", any: ["provider.plans.manage"] },
       { href: "/provider/devices", label: "Devices", any: ["provider.devices.manage"] },
       { href: "/provider/monitoring", label: "Integrations & sync", any: ["provider.monitoring.view"] },
       { href: "/provider/support", label: "Support tickets", any: ["provider.support.manage"] },
       { href: "/provider/demo-requests", label: "Demo requests", any: ["provider.businesses.view"] },
+      { href: "/provider/announcements", label: "Announcements", any: ["provider.businesses.manage"] },
+      { href: "/provider/usage", label: "Usage and alerts", any: ["provider.monitoring.view"] },
       { href: "/provider/payments", label: "Payments", any: ["provider.licenses.manage"] },
       { href: "/provider/admin", label: "Staff & app versions", any: ["provider.staff.manage", "provider.versions.manage"] },
       { href: "/provider/settings", label: "Settings & API keys", any: ["provider.settings.manage"] },
@@ -256,7 +262,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
             Provider tools stay locked until you turn on two-factor authentication in <Link href="/account" className="underline">My account</Link>.
           </div>
         )}
-        <main key={path} className="ap-page mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <TrialBanner />}{me?.mustChangePassword ? <div className="mx-auto max-w-md"><ChangePassword first onDone={() => window.location.reload()} /></div> : children}</main>
+        <main key={path} className="ap-page mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-5 md:p-8">{area === "business" && <><TrialBanner /><Announcements /></>}{me?.mustChangePassword ? <div className="mx-auto max-w-md"><ChangePassword first onDone={() => window.location.reload()} /></div> : children}</main>
       </div>
 
       {/* Phone bottom tab bar */}

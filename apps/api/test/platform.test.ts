@@ -68,7 +68,7 @@ test("provider saves keys; secrets are encrypted and never returned", async () =
   assert.equal(brevo.value, null);
   assert.equal(brevo.hint, "ends in 1234");
   assert.ok(!JSON.stringify(get.data).includes("xkeysib-secret"));
-  assert.deepEqual(get.data.status, { google: true, brevo: true, hitpay: true });
+  assert.deepEqual(get.data.status, { google: true, brevo: true, hitpay: true, alerts: false });
   assert.equal(get.data.copy.hitpayWebhook, "https://api.asensopro.com/api/v1/billing/webhooks/hitpay");
   assert.equal(get.data.copy.googleRedirectUri, "https://app.asensopro.com/api/auth/google/callback");
 
@@ -227,4 +227,60 @@ test("admin console: every provider screen answers, and the new tools work", asy
   assert.ok((await call("GET", "/api/v1/provider/staff", undefined, P)).data.some((x: any) => x.email === "help@asensopro.com"));
   assert.equal((await call("POST", `/api/v1/provider/staff/${s.data.id}/status`, { status: "disabled" }, P)).status, 200);
   assert.equal((await call("POST", "/api/v1/auth/login", { email: "help@asensopro.com", password: "help-desk-pass-1" })).status, 401);
+});
+
+test("admin suite: revenue, trials, announcements, usage, PTU and tax tracker, Viber alerts", async () => {
+  // Viber: token saved, connect sets the webhook, sending the code links the chat.
+  const viber: any[] = [];
+  const prev = env.OUTBOUND_FETCH!;
+  env.OUTBOUND_FETCH = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith("https://chatapi.viber.com")) { viber.push({ url, body: JSON.parse(String(init?.body)) }); return new Response(JSON.stringify({ status: 0 }), { status: 200 }); }
+    return prev(input, init);
+  }) as typeof fetch;
+  assert.equal((await call("POST", "/api/v1/provider/viber/connect", {}, P)).status, 400);
+  await call("PUT", "/api/v1/provider/settings", { "viber.bot_token": "vb-token-1", "notify.email": "jp@precodes.ph" }, P);
+  const c = await call("POST", "/api/v1/provider/viber/connect", {}, P);
+  assert.equal(c.status, 200, JSON.stringify(c.data));
+  assert.ok(viber.some((x) => x.url.endsWith("/set_webhook")));
+  const hook = async (body: unknown, sig?: string) => {
+    const raw = JSON.stringify(body);
+    return env.fetch ? null : (await (await import("../src/index.ts")).default.fetch(new Request("http://x/api/v1/webhooks/viber", { method: "POST", body: raw, headers: { "x-viber-content-signature": sig ?? (await hmacHex("vb-token-1", raw)), "cf-connecting-ip": "9.9.9.9" } }), env as any, { waitUntil() {} } as any)).status;
+  };
+  assert.equal(await hook({ event: "message", sender: { id: "x" }, message: { text: c.data.code } }, "bad"), 401);
+  assert.equal(await hook({ event: "message", sender: { id: "jp-viber-id" }, message: { text: c.data.code } }), 200);
+  clearSettingsCache();
+  const before = viber.length;
+  await call("POST", "/api/v1/public/demo-requests", { name: "Ana", businessName: "Ana Store", businessType: "Retail", contact: "0917" });
+  assert.ok(viber.slice(before).some((x) => x.body.receiver === "jp-viber-id" && /Ana Store/.test(x.body.text)), "demo request sent to Viber");
+  assert.equal((await call("POST", "/api/v1/provider/viber/test", {}, P)).data.ok, true);
+  env.OUTBOUND_FETCH = prev;
+
+  for (const path of ["revenue", "trials", "announcements", "usage", "compliance"]) assert.equal((await call("GET", `/api/v1/provider/${path}`, undefined, P)).status, 200, path);
+  const rev = await call("GET", "/api/v1/provider/revenue?months=6", undefined, P);
+  assert.equal(rev.data.months.length, 6);
+  const usage = await call("GET", "/api/v1/provider/usage", undefined, P);
+  assert.ok(usage.data.usedBytes > 0);
+  assert.ok(usage.data.alerts.some((a: any) => a.kind === "demo request"));
+
+  const shop = await call("POST", "/api/v1/auth/register", { email: "ann@shop.ph", password: "ann-pass-123", businessName: "Ann Shop", ownerName: "Ann", contactNumber: "1", address: "QC", businessType: "retail" });
+  const O = shop.data.accessToken;
+  assert.ok((await call("GET", "/api/v1/provider/trials", undefined, P)).data.some((t: any) => t.tenant_id === shop.data.tenantId && t.daysLeft >= 13));
+  // Announcement to everyone, seen once, dismissed.
+  const an = await call("POST", "/api/v1/provider/announcements", { title: "Maintenance Sunday", body: "2 to 3 AM", tone: "warning" }, P);
+  assert.equal(an.status, 201);
+  assert.ok((await call("GET", "/api/v1/announcements", undefined, O)).data.some((x: any) => x.id === an.data.id));
+  await call("POST", `/api/v1/announcements/${an.data.id}/dismiss`, {}, O);
+  assert.ok(!(await call("GET", "/api/v1/announcements", undefined, O)).data.some((x: any) => x.id === an.data.id));
+  // Targeted announcement is not shown to others.
+  const t2 = await call("POST", "/api/v1/provider/announcements", { title: "Only for one", body: "x", tenantIds: ["someone-else"] }, P);
+  assert.ok(!(await call("GET", "/api/v1/announcements", undefined, O)).data.some((x: any) => x.id === t2.data.id));
+  // PTU case visible to the business.
+  const cc = await call("POST", "/api/v1/provider/compliance", { tenantId: shop.data.tenantId, kind: "ptu", title: "PTU for T01", dueDate: "2026-12-01" }, P);
+  assert.equal(cc.status, 201, JSON.stringify(cc.data));
+  assert.equal((await call("PATCH", `/api/v1/provider/compliance/${cc.data.id}`, { status: "submitted", reference: "OCN-123" }, P)).status, 200);
+  const mine = await call("GET", "/api/v1/compliance", undefined, O);
+  assert.equal(mine.data[0].status, "submitted");
+  assert.equal(mine.data[0].reference, "OCN-123");
+  assert.equal((await call("GET", "/api/v1/provider/compliance", undefined, O)).status, 403);
 });

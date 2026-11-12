@@ -2,6 +2,17 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.23.0 - 2026-11-12
+
+### Added
+- Revenue page: monthly recurring revenue, collected per month with a chart, sign-ups, new paying and lost businesses.
+- Trials to follow up: trials ending or just ended, with usage per business and call, email and +7 days actions.
+- Announcements: post a message to every business or chosen ones, with an end date; businesses see it on top of every page and can close it.
+- Usage and alerts: database size against the D1 limit, D1-stored photos and backups, row counts, busiest businesses, alert history. Nightly alert above 80%.
+- PTU and tax service tracker: tasks per business with status, due date, reference and assignee; nightly alert for tasks due within 3 days; businesses see the status on their Taxes page.
+- Admin alerts by email and Viber bot for demo requests, sign-ups, support tickets, storage and deadlines, with Connect Viber and a test button in Settings. Signed webhook `POST /webhooks/viber`.
+- Migration 0016. Tests: API 68.
+
 ## 0.22.0 - 2026-11-12
 
 ### Added

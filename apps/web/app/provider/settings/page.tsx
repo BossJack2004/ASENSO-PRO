@@ -6,9 +6,22 @@ import { manilaTime } from "@/lib/format";
 import { Badge, Button, Card, Field, Input, PageHeader, Select, Skeleton, Table, useToast } from "@/components/ui";
 
 interface Item { key: string; label: string; secret: boolean; example: string; set: boolean; source: "console" | "environment" | null; value: string | null; hint: string | null; updatedAt: string | null }
-interface Data { items: Item[]; status: { google: boolean; brevo: boolean; hitpay: boolean }; copy: { googleRedirectUri: string; googleOrigin: string; hitpayWebhook: string } }
+interface Data { items: Item[]; status: { google: boolean; brevo: boolean; hitpay: boolean; alerts: boolean }; copy: { googleRedirectUri: string; googleOrigin: string; hitpayWebhook: string } }
 
 const GROUPS: { id: keyof Data["status"] | "app"; title: string; about: string; keys: string[]; steps: (c: Data["copy"]) => React.ReactNode }[] = [
+  {
+    id: "alerts",
+    title: "Alerts to you: email and Viber",
+    about: "You get a message for each demo request, sign-up and support ticket, when storage passes 80%, and 3 days before a PTU or tax task is due.",
+    keys: ["notify.email", "notify.phone", "viber.bot_token"],
+    steps: () => (
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Viber can only message people who messaged the bot first, so a phone number alone is not enough. Create a bot account at partners.viber.com and copy its token here, then Save.</li>
+        <li>Press Connect Viber. A code appears. On your phone, open the bot in Viber and send it that code within 15 minutes.</li>
+        <li>Press Send test to Viber. Alerts also go to the email above when Brevo is set up.</li>
+      </ol>
+    ),
+  },
   {
     id: "app",
     title: "Addresses",
@@ -129,6 +142,7 @@ export default function ProviderSettings() {
               {g.steps(s.data!.copy) && <div className="mt-4 rounded-xl bg-stone-50 p-4 text-sm text-stone-700">{g.steps(s.data!.copy)}</div>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button onClick={() => save(g.keys, g.id)} disabled={busy === g.id}>{busy === g.id ? "Saving…" : "Save"}</Button>
+                {g.id === "alerts" && <ViberButtons connected={!!s.data!.items.find((i) => i.key === "viber.receiver_id")?.set} onDone={s.reload} />}
                 {g.id === "brevo" && <Button variant="secondary" onClick={testEmail} disabled={!s.data!.status.brevo || busy === "test"}>{busy === "test" ? "Sending…" : "Send test email to me"}</Button>}
               </div>
             </Card>
@@ -143,5 +157,17 @@ export default function ProviderSettings() {
         ]} />
       </Card>
     </div>
+  );
+}
+
+function ViberButtons({ connected, onDone }: { connected: boolean; onDone: () => void }) {
+  const toast = useToast();
+  const [code, setCode] = useState<string | null>(null);
+  return (
+    <>
+      <Button variant="secondary" onClick={async () => { try { const r = await api<{ code: string }>("/provider/viber/connect", { body: {} }); setCode(r.code); } catch (e) { toast((e as Error).message); } }}>{connected ? "Reconnect Viber" : "Connect Viber"}</Button>
+      {connected && <Button variant="secondary" onClick={async () => { try { const r = await api<{ ok: boolean }>("/provider/viber/test", { body: {} }); toast(r.ok ? "Sent. Check Viber." : "Viber did not accept the message."); } catch (e) { toast((e as Error).message); } }}>Send test to Viber</Button>}
+      {code && <p className="w-full rounded-xl bg-accent/10 p-3 text-sm text-navy">Send <b className="font-mono text-base">{code}</b> to your bot in Viber within 15 minutes, then <button className="underline" onClick={() => { setCode(null); onDone(); }}>refresh</button>.</p>}
+    </>
   );
 }

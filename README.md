@@ -24,7 +24,7 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 |---|---|---|
 | Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 37 tests, shared fixtures | `packages/core` |
 | Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 67 end-to-end tests | `apps/api` |
+| Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 68 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
 | Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
 | Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked, screens checked in a preview harness | `apps/web` |

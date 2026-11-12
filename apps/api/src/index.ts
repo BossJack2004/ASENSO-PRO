@@ -25,6 +25,7 @@ import { registerStaffPasswordRoutes } from "./routes/org.js";
 import { registerBusinessLinkRoutes } from "./routes/business-link.js";
 import { registerInsightRoutes } from "./routes/insights.js";
 import { registerProviderTools } from "./routes/provider-tools.js";
+import { dailyAdminChecks, registerProviderSuite } from "./routes/provider-suite.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -49,6 +50,7 @@ registerStaffPasswordRoutes(router);
 registerBusinessLinkRoutes(router);
 registerInsightRoutes(router);
 registerProviderTools(router);
+registerProviderSuite(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 
@@ -60,6 +62,7 @@ const LIMITS: [RegExp, number][] = [
   // PIN guesses on a shared tablet.
   [/^\/api\/v1\/kiosk\//, 30],
   [/^\/api\/v1\/billing\/webhooks\//, 120],
+  [/^\/api\/v1\/webhooks\/viber/, 60],
   [/^\/api\/v1\/integrations\/webhooks\//, 600],
 ];
 
@@ -138,6 +141,7 @@ export default {
     const ctx: Ctx = { env, db: env.DB, ip: "cron" };
     if (event?.cron === "0 1 * * *") {
       await sendTrialReminders(ctx);
+      await dailyAdminChecks(ctx);
       return;
     }
     await runIntegrationJobs(ctx, 50);
