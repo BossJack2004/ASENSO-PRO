@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Bricolage_Grotesque } from "next/font/google";
@@ -8,10 +16,9 @@ const brand = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-brand"
 
 export const metadata: Metadata = {
   title: "AsensoPro — by Precodes IT Solutions",
-  description: "Point of sale and business management by Precodes IT Solutions (Jack Daniel Pineda · 09150652600)",
+  description: "Point of sale and business management by Precodes IT Solutions",
   applicationName: "AsensoPro",
-  authors: [{ name: "Jack Daniel Pineda — Precodes IT Solutions" }],
-  creator: "Jack Daniel Pineda (09150652600)",
+  authors: [{ name: "Precodes IT Solutions" }],
   publisher: "Precodes IT Solutions",
 };
 
