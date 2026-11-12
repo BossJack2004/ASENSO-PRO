@@ -185,3 +185,46 @@ test("trial reminders go out once per stage", async () => {
   assert.equal(await sendTrialReminders(ctx), 1);
   assert.equal(sent("trial_ended").length, 1);
 });
+
+test("admin console: every provider screen answers, and the new tools work", async () => {
+  const biz = await call("POST", "/api/v1/auth/register", { email: "console@shop.ph", password: "console-pass-1", businessName: "Console Shop", ownerName: "Cora", contactNumber: "1", address: "QC", businessType: "retail" });
+  assert.equal(biz.status, 201, JSON.stringify(biz.data));
+  const owner = biz.data.accessToken as string;
+  // Every page of the admin console loads.
+  for (const path of ["overview", "businesses", "licenses", "plans", "devices", "monitoring/integrations", "monitoring/sync", "support/tickets", "payments", "settings", "audit", "templates", "emails", "demo-requests", "staff"]) {
+    const r = await call("GET", `/api/v1/provider/${path}`, undefined, P);
+    assert.equal(r.status, 200, `${path}: ${JSON.stringify(r.data)}`);
+  }
+  assert.equal((await call("GET", "/api/v1/app/versions/history", undefined, P)).status, 200);
+  // Business detail.
+  const d = await call("GET", `/api/v1/provider/businesses/${biz.data.tenantId}`, undefined, P);
+  assert.equal(d.status, 200, JSON.stringify(d.data));
+  assert.equal(d.data.name, "Console Shop");
+  assert.ok(d.data.staff.length >= 1);
+  assert.match(d.data.loginUrl, /\/console-shop\/login$/);
+  // Demo request from the website, then follow-up.
+  const dr = await call("POST", "/api/v1/public/demo-requests", { name: "Ben", businessName: "Ben Bakery", businessType: "Bakery", contact: "0917" });
+  assert.equal(dr.status, 201);
+  assert.ok((await call("GET", "/api/v1/provider/overview", undefined, P)).data.demo_requests_new >= 1);
+  assert.equal((await call("POST", `/api/v1/provider/demo-requests/${dr.data.id}`, { status: "contacted", note: "Called, demo Friday" }, P)).status, 200);
+  assert.equal((await call("GET", "/api/v1/provider/demo-requests", undefined, P)).data.find((x: any) => x.id === dr.data.id).status, "contacted");
+  // Ticket conversation both ways.
+  const t = await call("POST", "/api/v1/support/tickets", { subject: "Printer", body: "Not printing" }, owner);
+  const rep = await call("POST", `/api/v1/provider/support/tickets/${t.data.id}/messages`, { body: "Please restart the printer" }, P);
+  assert.equal(rep.status, 201);
+  const mine = await call("GET", `/api/v1/support/tickets/${t.data.id}`, undefined, owner);
+  assert.equal(mine.data.status, "waiting_customer");
+  assert.equal(mine.data.messages.length, 1);
+  await call("POST", `/api/v1/support/tickets/${t.data.id}/messages`, { body: "Works now, thanks" }, owner);
+  const seen = await call("GET", `/api/v1/provider/support/tickets/${t.data.id}`, undefined, P);
+  assert.equal(seen.data.messages.length, 2);
+  assert.equal(seen.data.status, "open");
+  // Another business cannot read the ticket.
+  assert.equal((await call("GET", `/api/v1/support/tickets/${t.data.id}`, undefined, (await call("POST", "/api/v1/auth/register", { email: "x@y.ph", password: "xy-pass-123", businessName: "XY", ownerName: "X", contactNumber: "1", address: "QC", businessType: "retail" })).data.accessToken)).status, 404);
+  // Precodes staff list and disabling.
+  const s = await call("POST", "/api/v1/provider/staff", { email: "help@asensopro.com", fullName: "Help Desk", password: "help-desk-pass-1", permissions: ["provider.support.manage"] }, P);
+  assert.equal(s.status, 201);
+  assert.ok((await call("GET", "/api/v1/provider/staff", undefined, P)).data.some((x: any) => x.email === "help@asensopro.com"));
+  assert.equal((await call("POST", `/api/v1/provider/staff/${s.data.id}/status`, { status: "disabled" }, P)).status, 200);
+  assert.equal((await call("POST", "/api/v1/auth/login", { email: "help@asensopro.com", password: "help-desk-pass-1" })).status, 401);
+});

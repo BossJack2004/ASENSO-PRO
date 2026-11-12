@@ -74,13 +74,14 @@ export default function ProviderOverview() {
           </div>
 
           <Card title="System health" actions={<Link href="/provider/monitoring" className="text-sm text-emerald-800 underline">Open monitoring</Link>}>
-            {problems === 0 && d.open_tickets === 0 ? (
+            {problems === 0 && d.open_tickets === 0 && !d.demo_requests_new ? (
               <p className="text-sm text-emerald-800">No failed webhooks, integration jobs or sync errors in the last 24 hours, and no open tickets.</p>
             ) : (
               <dl className="grid gap-4 text-sm sm:grid-cols-4">
                 <div><dt className="text-stone-500">Failed webhooks</dt><dd className={`text-xl font-bold ${d.failed_webhooks ? "text-red-700" : ""}`}>{d.failed_webhooks}</dd></div>
                 <div><dt className="text-stone-500">Failed integration jobs</dt><dd className={`text-xl font-bold ${d.failed_integration_jobs ? "text-red-700" : ""}`}>{d.failed_integration_jobs}</dd></div>
                 <div><dt className="text-stone-500">Sync errors, 24 hours</dt><dd className={`text-xl font-bold ${d.sync_errors_24h ? "text-red-700" : ""}`}>{d.sync_errors_24h}</dd></div>
+                <div><dt className="text-stone-500">New demo requests</dt><dd className="text-xl font-bold"><Link href="/provider/demo-requests" className="underline">{d.demo_requests_new ?? 0}</Link></dd></div>
                 <div><dt className="text-stone-500">Open support tickets</dt><dd className="text-xl font-bold"><Link href="/provider/support" className="underline">{d.open_tickets}</Link></dd></div>
               </dl>
             )}

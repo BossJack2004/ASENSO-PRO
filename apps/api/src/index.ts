@@ -24,6 +24,7 @@ import { registerKioskRoutes } from "./routes/kiosk.js";
 import { registerStaffPasswordRoutes } from "./routes/org.js";
 import { registerBusinessLinkRoutes } from "./routes/business-link.js";
 import { registerInsightRoutes } from "./routes/insights.js";
+import { registerProviderTools } from "./routes/provider-tools.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
 const router = new Router<Ctx>();
@@ -47,6 +48,7 @@ registerPeopleRoutes(router);
 registerStaffPasswordRoutes(router);
 registerBusinessLinkRoutes(router);
 registerInsightRoutes(router);
+registerProviderTools(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 

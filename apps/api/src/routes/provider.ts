@@ -16,6 +16,7 @@ export function registerProviderRoutes(r: Router<Ctx>) {
       ctx.db,
       `SELECT
         (SELECT COUNT(*) FROM tenants) AS businesses_total,
+        (SELECT COUNT(*) FROM demo_requests WHERE status = 'new') AS demo_requests_new,
         (SELECT COUNT(*) FROM tenants WHERE status = 'active') AS businesses_active,
         (SELECT COUNT(*) FROM tenants WHERE status = 'suspended') AS businesses_suspended,
         (SELECT COUNT(*) FROM license_keys WHERE status = 'active') AS licenses_active,

@@ -11,6 +11,16 @@ export default function ProviderAdmin() {
   const { can } = useMe();
   const toast = useToast();
   const versions = useApi<any[]>("/app/versions/history");
+  const team = useApi<any[]>(can("provider.staff.manage") ? "/provider/staff" : null);
+  const setTeamStatus = async (r: any) => {
+    try {
+      await api(`/provider/staff/${r.id}/status`, { body: { status: r.status === "active" ? "disabled" : "active" } });
+      toast(r.status === "active" ? `${r.full_name} can no longer sign in.` : `${r.full_name} can sign in again.`);
+      team.reload();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
   const [staff, setStaff] = useState({ fullName: "", email: "", password: "", permissions: [] as string[] });
   const [ver, setVer] = useState({ platform: "android", version: "", minSupported: "", downloadUrl: "", releaseNotes: "" });
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +31,7 @@ export default function ProviderAdmin() {
       await api("/provider/staff", { body: staff });
       toast("Staff added. They must turn on 2FA at first sign-in.");
       setStaff({ fullName: "", email: "", password: "", permissions: [] });
+      team.reload();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -40,6 +51,11 @@ export default function ProviderAdmin() {
     <div className="space-y-6">
       <PageHeader title="Staff & app versions" />
       <ErrorText>{error}</ErrorText>
+      {can("provider.staff.manage") && (
+        <Card title="Precodes team">
+          <Table rows={team.data} empty="Only you so far" columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "permissions", header: "Can do", render: (r) => r.system_role === "provider_admin" ? "Everything" : r.permissions.map((p: string) => p.replace("provider.", "").replace(".", " ")).join(", ") }, { key: "has_2fa", header: "2FA", render: (r) => (r.has_2fa ? "On" : "Not yet") }, { key: "last_login_at", header: "Last sign-in", render: (r) => manilaTime(r.last_login_at) }, { key: "status", header: "", render: (r) => r.system_role === "provider_admin" ? null : <Button variant="ghost" onClick={() => setTeamStatus(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button> }]} />
+        </Card>
+      )}
       {can("provider.staff.manage") && (
         <Card title="Add Precodes staff">
           <div className="grid gap-3 sm:grid-cols-3">

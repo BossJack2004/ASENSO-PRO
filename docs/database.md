@@ -149,3 +149,11 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 | `stored_blobs` | Product photos and backups while R2 is not bound (`src/d1-bucket.ts`). Backups limited to about 1.8 MB here |
 | `demo_requests` | Demo form on the website: name, business, type, contact, status |
 | `application_versions` rows | Version 0.1.0 for Windows, macOS, Android and iOS |
+
+
+## Migration 0015
+
+| Table or column | Purpose |
+|---|---|
+| `support_messages` | Replies on a ticket, from the business or from Precodes |
+| `demo_requests.note`, `updated_at` | Follow-up on website leads |
