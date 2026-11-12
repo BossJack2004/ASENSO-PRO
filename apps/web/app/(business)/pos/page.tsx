@@ -170,7 +170,7 @@ function WebPos() {
 
   // Sold by kilo, liter or meter: ask for the weight or the peso amount first.
   const [weigh, setWeigh] = useState<{ p: any; lineId?: string; by: "qty" | "amount"; value: string } | null>(null);
-  const weighQty = weigh ? (weigh.by === "qty" ? Number(weigh.value) || 0 : quantityForAmount(toCentavos(weigh.value), weigh.p.selling_price)) : 0;
+  const weighQty = weigh ? (weigh.by === "qty" ? Number(weigh.value) || 0 : quantityForAmount(toCentavos(weigh.value) ?? 0, weigh.p.selling_price)) : 0;
   // Live weight from a USB/serial scale (Chrome/Edge on a computer).
   const [scaleLive, setScaleLive] = useState<{ stable: boolean } | null>(null);
   const scaleStop = useRef<AbortController | null>(null);

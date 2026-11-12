@@ -245,7 +245,7 @@ test("admin suite: revenue, trials, announcements, usage, PTU and tax tracker, V
   assert.ok(viber.some((x) => x.url.endsWith("/set_webhook")));
   const hook = async (body: unknown, sig?: string) => {
     const raw = JSON.stringify(body);
-    return env.fetch ? null : (await (await import("../src/index.ts")).default.fetch(new Request("http://x/api/v1/webhooks/viber", { method: "POST", body: raw, headers: { "x-viber-content-signature": sig ?? (await hmacHex("vb-token-1", raw)), "cf-connecting-ip": "9.9.9.9" } }), env as any, { waitUntil() {} } as any)).status;
+    return (await (await import("../src/index.js")).default.fetch(new Request("http://x/api/v1/webhooks/viber", { method: "POST", body: raw, headers: { "x-viber-content-signature": sig ?? (await hmacHex("vb-token-1", raw)), "cf-connecting-ip": "9.9.9.9" } }), env as any, { waitUntil() {} } as any)).status;
   };
   assert.equal(await hook({ event: "message", sender: { id: "x" }, message: { text: c.data.code } }, "bad"), 401);
   assert.equal(await hook({ event: "message", sender: { id: "jp-viber-id" }, message: { text: c.data.code } }), 200);
