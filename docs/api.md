@@ -470,3 +470,11 @@ Guide: [guides/owner-insights-and-tax.md](guides/owner-insights-and-tax.md).
 | GET | /tax/overview?year | reports.financial, all branches | Per quarter: sales, output and input VAT, VAT payable or percentage tax, form and due date, costs, taxable income. Year to date income tax estimate, tax withheld by month, VAT threshold, deadlines for the next 120 days |
 | PUT | /tax/settings | owner | `{ regime: "graduated" \| "eight_percent" \| "corporate" }` |
 | POST | /expenses | expenses.manage | Also accepts `inputVat` (not above the amount), `supplierName`, `supplierTin` |
+
+
+## Website demo form (migration 0014)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | /public/demo-requests | none | `{ name, businessName, businessType, contact }`. 120 calls a minute per IP |
+| GET | /provider/demo-requests | provider.businesses.view | Latest 200 |

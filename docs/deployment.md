@@ -98,3 +98,16 @@ and copy the file to R2 or offline storage. Test a restore into a scratch databa
 2. `npm test` must pass.
 3. `npm run db:migrate:remote`, then `npm run deploy`.
 4. Migrations must be backward compatible with the previous app release, because devices update over days, not at once.
+
+
+## Current Cloudflare setup (November 2026)
+
+| Piece | Cloudflare name | Notes |
+|---|---|---|
+| API | Worker `asensopro-api` | D1 `asensopro-db`. R2 off; photos and backups go to D1 until `BACKUPS` and `MEDIA` are uncommented in `apps/api/wrangler.toml` |
+| Web app | Worker `asensopro-app` | Built with OpenNext (`apps/web/open-next.config.ts`). Reaches the API through the `API` service binding |
+| Website | Pages `asensopro` | `apps/site/_worker.js` routes: `/assets/*` and `/` for visitors without a session go to the static site, `/api/v1/*` to the API, the rest to the app |
+
+Secrets for `asensopro-api`, set with `wrangler secret put`: `JWT_SECRET`, `LICENSE_PRIVATE_JWK`, `LICENSE_PUBLIC_JWK`, `CREDENTIALS_KEY`, `MOCK_WEBHOOK_SECRET`, `GRABFOOD_WEBHOOK_SECRET`, `FOODPANDA_WEBHOOK_SECRET`. Google, Brevo and HitPay keys go in the provider console.
+
+When `asensopro.com` is connected, update `WEB_URL`, `API_URL` and `ALLOWED_ORIGINS` in `apps/api/wrangler.toml`, and the `app.web_url` platform setting so emails link to the right address.
