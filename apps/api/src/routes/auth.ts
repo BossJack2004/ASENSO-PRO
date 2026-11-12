@@ -1,4 +1,4 @@
-import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey, INDUSTRY_BY_ID } from "@precodes/core";
+import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey, INDUSTRY_BY_ID, MODULE_BY_ID, TOOL_IDS } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { verifySigned, type GoogleSignup } from "./account.js";
@@ -174,6 +174,12 @@ export function registerAuthRoutes(r: Router<Ctx>) {
 
     try {
       stmts.push(stmt(ctx.db, "UPDATE businesses SET slug = ? WHERE tenant_id = ?", slug, tenantId));
+      // "Build my own" and the setup questions. Chosen features replace the business type's defaults.
+      const chosen = Array.isArray(b.modules) ? (b.modules as unknown[]).filter((m): m is string => typeof m === "string" && !!MODULE_BY_ID[m]) : null;
+      const tools = Array.isArray(b.tools) ? (b.tools as unknown[]).filter((m): m is string => typeof m === "string") : null;
+      const tabs = Array.isArray(b.tabs) ? (b.tabs as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 12) : null;
+      const setup = b.setup && typeof b.setup === "object" ? JSON.stringify(b.setup).slice(0, 4000) : null;
+      stmts.push(stmt(ctx.db, "UPDATE businesses SET setup_answers = ?, enabled_modules = COALESCE(?, enabled_modules), hidden_tools = ?, tablet_layout = COALESCE(?, tablet_layout) WHERE tenant_id = ?", setup, chosen ? JSON.stringify(chosen) : null, tools ? JSON.stringify(TOOL_IDS.filter((t) => !tools.includes(t))) : null, tabs?.length ? JSON.stringify(tabs) : null, tenantId));
       const results = await ctx.db.batch(stmts);
       if (license) {
         const upd = results[results.length - 3];

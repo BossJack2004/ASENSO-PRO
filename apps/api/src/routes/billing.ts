@@ -6,7 +6,8 @@ import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.
 import { outbound, setting } from "../settings.js";
 import { sendEmail, sendLater } from "../email.js";
 import { activateLicense, notifyActivated } from "./licensing.js";
-import { formatPHP } from "@precodes/core";
+import { formatPHP, limitsFor } from "@precodes/core";
+import { applyPaidChange } from "./plans.js";
 
 /**
  * Online payment for plans through HitPay. The owner picks a plan, pays on
@@ -14,7 +15,7 @@ import { formatPHP } from "@precodes/core";
  * webhook creates and activates a license key for the business.
  */
 
-async function hitpayBase(ctx: Ctx) {
+export async function hitpayBase(ctx: Ctx) {
   return (await setting(ctx, "hitpay.mode")) === "live" ? "https://api.hit-pay.com" : "https://api.sandbox.hit-pay.com";
 }
 
@@ -24,11 +25,25 @@ export async function hitpayConfigured(ctx: Ctx) {
 
 /** Completes a payment once: new license key, activation, emails. Safe to call again. */
 async function completePayment(ctx: Ctx, paymentId: string, providerPaymentId: string | null) {
-  const p = await first<{ id: string; tenant_id: string; plan_id: string; amount: number; status: string; license_id: string | null }>(ctx.db, "SELECT id, tenant_id, plan_id, amount, status, license_id FROM payments WHERE id = ?", paymentId);
+  const p = await first<{ id: string; tenant_id: string; plan_id: string; amount: number; status: string; license_id: string | null; details: string | null }>(ctx.db, "SELECT id, tenant_id, plan_id, amount, status, license_id, details FROM payments WHERE id = ?", paymentId);
   if (!p) throw notFound("payment");
   if (p.status === "completed") return { duplicate: true };
+  if (p.details) {
+    // A plan change from the Subscription page: plan, add-ons and, for a mid-period upgrade, the same end date.
+    const claimed = await stmt(ctx.db, "UPDATE payments SET status = 'completed', provider_payment_id = ?, updated_at = ? WHERE id = ? AND status <> 'completed'", providerPaymentId, nowIso(), p.id).run();
+    if ((claimed.meta.changes ?? 0) === 0) return { duplicate: true };
+    const lic = await applyPaidChange(ctx, p.tenant_id, JSON.parse(p.details));
+    await stmt(ctx.db, "UPDATE payments SET license_id = ? WHERE id = ?", lic.id, p.id).run();
+    await notifyActivated(ctx, p.tenant_id, lic);
+    return { duplicate: false, licenseId: lic.id };
+  }
   const plan = await first<{ id: string; name: string; max_branches: number; max_terminals: number; max_users: number }>(ctx.db, "SELECT id, name, max_branches, max_terminals, max_users FROM subscription_plans WHERE id = ?", p.plan_id);
-  const features = (await all<{ feature: string }>(ctx.db, "SELECT feature FROM subscription_features WHERE plan_id = ?", p.plan_id)).map((f) => f.feature);
+  const planCode = (await first<{ code: string }>(ctx.db, "SELECT code FROM subscription_plans WHERE id = ?", p.plan_id))?.code ?? "";
+  const base = planCode.replace(/_yearly$/, "");
+  // New plans carry their features on the license; older plans use subscription_features.
+  const features = ["libre", "tindahan", "negosyo", "asenso", "pro"].includes(base)
+    ? limitsFor(base as "tindahan").modules
+    : (await all<{ feature: string }>(ctx.db, "SELECT feature FROM subscription_features WHERE plan_id = ?", p.plan_id)).map((f) => f.feature);
   const now = nowIso();
   const licenseId = uuid();
   // Claim the payment first. A second webhook for the same payment changes 0 rows and stops here.
@@ -46,7 +61,7 @@ export function registerBillingRoutes(r: Router<Ctx>) {
   /** Plans an owner can buy, and whether online payment is switched on. */
   r.get("/api/v1/billing/plans", async (_req, ctx) => {
     requireTenant(ctx);
-    const plans = await all(ctx.db, "SELECT id, code, name, billing_period, price, max_branches, max_terminals, max_users FROM subscription_plans WHERE active = 1 AND code <> 'trial' AND price > 0 ORDER BY price");
+    const plans = await all(ctx.db, "SELECT id, code, name, billing_period, price, max_branches, max_terminals, CASE WHEN max_users >= 100000 THEN NULL ELSE max_users END AS max_users FROM subscription_plans WHERE active = 1 AND code <> 'trial' AND price > 0 ORDER BY billing_period, price");
     return json({ onlinePayment: await hitpayConfigured(ctx), plans });
   });
 

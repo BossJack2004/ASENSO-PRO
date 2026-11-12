@@ -2,6 +2,7 @@ import { MODULE_BY_ID } from "@precodes/core";
 import { first } from "./db.js";
 import { forbidden } from "./http.js";
 import type { Ctx } from "./context.js";
+import { planAccess } from "./plan-gate.js";
 
 // Enabled modules change only from the Business Builder or Settings. Each
 // Worker instance keeps them for 30 seconds to save a D1 read per request.
@@ -25,6 +26,8 @@ export async function enabledModules(ctx: Ctx, tenantId: string): Promise<Set<st
 /** Refuses the request unless the business has at least one of these modules. */
 export async function requireModule(ctx: Ctx, tenantId: string, ...anyOf: string[]): Promise<void> {
   const mods = await enabledModules(ctx, tenantId);
-  if (anyOf.some((m) => mods.has(m))) return;
-  throw forbidden(`${MODULE_BY_ID[anyOf[0]]?.label ?? anyOf[0]} is not switched on for this business. Ask Precodes IT Solutions to add it.`);
+  const plan = await planAccess(ctx, tenantId);
+  if (anyOf.some((m) => mods.has(m) && plan.allowed.has(m))) return;
+  if (anyOf.some((m) => mods.has(m))) throw forbidden(`${MODULE_BY_ID[anyOf[0]]?.label ?? anyOf[0]} is not in your plan. Upgrade in Subscription.`);
+  throw forbidden(`${MODULE_BY_ID[anyOf[0]]?.label ?? anyOf[0]} is not switched on for this business. Turn it on in Settings, Features.`);
 }

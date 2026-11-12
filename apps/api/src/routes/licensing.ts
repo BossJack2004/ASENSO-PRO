@@ -3,6 +3,7 @@ import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import type { D1PreparedStatement } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
+import { planLimit } from "./plans.js";
 import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Ctx } from "../context.js";
 
 export interface LicenseRow {
@@ -187,7 +188,7 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     const lic = await currentLicense(ctx, a.tenantId);
     if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
     const n = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM registered_devices WHERE tenant_id = ? AND status = 'active'", a.tenantId);
-    if (n!.n >= lic.max_terminals) throw forbidden(`your plan allows ${lic.max_terminals} terminal(s); revoke one or upgrade`);
+    if (n!.n >= lic.max_terminals) await planLimit(ctx, a.tenantId, "devices", lic.max_terminals);
 
     const id = uuid();
     const code = v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase() ?? `T${String(n!.n + 1).padStart(2, "0")}`;

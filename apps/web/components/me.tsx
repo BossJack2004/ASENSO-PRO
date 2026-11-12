@@ -60,6 +60,8 @@ export function MeProvider({ children }: { children: ReactNode }) {
         const biz = await api<{ enabled_modules: string; brand: string | null; name: string }>("/businesses/me").catch(() => null);
         if (biz) {
           setModules(JSON.parse(biz.enabled_modules || "[]"));
+          // Features switched on and allowed by the plan, tools included, for menus.
+          api<{ items: { id: string; on: boolean }[] }>("/business/features").then((f) => setModules(f.items.filter((i) => i.on).map((i) => i.id))).catch(() => undefined);
           setBrand(biz.brand ? JSON.parse(biz.brand) : {});
           setBusinessName(biz.name);
         }

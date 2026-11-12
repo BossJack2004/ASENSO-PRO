@@ -25,6 +25,8 @@ import { registerStaffPasswordRoutes } from "./routes/org.js";
 import { registerBusinessLinkRoutes } from "./routes/business-link.js";
 import { registerInsightRoutes } from "./routes/insights.js";
 import { registerProviderTools } from "./routes/provider-tools.js";
+import { planGate } from "./plan-gate.js";
+import { registerPlanRoutes } from "./routes/plans.js";
 import { dailyAdminChecks, registerProviderSuite } from "./routes/provider-suite.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
@@ -50,6 +52,7 @@ registerStaffPasswordRoutes(router);
 registerBusinessLinkRoutes(router);
 registerInsightRoutes(router);
 registerProviderTools(router);
+registerPlanRoutes(router);
 registerProviderSuite(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
@@ -101,6 +104,7 @@ async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
     const m = router.match(req.method, url.pathname);
     if (m === null) throw new HttpError(404, "not_found", "route not found");
     if (m === "method_not_allowed") throw new HttpError(405, "method_not_allowed", "method not allowed");
+    await planGate(ctx, url.pathname);
     return await m.handler(req, ctx, m.params);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message, details: e.details } }, e.status);

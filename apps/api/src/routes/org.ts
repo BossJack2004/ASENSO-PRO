@@ -7,6 +7,7 @@ import { emailConfigured, sendEmail, sendLater } from "../email.js";
 import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeFeedStmt, type Auth } from "../context.js";
 import { currentLicense } from "./licensing.js";
 import { businessLoginUrl } from "./business-link.js";
+import { planLimit } from "./plans.js";
 
 export function registerOrgRoutes(r: Router<Ctx>) {
   // Business profile and settings ------------------------------------------
@@ -51,7 +52,7 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const b = await readJson(req);
     const lic = await currentLicense(ctx, a.tenantId);
     const count = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM branches WHERE tenant_id = ? AND archived_at IS NULL", a.tenantId);
-    if (count!.n >= lic.max_branches) throw forbidden(`your plan allows ${lic.max_branches} branch(es); upgrade to add more`);
+    if (count!.n >= lic.max_branches) await planLimit(ctx, a.tenantId, "branches", lic.max_branches);
     const id = uuid();
     const row = { id, code: v.str(b, "code", { max: 10 }).toUpperCase(), name: v.str(b, "name", { max: 120 }), address: v.str(b, "address", { optional: true }), contact_number: v.str(b, "contactNumber", { optional: true }) };
     try {
@@ -195,7 +196,7 @@ export function registerOrgRoutes(r: Router<Ctx>) {
 
     const lic = await currentLicense(ctx, a.tenantId);
     const n = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM users WHERE tenant_id = ? AND status = 'active'", a.tenantId);
-    if (n!.n >= lic.max_users) throw forbidden(`your plan allows ${lic.max_users} users; upgrade to add more`);
+    if (n!.n >= lic.max_users) await planLimit(ctx, a.tenantId, "users", lic.max_users);
 
     const pin = v.str(b, "pin", { optional: true });
     if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("pin must be 4 to 6 digits");
