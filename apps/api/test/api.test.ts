@@ -646,3 +646,45 @@ test("palista: utang sale, balance, payment, terms, reminder; today's prices; ex
   const csv = await call("GET", "/api/v1/exports/palista?from=2026-01-01&to=2026-12-31", undefined, T);
   assert.equal(csv.status, 200);
 });
+
+test("job orders: claim stub code, scan, status, ready message, deposit at pick-up, public tracking", async () => {
+  const feats = await call("GET", "/api/v1/business/features", undefined, T);
+  const on = feats.data.items.filter((i: any) => i.on).map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "job_orders"] }, T)).status, 200);
+  const jo = await call("POST", "/api/v1/job-orders", { branchId: biz.branchId, customerName: "Mang Ben", contactNumber: "0918 222 3333", description: "Wash dry fold", items: [{ productId: milktea, name: "Wash dry fold (kg)", quantity: 6.5, unitPrice: 3500 }], deposit: 10000, depositMethod: "cash" }, T);
+  assert.equal(jo.status, 201, JSON.stringify(jo.data));
+  assert.match(jo.data.code, /^AP-JO-\d{6}-[2-9A-HJ-NP-Z]{8}$/);
+  assert.equal(jo.data.total, 22750);
+  assert.equal(jo.data.balance, 12750);
+  const id = jo.data.id;
+
+  // The Scan button on any POS.
+  const scan = await call("GET", `/api/v1/codes/${jo.data.code.toLowerCase()}`, undefined, T);
+  assert.equal(scan.status, 200);
+  assert.equal(scan.data.kind, "job_order");
+  assert.equal(scan.data.id, id);
+  assert.equal((await call("GET", "/api/v1/codes/4800016644566", undefined, T)).data.error.code, "not_asenso_code");
+  assert.equal((await call("GET", "/api/v1/codes/AP-JO-000999-ABCDEFGH", undefined, T)).status, 404);
+
+  assert.equal((await call("POST", `/api/v1/job-orders/${id}/status`, { status: "in_progress" }, T)).status, 200);
+  const ready = await call("POST", `/api/v1/job-orders/${id}/status`, { status: "ready" }, T);
+  assert.match(ready.data.readyMessage, /ready for pick-up.*₱127\.50/);
+  const list = await call("GET", `/api/v1/job-orders?branchId=${biz.branchId}&status=open`, undefined, T);
+  assert.equal(list.data.counts.ready, 1);
+
+  // Customer checks status without signing in; only stub details come back.
+  const pub = await call("GET", `/api/v1/public/track/${jo.data.code}`);
+  assert.equal(pub.status, 200);
+  assert.equal(pub.data.statusLabel, "Ready for pick-up");
+  assert.equal(pub.data.contact_number, undefined);
+
+  // Pick-up: the sale pays the balance in cash and the deposit counts as paid.
+  const doc = nextDoc();
+  const sale = await call("POST", "/api/v1/sales", { idempotencyKey: `jo-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: milktea, unitPrice: 3500, quantity: 6.5 }], clientTotal: 22750, payments: [{ method: "deposit", amount: 10000 }, { method: "cash", amount: 12750 }], depositFrom: { type: "job_order", id } }, T);
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  assert.equal((await call("POST", `/api/v1/job-orders/${id}/claim`, { saleId: sale.data.id ?? sale.data.saleId }, T)).data.status, "claimed");
+  const after = await call("GET", `/api/v1/job-orders/${id}`, undefined, T);
+  assert.equal(after.data.deposit_applied, 10000);
+  assert.deepEqual(after.data.events.map((e: any) => e.status), ["received", "in_progress", "ready", "claimed"]);
+  assert.equal((await call("POST", `/api/v1/job-orders/${id}/status`, { status: "ready" }, T)).status, 409, "claimed is final");
+});

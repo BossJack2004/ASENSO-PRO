@@ -34,7 +34,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
-    amount.text = (widget.total / 100).toStringAsFixed(2);
+    // Job order pick-up: the deposit paid at drop-off counts first.
+    final dep = context.read<AppState>().jobOrder?.deposit ?? 0;
+    if (dep > 0) payments.add(PaymentInput('deposit', dep > widget.total ? widget.total : dep));
+    amount.text = (remaining / 100).toStringAsFixed(2);
   }
 
   void _add() {
@@ -74,6 +77,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     'bank_transfer': Icons.account_balance_outlined,
     'qr_ph': Icons.qr_code_2,
     'credit': Icons.menu_book_outlined,
+    'deposit': Icons.savings_outlined,
   };
 
   @override
@@ -112,7 +116,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 final cols = c.maxWidth > 480 ? 4 : 3;
                 final w = (c.maxWidth - (cols - 1) * 8) / cols;
                 return Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final m in paymentMethods.where((m) => m != 'other' && (m != 'credit' || (context.read<AppState>().business?.has('credit') ?? false))))
+                  for (final m in paymentMethods.where((m) => m != 'other' && m != 'deposit' && (m != 'credit' || (context.read<AppState>().business?.has('credit') ?? false))))
                     SizedBox(
                       width: w,
                       height: 74,

@@ -14,6 +14,8 @@ import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/option_sheet.dart';
 import '../widgets/weigh_sheet.dart';
+import '../../core/codes.dart';
+import 'jobs_screen.dart' show openAsensoCode;
 import 'payment_screen.dart';
 
 const channels = {'dine_in': 'Dine-in', 'takeout': 'Takeout', 'delivery': 'Delivery', 'pickup': 'Pickup'};
@@ -55,6 +57,13 @@ class _PosScreenState extends State<PosScreen> {
   /// A hardware barcode scanner types the code and presses Enter; this handles both scanners and typed codes.
   Future<void> _submitSearch(String v) async {
     final app = context.read<AppState>();
+    // A claim stub or other AsensoPro slip scanned here opens what it belongs to.
+    final code = parseCode(v);
+    if (code != null) {
+      search.clear();
+      await openAsensoCode(context, code);
+      return;
+    }
     final hit = await app.store.productByBarcode(v.trim());
     if (hit != null) {
       app.add(hit);

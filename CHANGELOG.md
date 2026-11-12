@@ -2,6 +2,18 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.26.0 - 2026-11-12
+
+### Added
+- Job orders for laundry, repair, printing and tailoring, on the web and in the app: drop-off with deposit, claim stub with QR (58/80 mm or PDF), status steps, ready message by SMS or Viber, and Charge and release at the POS with the deposit counted.
+- Asenso Codes (`AP-JO-000123-XXXXXXXX`) and Scan: barcode scanner in the Sell search box, Scan button with camera on Android, iOS and macOS, and Scan a code on the web.
+- Public status page `/t/<code>` for customers.
+- "Deposit paid" payment method, used only at pick-up. Cash deposits go into the open shift as cash-in.
+- Migration 0019. `docs/guides/job-orders-and-codes.md`. Tests: core 44, API 71.
+
+### Changed
+- App: `mobile_scanner` added; iOS minimum 15.5, macOS minimum 10.15; camera and photo permission texts on iOS; camera and network entitlements on macOS.
+
 ## 0.25.0 - 2026-11-12
 
 ### Added

@@ -24,15 +24,15 @@ String _time(String iso) {
 }
 
 /// Loads cloud data and shows a skeleton, an offline message, or the content.
-class _Cloud<T> extends StatefulWidget {
-  const _Cloud({super.key, required this.load, required this.builder});
+class CloudView<T> extends StatefulWidget {
+  const CloudView({super.key, required this.load, required this.builder});
   final Future<T> Function(ApiClient api, String branchId) load;
   final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
   @override
-  State<_Cloud<T>> createState() => _CloudState<T>();
+  State<CloudView<T>> createState() => CloudViewState<T>();
 }
 
-class _CloudState<T> extends State<_Cloud<T>> {
+class CloudViewState<T> extends State<CloudView<T>> {
   T? data;
   String? error;
   bool offline = false;
@@ -84,7 +84,7 @@ class _CloudState<T> extends State<_Cloud<T>> {
   }
 }
 
-Future<void> _run(BuildContext context, Future<void> Function() f, String done) async {
+Future<void> runCloud(BuildContext context, Future<void> Function() f, String done) async {
   try {
     await f();
     if (context.mounted) toast(context, done);
@@ -164,7 +164,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final d = DateTime.parse(day);
     // Manila is UTC+8 with no daylight saving.
     final startUtc = DateTime.utc(d.year, d.month, d.day, when.hour, when.minute).subtract(const Duration(hours: 8));
-    await _run(context, () async {
+    await runCloud(context, () async {
       await app.sync.api.call('POST', '/api/v1/appointments', body: {'branchId': branchId, 'serviceId': service.id, if (staffId != null) 'staffId': staffId, 'startAt': startUtc.toIso8601String(), 'customerName': name.text.trim(), if (phone.text.trim().isNotEmpty) 'customerPhone': phone.text.trim()});
       setState(() => version++);
     }, 'Booked');
@@ -173,7 +173,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
-    return _Cloud<({List<Map<String, dynamic>> appts, List<Map<String, dynamic>> staff, String branchId})>(
+    return CloudView<({List<Map<String, dynamic>> appts, List<Map<String, dynamic>> staff, String branchId})>(
       key: ValueKey('$day-$version'),
       load: (api, branch) async {
         final a = (await api.call('GET', '/api/v1/appointments?branchId=$branch&date=$day') as List).cast<Map<String, dynamic>>();
@@ -182,7 +182,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       },
       builder: (context, d, reload) {
         Future<void> setStatus(Map<String, dynamic> a, String status) async {
-          await _run(context, () async {
+          await runCloud(context, () async {
             await app.sync.api.call('PATCH', '/api/v1/appointments/${a['id']}', body: {'status': status});
             await reload();
           }, 'Updated');
@@ -307,7 +307,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
     final q = double.tryParse(qty.text);
     if (ok != true || !mounted) return;
     if (batchNo.text.trim().isEmpty || q == null || q <= 0 || expiry == null) return toast(context, 'Enter the batch number, quantity and expiry date', error: true);
-    await _run(context, () async {
+    await runCloud(context, () async {
       await app.sync.api.call('POST', '/api/v1/inventory/batches', body: {'branchId': branchId, 'productId': product.id, 'batchNo': batchNo.text.trim(), 'expiryDate': expiry!.toIso8601String().substring(0, 10), 'quantity': q});
       setState(() => version++);
     }, 'Batch added to stock');
@@ -316,7 +316,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
-    return _Cloud<({List<Map<String, dynamic>> rows, String branchId})>(
+    return CloudView<({List<Map<String, dynamic>> rows, String branchId})>(
       key: ValueKey('$within-$version'),
       load: (api, branch) async => (rows: (await api.call('GET', '/api/v1/inventory/batches?branchId=$branch&withStock=1${within == null ? '' : '&expiringWithinDays=$within'}') as List).cast<Map<String, dynamic>>(), branchId: branch),
       builder: (context, d, reload) {
@@ -359,7 +359,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                             onPressed: () async {
                               if (!await confirm(context, 'Dispose this batch?', 'All ${b['remaining']} left in batch ${b['batch_no']} will be written off as expired.', action: 'Dispose')) return;
                               if (!context.mounted) return;
-                              await _run(context, () async {
+                              await runCloud(context, () async {
                                 await app.sync.api.call('POST', '/api/v1/inventory/batches/${b['id']}/dispose', body: {'type': 'expired'});
                                 await reload();
                               }, 'Batch disposed');
@@ -430,7 +430,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     // Check-out is at noon Manila time (04:00 UTC) on the last day.
     final out = DateTime.now().toUtc().add(const Duration(hours: 8));
     final outDay = DateTime.utc(out.year, out.month, out.day + nights, 4);
-    await _run(context, () async {
+    await runCloud(context, () async {
       await app.sync.api.call('POST', '/api/v1/stays', body: {'roomId': room['id'], 'guestName': name.text.trim(), if (phone.text.trim().isNotEmpty) 'guestPhone': phone.text.trim(), 'guests': guests, 'expectedCheckOut': outDay.toIso8601String()});
       setState(() => version++);
     }, 'Checked in');
@@ -455,7 +455,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ),
     );
     if (pick == null || !mounted) return;
-    await _run(context, () async {
+    await runCloud(context, () async {
       await app.sync.api.call('POST', '/api/v1/stays/${room['stay_id']}/charges', body: {'productId': pick.id, 'quantity': 1});
       setState(() => version++);
     }, '${pick.name} added to the folio');
@@ -463,7 +463,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   Future<void> _checkout(Map<String, dynamic> room) async {
     final app = context.read<AppState>();
-    await _run(context, () async {
+    await runCloud(context, () async {
       final folio = await app.sync.api.call('GET', '/api/v1/stays/${room['stay_id']}/folio') as Map<String, dynamic>;
       app.startFolio(room['stay_id'] as String, (folio['lines'] as List).cast<Map<String, dynamic>>());
       widget.goToSell();
@@ -472,7 +472,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   Future<void> _setStatus(Map<String, dynamic> room, String status) async {
     final app = context.read<AppState>();
-    await _run(context, () async {
+    await runCloud(context, () async {
       await app.sync.api.call('PATCH', '/api/v1/rooms/${room['id']}', body: {'status': status});
       setState(() => version++);
     }, 'Room updated');
@@ -480,7 +480,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return _Cloud<List<Map<String, dynamic>>>(
+    return CloudView<List<Map<String, dynamic>>>(
       key: ValueKey(version),
       load: (api, branch) async => (await api.call('GET', '/api/v1/rooms/board?branchId=$branch') as List).cast<Map<String, dynamic>>(),
       builder: (context, rooms, reload) {

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:precodes_pos/core/cart.dart';
+import 'package:precodes_pos/core/codes.dart';
 import 'package:precodes_pos/core/money.dart';
 import 'package:precodes_pos/core/rules.dart';
 
@@ -11,6 +12,15 @@ import 'package:precodes_pos/core/rules.dart';
 Discount? _disc(Map<String, dynamic>? j) => j == null ? null : j['kind'] == 'percent' ? PercentDiscount(j['bps'] as int) : FixedDiscount(j['amount'] as int);
 
 void main() {
+  test('Asenso Codes match packages/core/src/codes.ts', () {
+    final c = parseCode(' https://asensopro.com/t/ap-jo-000123-k7f2q9xm ')!;
+    expect(c.code, 'AP-JO-000123-K7F2Q9XM');
+    expect(c.kind, 'job_order');
+    expect(c.number, 'JO-000123');
+    expect(parseCode('4800016644566'), isNull);
+    expect(parseCode('AP-XX-000001-ABCDEFGH'), isNull);
+  });
+
   final fixtures = (jsonDecode(File('../../packages/core/fixtures/cart-cases.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
 
   for (final f in fixtures) {

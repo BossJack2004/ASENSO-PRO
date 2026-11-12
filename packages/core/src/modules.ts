@@ -14,7 +14,7 @@ export interface ModuleDef {
   tab?: TabId;
 }
 
-export type TabId = "tables" | "sell" | "orders" | "bookings" | "rooms" | "sales" | "shift" | "products" | "stock" | "expiry" | "reports" | "settings";
+export type TabId = "tables" | "sell" | "orders" | "bookings" | "jobs" | "rooms" | "sales" | "shift" | "products" | "stock" | "expiry" | "reports" | "settings";
 
 export const MODULES: ModuleDef[] = [
   { id: "barcode", label: "Barcode scanning", description: "Scan to sell and to receive deliveries", group: "Selling" },
@@ -30,6 +30,7 @@ export const MODULES: ModuleDef[] = [
   { id: "order_queue", label: "Order queue", description: "Counter queue for cafes and kiosks", group: "Food service", tab: "orders" },
   { id: "pickup_numbers", label: "Pickup display", description: "Big ready numbers for customers", group: "Food service" },
   { id: "recipes", label: "Recipes", description: "Selling a drink deducts its ingredients", group: "Food service" },
+  { id: "job_orders", label: "Job orders", description: "Laundry, repair, printing: claim stubs with QR, ready alerts, deposits", group: "Bookings and services", tab: "jobs" },
   { id: "appointments", label: "Bookings", description: "Appointments by staff, no double booking, commissions", group: "Bookings and services", tab: "bookings" },
   { id: "purchasing", label: "Supplier orders", description: "Purchase orders and partial receiving", group: "Stock" },
   { id: "transfers", label: "Branch transfers", description: "Move stock between branches", group: "Stock" },
@@ -50,6 +51,7 @@ export const TAB_LABELS: Record<TabId, string> = {
   sell: "Sell",
   orders: "Orders",
   bookings: "Bookings",
+  jobs: "Job orders",
   rooms: "Rooms",
   sales: "Sales",
   shift: "Shift",
@@ -61,7 +63,7 @@ export const TAB_LABELS: Record<TabId, string> = {
 };
 
 /** Default order when nobody has arranged the tabs. */
-const DEFAULT_ORDER: TabId[] = ["tables", "sell", "orders", "bookings", "rooms", "sales", "shift", "products", "stock", "expiry", "reports", "settings"];
+const DEFAULT_ORDER: TabId[] = ["tables", "sell", "orders", "bookings", "jobs", "rooms", "sales", "shift", "products", "stock", "expiry", "reports", "settings"];
 
 /** Tabs a business can show: core tabs plus tabs of enabled modules. */
 export function availableTabs(modules: string[]): TabId[] {

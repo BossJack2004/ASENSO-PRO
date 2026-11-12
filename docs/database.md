@@ -184,3 +184,10 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 | `customers.credit_balance`, `credit_limit`, `credit_due_days` | Palista balance and terms per suki |
 | New table `customer_ledger` | Every utang charge, payment and adjustment with a running balance |
 | New table `price_history` | Old and new price, who changed it and when |
+
+## Migration 0019
+
+| Change | Purpose |
+|---|---|
+| New table `job_orders` | Job number, Asenso Code, customer, items, total, deposit paid and used, status, ready-by, claim sale |
+| New table `job_order_events` | Each status change with who and when |
