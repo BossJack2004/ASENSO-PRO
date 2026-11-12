@@ -20,26 +20,31 @@ import { useRouter } from "next/navigation";
 
 /** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
 export default function Overview() {
-  const { me, branchId, branches, can, modules, profile, industryText } = useMe();
+  const { me, branchId, branches, can, modules, profile, industryText, isProvider } = useMe();
   const router = useRouter();
-  const biz = useApi("/businesses/me");
+  const readyTenant = Boolean(me && !isProvider);
+  const biz = useApi(readyTenant ? "/businesses/me" : null);
   const isFreelance = profile.archetype === "freelance";
-  // Cashiers land on the sell screen; owners and managers see this overview.
-  const cashierOnly = can("pos.sell") && !can("reports.branch") && !can("reports.financial");
+  // Provider admins go to the provider console; cashiers land on the sell screen.
+  const cashierOnly = readyTenant && can("pos.sell") && !can("reports.branch") && !can("reports.financial");
   useEffect(() => {
+    if (isProvider) {
+      router.replace(me?.user.has_2fa ? "/provider" : "/account");
+      return;
+    }
     if (cashierOnly) router.replace("/pos");
-  }, [cashierOnly, router]);
+  }, [isProvider, me?.user.has_2fa, cashierOnly, router]);
   const today = manilaToday();
   const weekAgo = manilaToday(-6);
-  const fin = useApi(can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
-  const week = useApi<any[]>(`/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}`);
-  const byBranch = useApi<any[]>(branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
-  const lic = useApi("/licenses/current");
-  const orders = useApi<any[]>(can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
-  const shifts = useApi<any[]>(can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
-  const quotes = useApi<any>(isFreelance && modules.includes("quotations") ? "/quotations?status=open" : null);
-  const jobs = useApi<any>(isFreelance && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
-  const unpaid = useApi<any>(isFreelance && modules.includes("credit") ? "/palista" : null);
+  const fin = useApi(readyTenant && can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
+  const week = useApi<any[]>(readyTenant ? `/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}` : null);
+  const byBranch = useApi<any[]>(readyTenant && branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
+  const lic = useApi(readyTenant ? "/licenses/current" : null);
+  const orders = useApi<any[]>(readyTenant && can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
+  const shifts = useApi<any[]>(readyTenant && can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
+  const quotes = useApi<any>(readyTenant && isFreelance && modules.includes("quotations") ? "/quotations?status=open" : null);
+  const jobs = useApi<any>(readyTenant && isFreelance && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
+  const unpaid = useApi<any>(readyTenant && isFreelance && modules.includes("credit") ? "/palista" : null);
 
   const todayRow = week.data?.find((r) => r.bucket === today);
   const max = Math.max(1, ...(week.data ?? []).map((r) => r.total_sales));
