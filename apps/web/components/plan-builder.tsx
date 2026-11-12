@@ -8,13 +8,6 @@ import { Badge, Button, ErrorText, Skeleton, useToast } from "@/components/ui";
 
 type Sellable = Exclude<PlanCode, "custom">;
 const NAMES: Record<string, string> = Object.fromEntries([...MODULES, ...TOOL_MODULES].map((m) => [m.id, m.label]));
-const HIGHLIGHTS: Record<Sellable, string[]> = {
-  libre: ["Point of sale and receipts", "Products and basic stock", "30 days of sales history"],
-  tindahan: ["Everything in Libre", "Expenses and owner dashboard", "Barcodes, sizes, add-ons, wholesale"],
-  negosyo: ["Everything in Tindahan", "Tables, kitchen screen, bookings, rooms", "Staff schedules, attendance, leave"],
-  asenso: ["Everything in Negosyo", "Payroll, taxes, price calculator", "Supplier orders, branch transfers, own brand"],
-  pro: ["Everything in Asenso", "GrabFood and foodpanda inbox", "Unlimited users, priority support"],
-};
 
 /**
  * Pick a plan and add-ons and see the price right away. Works during the
@@ -92,7 +85,9 @@ export function PlanBuilder({ onChanged }: { onChanged: () => void }) {
               <span className="text-xs text-slate-500">{p.forWho}</span>
               <span className="mt-3 text-2xl font-bold tracking-tight text-navy tabular-nums">{price ? peso(price) : "₱0"}<span className="text-sm font-medium text-slate-500">{price ? (period === "yearly" ? "/year" : "/month") : " forever"}</span></span>
               <span className="mt-2 text-xs text-slate-600">{p.branches} branch{p.branches === 1 ? "" : "es"}, {p.devices} device{p.devices === 1 ? "" : "s"}, {p.users === null ? "unlimited" : p.users} user{p.users === 1 ? "" : "s"}</span>
-              <ul className="mt-3 space-y-1 text-xs text-slate-700">{HIGHLIGHTS[p.code as Sellable].map((h) => <li key={h} className="flex gap-1.5"><span className="text-accent">✓</span>{h}</li>)}</ul>
+              <p className="mt-3 text-[11px] font-semibold text-slate-500">Best for</p>
+              <p className="text-xs text-slate-700">{p.bestFor.join(" · ")}</p>
+              <ul className="mt-3 space-y-1 text-xs text-slate-700">{p.highlights.map((h) => <li key={h} className="flex gap-1.5"><span className="text-accent">✓</span>{h}</li>)}</ul>
             </button>
           );
         })}

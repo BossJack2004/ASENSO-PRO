@@ -16,6 +16,7 @@ import '../widgets/option_sheet.dart';
 import '../widgets/weigh_sheet.dart';
 import '../../core/codes.dart';
 import 'jobs_screen.dart' show openAsensoCode;
+import 'menu_orders_screen.dart' show openMenuOrderNumber;
 import 'payment_screen.dart';
 
 const channels = {'dine_in': 'Dine-in', 'takeout': 'Takeout', 'delivery': 'Delivery', 'pickup': 'Pickup'};
@@ -58,6 +59,12 @@ class _PosScreenState extends State<PosScreen> {
   Future<void> _submitSearch(String v) async {
     final app = context.read<AppState>();
     // A claim stub or other AsensoPro slip scanned here opens what it belongs to.
+    // A typed menu order number from the QR menu.
+    if (RegExp(r'^\s*OR-?\d{1,6}\s*$', caseSensitive: false).hasMatch(v)) {
+      search.clear();
+      await openMenuOrderNumber(context, v);
+      return;
+    }
     final code = parseCode(v);
     if (code != null) {
       search.clear();

@@ -4,6 +4,8 @@ export * from "./jobs.js";
 export * from "./members.js";
 export * from "./quotes.js";
 export * from "./scale.js";
+export * from "./barcode.js";
+export * from "./menu.js";
 export * from "./cart.js";
 export * from "./payments.js";
 export * from "./inventory.js";

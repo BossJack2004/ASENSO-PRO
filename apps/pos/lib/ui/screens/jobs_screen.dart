@@ -83,6 +83,14 @@ Future<void> openAsensoCode(BuildContext context, ParsedCode c, {VoidCallback? g
       await showMemberSheet(context, r['id'] as String, goToSell: goToSell, autoCheckIn: true);
     } else if (r['kind'] == 'deposit') {
       await showDepositSheet(context, r['id'] as String);
+    } else if (r['kind'] == 'menu_order') {
+      if (r['status'] != 'pending') {
+        toast(context, '${r['title']}', error: true);
+      } else {
+        app.startMenuOrder((r['record'] as Map).cast<String, dynamic>());
+        goToSell?.call();
+        if (goToSell == null) toast(context, '${r['number']} is on the Sell screen. Charge it to send it to the kitchen.');
+      }
     } else if (r['kind'] == 'quotation') {
       await showQuoteSheet(context, r['id'] as String, goToSell: goToSell);
     } else if (r['kind'] == 'booking') {

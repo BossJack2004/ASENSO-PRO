@@ -36,6 +36,9 @@ class AppState extends ChangeNotifier {
   /// Set while selling a quotation at its prices and discount.
   String? quoteId;
 
+  /// Set while charging a digital menu order: it goes to the kitchen once paid.
+  ({String id, String number, String? table})? menuOrder;
+
   /// Set while selling a new membership or renewal; the pass starts once the sale syncs.
   String? membershipId;
 
@@ -153,6 +156,7 @@ class AppState extends ChangeNotifier {
     jobOrder = null;
     membershipId = null;
     quoteId = null;
+    menuOrder = null;
     tableOrderId = null;
     guests = null;
     splitLines = null;
@@ -206,6 +210,8 @@ class AppState extends ChangeNotifier {
     final stay = stayId, appointment = appointmentId, job = jobOrder, member = membershipId;
     final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': job.type, 'id': job.id}, fromQuote: quoteId);
     final quote = quoteId;
+    final menu = menuOrder;
+    final paidItems = List.of(paying);
     final left = cart.where((c) => !paying.contains(c)).toList();
     if (table != null && tableOrderId != null) {
       if (left.isEmpty) {
@@ -230,6 +236,13 @@ class AppState extends ChangeNotifier {
     if (left.isEmpty && appointment != null) await store.queueAppointmentStatus(appointment, 'done');
     if (left.isEmpty && job != null) job.type == 'booking' ? await store.queueRecordClosed('booking', job.id, r.saleId) : await store.queueJobClaim(job.id, r.saleId);
     if (left.isEmpty && quote != null) await store.queueRecordClosed('quotation', quote, r.saleId);
+    if (menu != null) {
+      await store.queueRecordClosed('menu_order', menu.id, r.saleId);
+      // Paid: now the kitchen makes it.
+      if (business?.has('kitchen_tickets') == true || business?.has('order_queue') == true) {
+        await store.sendToKitchen(items: [for (final c in paidItems) (name: c.displayName, quantity: c.quantity, modifiers: const <String>[])], tableLabel: menu.table, label: menu.number, channel: 'dine_in', sourceId: r.saleId);
+      }
+    }
     if (left.isEmpty && member != null) await store.queueMembershipActivate(member, r.saleId);
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
@@ -253,6 +266,21 @@ class AppState extends ChangeNotifier {
     jobOrder = (id: j['id'] as String, number: j['number'] as String, deposit: ((j['deposit_paid'] as num) - (j['deposit_applied'] as num)).toInt(), type: type);
     for (final l in (j['items'] as List).cast<Map<String, dynamic>>()) {
       final p = Product(id: l['productId'] as String, name: l['name'] as String, sellingPrice: (l['unitPrice'] as num).toInt(), trackStock: false, isService: true);
+      cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
+    }
+    notifyListeners();
+  }
+
+  /// Loads a paid-at-the-counter menu order. Prices come from the server, which took them from the menu.
+  void startMenuOrder(Map<String, dynamic> o) {
+    clearCart();
+    menuOrder = (id: o['id'] as String, number: o['number'] as String, table: o['table_label'] as String?);
+    channel = 'dine_in';
+    for (final l in (o['items'] as List).cast<Map<String, dynamic>>()) {
+      final mods = (l['modifiers'] as List? ?? const []).cast<Map<String, dynamic>>();
+      final extra = mods.fold<int>(0, (s, m) => s + (m['priceDelta'] as num).toInt());
+      final name = mods.isEmpty ? l['name'] as String : '${l['name']} + ${mods.map((m) => m['name']).join(', ')}';
+      final p = Product(id: l['productId'] as String, name: name, sellingPrice: (l['unitPrice'] as num).toInt() + extra, trackStock: false, isService: true);
       cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
     }
     notifyListeners();

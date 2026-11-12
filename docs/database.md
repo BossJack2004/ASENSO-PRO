@@ -205,3 +205,10 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 |---|---|
 | New table `quotations` | Quote number and code, customer, lines, subtotal, discount, total, valid-until, terms, status, online acceptance, what it became |
 | New table `event_bookings` | Booking number and code, event, date and time, venue, guests, lines, deposit paid and used, status, source quotation, balance sale |
+
+## Migration 0022
+
+| Change | Purpose |
+|---|---|
+| New table `menu_qr_codes` | Counter and table QR codes with a token that can be replaced, ordering on or off |
+| New table `menu_orders` | Orders from the digital menu: number, Asenso Code, items priced by the server, status pending, paid or cancelled, phone hash for limits, sale |

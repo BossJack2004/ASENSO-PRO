@@ -4,7 +4,7 @@ import { MODULES, TOOL_MODULES, availableTabs, TAB_LABELS, type TabId } from "@p
 
 const GROUPS: { title: string; ids: string[] }[] = [
   { title: "Selling", ids: ["credit", "daily_prices", "quotations", "container_deposits", "barcode", "variants", "modifiers", "combos", "bulk_pricing", "split_bill"] },
-  { title: "Food and orders", ids: ["tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "delivery_platforms"] },
+  { title: "Food and orders", ids: ["digital_menu", "tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "delivery_platforms"] },
   { title: "Bookings and stays", ids: ["job_orders", "event_bookings", "memberships", "appointments", "rooms"] },
   { title: "Stock", ids: ["purchasing", "transfers", "delivery", "batches", "expiry"] },
   { title: "Staff", ids: ["staff_hr", "payroll"] },

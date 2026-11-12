@@ -22,7 +22,7 @@ export async function packToBase(ctx: Ctx, tenantId: string, productId: string):
 
 export function registerPacks(r: Router<Ctx>): void {
   r.get("/api/v1/products/:id/packs", async (_req, ctx, p) => {
-    const a = requireTenant(ctx, "products.view", "products.manage", "pos.sell");
+    const a = requireTenant(ctx, "pos.sell");
     return json(await all(
       ctx.db,
       `SELECT pr.id, pr.name, pr.unit, pr.selling_price, pr.barcode, rc.quantity AS factor FROM product_recipes rc JOIN products pr ON pr.id = rc.product_id
