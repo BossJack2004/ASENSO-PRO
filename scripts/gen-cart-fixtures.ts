@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 // Regenerates packages/core/fixtures/cart-cases.json from the TypeScript cart engine.
 // The Dart POS tests read the same file, so both platforms must produce these totals.
 // Run after any intentional change to cart.ts: npx tsx scripts/gen-cart-fixtures.ts

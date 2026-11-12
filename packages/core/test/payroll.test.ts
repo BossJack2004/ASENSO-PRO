@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sss, sssMsc, philhealth, pagibig, withholdingTax, dtrDay, computePayslip, thirteenthMonth, dateRange } from "../src/payroll.ts";

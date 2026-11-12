@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 /**
  * Writes apps/pos/lib/core/industries.dart from packages/core/src/industries.ts
  * so the tablet offers the same kinds of business as the web sign-up.

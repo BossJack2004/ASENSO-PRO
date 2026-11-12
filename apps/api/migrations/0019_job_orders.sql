@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Job orders with claim stubs (laundry, repair, printing, tailoring).
 -- `code` is the Asenso Code printed as a QR on the stub (AP-JO-000123-XXXXXXXX).
 CREATE TABLE job_orders (

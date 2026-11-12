@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Security Center: aggregated attack/threat telemetry and active IP blocklist.
 CREATE TABLE IF NOT EXISTS security_events (
   id TEXT PRIMARY KEY,

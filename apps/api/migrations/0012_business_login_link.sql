@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Each business gets its own staff login link: app.asensopro.com/<slug>/login.
 -- Staff sign in only there; the owner can also use the main login.
 ALTER TABLE businesses ADD COLUMN slug TEXT;

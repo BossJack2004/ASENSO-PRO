@@ -1,6 +1,6 @@
 # AsensoPro brand
 
-AsensoPro is a product of Precodes IT Solutions. Every screen that shows the AsensoPro name also says "by Precodes IT Solutions".
+AsensoPro is a proprietary product of **Precodes IT Solutions**, owned and authored by **Jack Daniel Pineda** (`09150652600`). Every screen that shows the AsensoPro name also says "by Precodes IT Solutions", and all first-party source files carry the Precodes IT Solutions / Jack Daniel Pineda copyright and proprietary license header.
 
 ## Logos
 

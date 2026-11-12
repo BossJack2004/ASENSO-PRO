@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 import { generateLicenseKey } from "@precodes/core";
 import { all, first, nowIso, stmt, uuid } from "../db.js";
 import { badRequest, conflict, json, notFound, readJson, unauthorized, v, type Router } from "../http.js";

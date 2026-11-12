@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Digital menu: QR codes at the counter or on tables, and orders customers
 -- place from them. An order is only a request until it is paid at the POS.
 

@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Business Builder: tablet tab order and white-label branding per business,
 -- and reusable setups ("templates") Precodes can apply in one click.
 ALTER TABLE businesses ADD COLUMN tablet_layout TEXT;

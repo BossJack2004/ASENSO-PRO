@@ -1,5 +1,8 @@
+# AsensoPro — Point of Sale & Business Management Platform
+# Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+# Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see ../../LICENSE.
 name: precodes_pos
-description: AsensoPro by Precodes IT Solutions, for Android tablets, phones, iOS and desktop. Works offline on one device; syncs to AsensoPro cloud when connected.
+description: AsensoPro by Precodes IT Solutions (Jack Daniel Pineda | 09150652600), for Android tablets, phones, iOS and desktop. Works offline on one device; syncs to AsensoPro cloud when connected.
 publish_to: none
 version: 0.1.0+1
 

@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Announcements to businesses, PTU and tax service tracking, and alert history.
 CREATE TABLE IF NOT EXISTS announcements (
   id TEXT PRIMARY KEY,

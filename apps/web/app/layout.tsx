@@ -6,7 +6,14 @@ import "./globals.css";
 
 const brand = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-brand", display: "swap" });
 
-export const metadata: Metadata = { title: "AsensoPro", description: "Point of sale and business management by Precodes IT Solutions", applicationName: "AsensoPro", authors: [{ name: "Precodes IT Solutions" }] };
+export const metadata: Metadata = {
+  title: "AsensoPro — by Precodes IT Solutions",
+  description: "Point of sale and business management by Precodes IT Solutions (Jack Daniel Pineda · 09150652600)",
+  applicationName: "AsensoPro",
+  authors: [{ name: "Jack Daniel Pineda — Precodes IT Solutions" }],
+  creator: "Jack Daniel Pineda (09150652600)",
+  publisher: "Precodes IT Solutions",
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

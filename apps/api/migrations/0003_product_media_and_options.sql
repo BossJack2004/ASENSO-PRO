@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Product photos and option editing.
 ALTER TABLE product_images ADD COLUMN content_type TEXT NOT NULL DEFAULT 'image/jpeg';
 ALTER TABLE product_images ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0;

@@ -8,9 +8,13 @@ AsensoPro is a point of sale and business management platform built and maintain
 |---|---|
 | Product | AsensoPro |
 | Developer and owner | Precodes IT Solutions |
+| Owner & Author | Jack Daniel Pineda |
+| Contact / Viber | `09150652600` |
+| Live platform | https://asensopro.pages.dev |
 | Website | https://asensopro.com |
 | Owner and staff dashboard | https://app.asensopro.com |
 | API | https://api.asensopro.com |
+| License | Proprietary — All Rights Reserved ([LICENSE](LICENSE)) |
 
 Point of sale and business management software by Precodes IT Solutions, built for Philippine businesses. A sari-sari store can run it on one Android tablet with no printer. A restaurant chain can run it on many terminals across branches, with GrabFood and foodpanda orders in the same inbox.
 
@@ -154,3 +158,9 @@ Run `npm test` (specifically `apps/api/test/security.test.ts` and `apps/api/test
 - AsensoPro is not accredited by the BIR. The system records the data the BIR usually asks for (document sequences, electronic journal, X/Z readings, grand total, SC/PWD details), but accreditation needs an application to the BIR and review by a Philippine tax professional.
 - GCash and Maya payments are recorded manually: the cashier types the reference number from the customer's app. The system does not confirm the payment with GCash or Maya.
 - GrabFood and foodpanda production connections need official API access from each platform. Until then both connectors refuse production mode, and test orders are labelled as tests.
+
+## License & Ownership
+
+Copyright (c) 2026 **Precodes IT Solutions** and **Jack Daniel Pineda** (`09150652600`). **All Rights Reserved.**
+
+This repository and all of its source code, database schemas, user interfaces, cloud workers, and desktop/mobile applications are proprietary software owned exclusively by Precodes IT Solutions and Jack Daniel Pineda. Unauthorized copying, hosting, modification, rebranding, redistribution, or commercial/non-commercial use without a signed license agreement is strictly prohibited. See [LICENSE](LICENSE) for full legal terms.

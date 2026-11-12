@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 // RFC 6238 TOTP (30-second steps, 6 digits, HMAC-SHA1) for privileged-user 2FA.
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 

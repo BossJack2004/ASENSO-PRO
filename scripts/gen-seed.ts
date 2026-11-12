@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 // Generated apps/api/migrations/0002_seed.sql from the permission catalogue at launch.
 // 0002 is applied and must not change: add new permissions in a new migration
 // (see 0005_industry_permissions.sql). This script now writes to stdout only.

@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AsensoPro cloud API on Cloudflare Workers, D1, R2 and Queues",
+  "author": "Jack Daniel Pineda — Precodes IT Solutions (09150652600)",
+  "license": "UNLICENSED",
+  "description": "AsensoPro cloud API on Cloudflare Workers, D1, R2 and Queues — by Precodes IT Solutions",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

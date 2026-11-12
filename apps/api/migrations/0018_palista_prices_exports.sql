@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Palista (customer credit), price history for today's prices, and the export log.
 ALTER TABLE customers ADD COLUMN credit_balance INTEGER NOT NULL DEFAULT 0;
 -- NULL means no limit.

@@ -1,3 +1,9 @@
+// AsensoPro — Point of Sale & Business Management Platform
+// Built and owned by Precodes IT Solutions
+// Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+// Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+// Proprietary & Confidential — See LICENSE in repository root.
+
 /// Membership status, the same rules as packages/core/src/members.ts, so the
 /// front desk can check members in from the saved pass list during a brownout.
 library;

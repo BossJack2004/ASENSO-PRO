@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- New plans (Libre, Tindahan, Negosyo, Asenso, Pro; Custom is quoted by Precodes),
 -- add-ons on licenses, setup answers from sign-up, and owner feature switches.
 INSERT OR IGNORE INTO subscription_plans (id, code, name, billing_period, price, max_branches, max_terminals, max_users, trial_days, created_at) VALUES

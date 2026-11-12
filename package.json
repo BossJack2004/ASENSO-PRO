@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "AsensoPro: offline-first, multi-tenant point of sale for Philippine businesses",
+  "description": "AsensoPro: offline-first, multi-tenant point of sale for Philippine businesses — by Precodes IT Solutions",
+  "author": "Jack Daniel Pineda — Precodes IT Solutions (09150652600)",
   "license": "UNLICENSED",
   "workspaces": [
     "packages/*",

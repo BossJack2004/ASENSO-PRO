@@ -1,3 +1,9 @@
+// AsensoPro — Point of Sale & Business Management Platform
+// Built and owned by Precodes IT Solutions
+// Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+// Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+// Proprietary & Confidential — See LICENSE in repository root.
+
 /// Dart port of packages/core/src/money.ts. Keep the two in step: the API
 /// recomputes every sale with the TypeScript version and rejects mismatches.
 ///

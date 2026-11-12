@@ -1,0 +1,61 @@
+PROPRIETARY COMMERCIAL SOFTWARE LICENSE — ALL RIGHTS RESERVED
+
+Product: AsensoPro — Point of Sale & Business Management Platform
+Company / Publisher: Precodes IT Solutions
+Owner & Author: Jack Daniel Pineda
+Contact: 09150652600
+
+Copyright (c) 2026 Precodes IT Solutions and Jack Daniel Pineda.
+All Rights Reserved.
+
+1. OWNERSHIP AND INTELLECTUAL PROPERTY
+This software, source code, database schemas, user interfaces, mobile and
+desktop applications, cloud workers, documentation, visual designs, logos, and
+related materials (collectively, "AsensoPro") are the exclusive proprietary
+property of Precodes IT Solutions and Jack Daniel Pineda, protected under
+Republic Act No. 8293 (Intellectual Property Code of the Philippines) and
+applicable international copyright, trademark, and trade secret laws.
+
+2. RESTRICTIONS — NO OPEN-SOURCE GRANT
+Presence of this repository on GitHub or any other hosting platform does NOT
+grant any public or implied license. Without a prior, signed written license
+agreement from Precodes IT Solutions / Jack Daniel Pineda, you may NOT:
+
+  a) Copy, clone for deployment, reproduce, publish, or distribute all or any
+     portion of the source code, compiled binaries, assets, or documentation;
+  b) Use, host, operate, sell, rent, lease, or offer AsensoPro (or any portion
+     thereof) for commercial, internal business, or non-commercial purposes;
+  c) Modify, translate, adapt, rebrand, white-label, or create derivative works
+     based upon AsensoPro;
+  d) Reverse engineer, decompile, disassemble, tamper with, or attempt to
+     bypass any authentication, cryptographic license verification, rate limit,
+     or security mechanism; or
+  e) Remove, alter, or obscure any copyright, authorship, trademark, or
+     branding notice of AsensoPro, Precodes IT Solutions, or Jack Daniel Pineda.
+
+3. TRADEMARKS AND BRANDING
+"AsensoPro", "Precodes IT Solutions", the AsensoPro logo and mark, and "Sell,
+Manage, Grow" are proprietary brands and trademarks of Precodes IT Solutions /
+Jack Daniel Pineda. Unauthorized use is strictly prohibited.
+
+4. THIRD-PARTY COMPONENTS
+Certain third-party libraries referenced via package managers or located under
+vendor directories remain subject to their respective open-source licenses.
+Those licenses apply solely to the respective third-party components and do not
+extend to AsensoPro proprietary code.
+
+5. NO WARRANTY & LIMITATION OF LIABILITY
+EXCEPT AS EXPRESSLY AGREED IN A WRITTEN COMMERCIAL SUBSCRIPTION OR SERVICE
+AGREEMENT WITH PRECODES IT SOLUTIONS, THIS SOFTWARE IS PROVIDED "AS IS",
+WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL PRECODES IT
+SOLUTIONS OR JACK DANIEL PINEDA BE LIABLE FOR ANY UNAUTHORIZED USE OF THIS
+SOFTWARE.
+
+6. LICENSING & INQUIRIES
+For commercial subscriptions, enterprise licensing, partnerships, or written
+authorization, contact:
+
+  Precodes IT Solutions
+  Jack Daniel Pineda
+  Mobile / Viber: 09150652600
+

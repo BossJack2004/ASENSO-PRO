@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- People and payroll: staff profiles, shift schedules, attendance (DTR),
 -- leave, holidays, cash advances, payroll runs and payslips.
 -- Money is integer centavos. Dates are Manila business dates (YYYY-MM-DD).

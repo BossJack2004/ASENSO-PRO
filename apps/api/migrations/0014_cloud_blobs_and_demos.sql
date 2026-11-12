@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- D1 fallback blob storage when R2 buckets are not bound, demo leads from the public website, and initial app release rows.
 
 CREATE TABLE IF NOT EXISTS stored_blobs (

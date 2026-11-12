@@ -1,3 +1,9 @@
+// AsensoPro — Point of Sale & Business Management Platform
+// Built and owned by Precodes IT Solutions
+// Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+// Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+// Proprietary & Confidential — See LICENSE in repository root.
+
 /// Local SQLite schema. Column names match apps/api/migrations/0001_init.sql
 /// for every table that syncs, so payloads map one-to-one. The device holds
 /// one business, so tenant_id is omitted locally and added by the server.

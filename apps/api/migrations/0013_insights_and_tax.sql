@@ -1,3 +1,7 @@
+-- AsensoPro — Point of Sale & Business Management Platform
+-- Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+-- Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
 -- Owner insights and tax page.
 -- How the business pays income tax, for the estimates on the tax page.
 ALTER TABLE businesses ADD COLUMN tax_regime TEXT NOT NULL DEFAULT 'graduated' CHECK (tax_regime IN ('graduated','eight_percent','corporate'));

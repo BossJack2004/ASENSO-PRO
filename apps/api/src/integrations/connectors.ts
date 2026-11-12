@@ -1,3 +1,11 @@
+/*
+ * AsensoPro — Point of Sale & Business Management Platform
+ * Built and owned by Precodes IT Solutions
+ * Owner & Author: Jack Daniel Pineda | Contact: 09150652600
+ * Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
+ * Proprietary & Confidential — See LICENSE in repository root.
+ */
+
 import { EXTERNAL_ORDER_STATUSES, type ExternalOrderStatus } from "@precodes/core";
 import { hmacHex, timingSafeEqual } from "../crypto.js";
 import { ConnectorNotActivatedError, type Connector, type NormalizedEvent } from "./types.js";
