@@ -829,3 +829,46 @@ test("packs: receive 2 trays adds 60 eggs, selling a tray takes 30, pack list", 
   assert.equal(s.status, 201, JSON.stringify(s.data));
   assert.equal(await onHand(), 27);
 });
+
+test("digital menu: table QR, customer orders with server prices, limits, cashier scans and the order is only confirmed after payment", async () => {
+  const feats = await call("GET", "/api/v1/business/features", undefined, T);
+  const on = feats.data.items.filter((i: any) => i.on).map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "digital_menu"] }, T)).status, 200);
+  assert.equal((await call("POST", "/api/v1/menu-qr", { branchId: biz.branchId, label: "Counter" }, T)).status, 201);
+  const qrs = await call("GET", `/api/v1/menu-qr?branchId=${biz.branchId}`, undefined, T);
+  const qr = qrs.data[0];
+  assert.match(qr.url, /\/m\/[2-9A-Z]{12}$/);
+  await call("POST", "/api/v1/inventory/movements", { branchId: biz.branchId, type: "stock_in", reason: "Restock", items: [{ productId: coffee, quantity: 100 }] }, T);
+  const menu = await call("GET", `/api/v1/public/menu/${qr.token}`);
+  assert.equal(menu.status, 200);
+  assert.ok(menu.data.products.some((p: any) => p.id === coffee));
+  const phone = { "cf-connecting-ip": "10.9.9.9" };
+  // The phone sends a fake price; the server uses the menu price.
+  const ord = await call("POST", `/api/v1/public/menu/${qr.token}/orders`, { items: [{ productId: coffee, quantity: 2, unitPrice: 1 }], name: "Ana" }, undefined, phone);
+  assert.equal(ord.status, 201, JSON.stringify(ord.data));
+  const price = menu.data.products.find((p: any) => p.id === coffee).price;
+  assert.equal(ord.data.total, price * 2);
+  assert.match(ord.data.code, /^AP-OR-/);
+  assert.equal((await call("GET", `/api/v1/public/menu-orders/${ord.data.code}`)).data.state, "pending");
+  // Two more allowed, the fourth from the same phone is refused.
+  await call("POST", `/api/v1/public/menu/${qr.token}/orders`, { items: [{ productId: coffee, quantity: 1 }] }, undefined, phone);
+  await call("POST", `/api/v1/public/menu/${qr.token}/orders`, { items: [{ productId: coffee, quantity: 1 }] }, undefined, phone);
+  assert.equal((await call("POST", `/api/v1/public/menu/${qr.token}/orders`, { items: [{ productId: coffee, quantity: 1 }] }, undefined, phone)).status, 429);
+  // Cashier: scan, or type the number.
+  const scan = await call("GET", `/api/v1/codes/${ord.data.code}`, undefined, T);
+  assert.equal(scan.data.kind, "menu_order");
+  assert.equal(scan.data.record.items[0].unitPrice, price);
+  const byNum = await call("GET", `/api/v1/menu-orders/by-number/${ord.data.number.replace("OR-", "")}`, undefined, T);
+  assert.equal(byNum.data.id, scan.data.id);
+  const doc = nextDoc();
+  const sale = await call("POST", "/api/v1/sales", { idempotencyKey: `mo-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: coffee, unitPrice: price, quantity: 2 }], clientTotal: price * 2, payments: [{ method: "cash", amount: price * 2 }] }, T);
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  assert.equal((await call("POST", `/api/v1/records/menu_order/${scan.data.id}/close`, { saleId: sale.data.saleId ?? sale.data.id }, T)).status, 200);
+  assert.equal((await call("GET", `/api/v1/public/menu-orders/${ord.data.code}`)).data.state, "paid");
+  assert.equal((await call("POST", `/api/v1/menu-orders/${scan.data.id}/cancel`, {}, T)).status, 409);
+  // Replacing the QR stops the old one and cancels its unpaid orders.
+  await call("POST", `/api/v1/menu-qr/${qr.id}/replace`, {}, T);
+  assert.equal((await call("GET", `/api/v1/public/menu/${qr.token}`)).status, 404);
+  const list = await call("GET", `/api/v1/menu-orders?branchId=${biz.branchId}`, undefined, T);
+  assert.equal(list.data.filter((o: any) => o.state === "pending").length, 0);
+});

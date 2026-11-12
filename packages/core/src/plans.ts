@@ -14,6 +14,10 @@ export interface PlanDef {
   name: string;
   /** Who it is for, in one line. */
   forWho: string;
+  /** Kinds of business this plan fits, shown on pricing and in the dashboard. */
+  bestFor: string[];
+  /** What it adds, in plain words. The first line says what it builds on. */
+  highlights: string[];
   monthly: number;
   branches: number;
   devices: number;
@@ -38,16 +42,26 @@ export const TOOL_MODULES = [
 export const TOOL_IDS: string[] = TOOL_MODULES.map((t) => t.id);
 
 const SELLING = ["barcode", "variants", "modifiers", "combos", "bulk_pricing", "credit", "daily_prices", "job_orders", "container_deposits", "memberships", "quotations", "event_bookings"];
-const SERVICE = ["split_bill", "tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "appointments", "batches", "expiry", "rooms"];
+const SERVICE = ["digital_menu", "split_bill", "tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "appointments", "batches", "expiry", "rooms"];
 const GROWTH = ["purchasing", "transfers", "delivery"];
 const ALL_MODULES = [...MODULES.map((m) => m.id), ...TOOL_IDS];
 
 export const PLANS: PlanDef[] = [
-  { code: "libre", name: "Libre", forWho: "Starting out, one seller", monthly: 0, branches: 1, devices: 1, users: 1, modules: ["barcode", "variants"], historyDays: 30 },
-  { code: "tindahan", name: "Tindahan", forWho: "Small store with 1 or 2 helpers", monthly: 19900, branches: 1, devices: 2, users: 3, modules: [...SELLING, "expenses", "reports_pro"], historyDays: null },
-  { code: "negosyo", name: "Negosyo", forWho: "Carinderia, cafe, salon with staff", monthly: 49900, branches: 1, devices: 3, users: 10, modules: [...SELLING, ...SERVICE, "expenses", "reports_pro", "staff_hr"], historyDays: null },
-  { code: "asenso", name: "Asenso", forWho: "Growing business, up to 3 branches", monthly: 99900, branches: 3, devices: 10, users: 30, modules: [...SELLING, ...SERVICE, ...GROWTH, ...TOOL_IDS], historyDays: null },
-  { code: "pro", name: "Pro", forWho: "Many branches", monthly: 199900, branches: 10, devices: 30, users: null, modules: ALL_MODULES, historyDays: null },
+  { code: "libre", name: "Libre", forWho: "Starting out, one seller",
+    bestFor: ["New sari-sari store", "Market stall with one seller", "Home and online sellers"],
+    highlights: ["Point of sale with BIR-ready receipts", "Products, barcodes and sizes", "Basic stock count", "30 days of sales history"], monthly: 0, branches: 1, devices: 1, users: 1, modules: ["barcode", "variants"], historyDays: 30 },
+  { code: "tindahan", name: "Tindahan", forWho: "Small store with 1 or 2 helpers",
+    bestFor: ["Sari-sari, minimart, grocery", "Wet market: meat, fish, gulay, rice, eggs", "Water refilling and LPG", "Laundry, repair and printing shop", "Hardware with one branch", "Ukay-ukay"],
+    highlights: ["Everything in Libre", "Palista (utang) with limits and reminders", "Today's prices, sell by kilo or peso amount, scale", "Job orders, gallon and tank deposits, quotations", "Memberships and event bookings", "Expenses and owner dashboard"], monthly: 19900, branches: 1, devices: 2, users: 3, modules: [...SELLING, "expenses", "reports_pro"], historyDays: null },
+  { code: "negosyo", name: "Negosyo", forWho: "Carinderia, cafe, salon with staff",
+    bestFor: ["Carinderia, cafe, restaurant, bar", "Fast food, kiosk, bakery", "Salon, barbershop, spa", "Gym or studio with staff", "Pharmacy and clinic", "Hotel, inn or resort (one property)"],
+    highlights: ["Everything in Tindahan", "Digital menu with QR ordering", "Tables, kitchen screen, recipes", "Appointments, rooms, batches and expiry", "Staff schedules, attendance, leave"], monthly: 49900, branches: 1, devices: 3, users: 10, modules: [...SELLING, ...SERVICE, "expenses", "reports_pro", "staff_hr"], historyDays: null },
+  { code: "asenso", name: "Asenso", forWho: "Growing business, up to 3 branches",
+    bestFor: ["Any business with 2 or 3 branches", "Construction supply with deliveries", "Grocery buying from suppliers", "Restaurants with payroll staff"],
+    highlights: ["Everything in Negosyo", "Payroll with SSS, PhilHealth, Pag-IBIG, tax", "Supplier orders, branch transfers, deliveries", "Taxes, price calculator, your own brand"], monthly: 99900, branches: 3, devices: 10, users: 30, modules: [...SELLING, ...SERVICE, ...GROWTH, ...TOOL_IDS], historyDays: null },
+  { code: "pro", name: "Pro", forWho: "Many branches",
+    bestFor: ["Chains and franchises up to 10 branches", "Restaurants on GrabFood and foodpanda"],
+    highlights: ["Everything in Asenso", "GrabFood and foodpanda order inbox", "Unlimited users", "Priority support"], monthly: 199900, branches: 10, devices: 30, users: null, modules: ALL_MODULES, historyDays: null },
 ];
 export const PLAN_BY_CODE = Object.fromEntries(PLANS.map((p) => [p.code, p])) as Record<Exclude<PlanCode, "custom">, PlanDef>;
 export const PAID_ORDER: PlanCode[] = ["libre", "tindahan", "negosyo", "asenso", "pro"];

@@ -32,6 +32,7 @@ import { registerCodesAndJobs } from "./routes/codes-jobs.js";
 import { registerDepositsAndMembers } from "./routes/deposits-members.js";
 import { registerQuotesAndBookings } from "./routes/quotes-bookings.js";
 import { registerPacks } from "./routes/packs.js";
+import { registerMenu } from "./routes/menu.js";
 import { dailyAdminChecks, registerProviderSuite } from "./routes/provider-suite.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
@@ -60,6 +61,7 @@ registerProviderTools(router);
 registerBusinessExtras(router);
 registerCodesAndJobs(router);
 registerDepositsAndMembers(router);
+registerMenu(router);
 registerQuotesAndBookings(router);
 registerPacks(router);
 registerPlanRoutes(router);

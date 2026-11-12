@@ -4,7 +4,7 @@
  *
  * A code looks like AP-JO-000123-K7F2Q9XM:
  *   AP      marks it as ours, so the POS Scan button knows what it is
- *   JO      the kind (job order, deposit, membership, quotation, booking)
+ *   JO      the kind (job order, deposit, membership, quotation, booking, menu order)
  *   000123  the number staff and customers read out ("JO-000123")
  *   K7F2..  8 random characters, so a code cannot be guessed or made up
  *
@@ -18,6 +18,7 @@ export const CODE_KINDS = {
   MB: "membership",
   QT: "quotation",
   BK: "booking",
+  OR: "menu_order",
 } as const;
 export type CodePrefix = keyof typeof CODE_KINDS;
 export type CodeKind = (typeof CODE_KINDS)[CodePrefix];

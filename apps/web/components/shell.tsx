@@ -26,6 +26,7 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/pos", label: "Web POS", any: ["pos.sell"] },
       { href: "/sales", label: "Sales", any: ["sales.view.all", "sales.view.branch", "sales.view.own"] },
+      { href: "/menu-orders", label: "Menu orders", any: ["pos.sell"], module: ["digital_menu"] },
       { href: "/tables", label: "Tables", any: ["tables.serve"], module: ["tables"] },
       { href: "/kitchen", label: "Kitchen screen", any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
       { href: "/job-orders", label: "Job orders", any: ["pos.sell"], module: ["job_orders"] },
@@ -46,6 +47,7 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
     group: "Stock",
     items: [
       { href: "/products", label: "Products", any: ["products.manage"] },
+      { href: "/menu-qr", label: "Digital menu QR", any: ["products.manage"], module: ["digital_menu"] },
       { href: "/prices", label: "Today's prices", any: ["products.manage"], module: ["daily_prices"] },
       { href: "/inventory", label: "Inventory", any: ["inventory.view"] },
       { href: "/batches", label: "Batches & expiry", any: ["inventory.view"], module: ["batches", "expiry"] },

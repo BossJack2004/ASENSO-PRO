@@ -13,6 +13,7 @@ const OPEN: Record<string, (id: string) => string> = {
   membership: (id) => `/members?open=${id}`,
   quotation: (id) => `/quotations?open=${id}`,
   booking: (id) => `/events?open=${id}`,
+  menu_order: (id) => `/pos?menuOrder=${id}`,
 };
 
 /**
@@ -30,6 +31,11 @@ function Scan() {
 
   const open = async (raw: string) => {
     setError(null);
+    // A typed menu order number ("123" or "OR-000123").
+    if (/^\s*(OR-?)?\d{1,6}\s*$/i.test(raw)) {
+      try { const o = await api(`/menu-orders/by-number/${encodeURIComponent(raw.trim())}`); return router.push(`/pos?menuOrder=${o.id}`); }
+      catch (e) { return setError((e as Error).message); }
+    }
     const c = parseCode(raw);
     if (!c) return setError("That is not an AsensoPro code. Product barcodes are scanned on the Sell screen.");
     try {
@@ -71,7 +77,7 @@ function Scan() {
       <PageHeader title="Scan" description="Claim stubs and other AsensoPro codes" />
       <Card>
         <form onSubmit={(e) => { e.preventDefault(); void open(text); }} className="flex gap-2">
-          <Input autoFocus placeholder="Scan or type AP-JO-000123-…" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input autoFocus placeholder="Scan a code, or type a menu order number" value={text} onChange={(e) => setText(e.target.value)} />
           <Button type="submit">Open</Button>
         </form>
         <div className="mt-3">

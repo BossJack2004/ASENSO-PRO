@@ -2,6 +2,17 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.30.0 - 2026-11-12
+
+### Added
+- Digital menu: counter and table QR codes with printable cards; a phone menu with photos, sizes and add-ons; order codes as QR, Code 128 barcode and a short number. The cashier scans or types it on the web POS or the app, the customer pays, and only then does it go to the kitchen. Unpaid orders expire in an hour, with limits per phone and per branch, and a QR can be replaced.
+- Menu orders page on the web and screen on the app.
+- Plans now say which businesses they are for (`bestFor`) and what they add, on the website, sign-up and Subscription.
+- Migration 0022. `docs/guides/digital-menu.md`. Tests: core 48, API 77.
+
+### Changed
+- Digital menu is part of Negosyo and up, and on by default for new cafes, restaurants, carinderias, fast food, kiosks, bars and resorts.
+
 ## 0.29.0 - 2026-11-12
 
 ### Added

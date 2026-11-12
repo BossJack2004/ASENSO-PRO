@@ -3,7 +3,7 @@ import { d1Bucket } from "../d1-bucket.js";
 import { badRequest, json, notFound, type Router } from "../http.js";
 import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
 
-const bucket = (ctx: Ctx) => ctx.env.MEDIA ?? ctx.env.BACKUPS ?? d1Bucket(ctx.db);
+export const bucket = (ctx: Ctx) => ctx.env.MEDIA ?? ctx.env.BACKUPS ?? d1Bucket(ctx.db);
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // the apps resize to ~800 px before upload
 const MAX_IMAGES_PER_PRODUCT = 5;

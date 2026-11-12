@@ -9,6 +9,7 @@ import 'jobs_screen.dart';
 import 'members_screen.dart';
 import 'quotes_screen.dart';
 import 'palista_screen.dart';
+import 'menu_orders_screen.dart';
 import 'events_screen.dart';
 import 'deposits_screen.dart';
 import 'my_work_screen.dart';
@@ -37,6 +38,7 @@ class _Dest {
 final _all = <_Dest>[
   _Dest('Tables', Icons.table_restaurant, 'tables.serve', (_) => const TablesScreen(), ['tables']),
   _Dest('Sell', Icons.point_of_sale, 'pos.sell', (_) => const PosScreen()),
+  _Dest('Menu orders', Icons.qr_code_2, 'pos.sell', (sell) => MenuOrdersScreen(goToSell: sell), ['digital_menu']),
   _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', (_) => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
   _Dest('Bookings', Icons.event_note_outlined, 'appointments.manage', (sell) => AppointmentsScreen(goToSell: sell), ['appointments']),
   _Dest('Job orders', Icons.local_laundry_service_outlined, 'pos.sell', (sell) => JobsScreen(goToSell: sell), ['job_orders']),

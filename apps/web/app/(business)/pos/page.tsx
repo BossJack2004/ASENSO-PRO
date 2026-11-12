@@ -45,6 +45,9 @@ function WebPos() {
   // Selling a quotation (?quote=) at its prices and discount, or an event booking's balance (?booking=).
   const quoteId = params.get("quote");
   const bookingId = params.get("booking");
+  // Digital menu order (?menuOrder=): charged here first; the kitchen gets it after payment.
+  const menuOrderId = params.get("menuOrder");
+  const [menuOrder, setMenuOrder] = useState<{ id: string; number: string; table: string | null } | null>(null);
   const [job, setJob] = useState<{ id: string; number: string; deposit: number; type?: "job_order" | "booking" } | null>(null);
   const [quoteDiscount, setQuoteDiscount] = useState(0);
   const [heldId, setHeldId] = useState<string | null>(params.get("held"));
@@ -110,6 +113,12 @@ function WebPos() {
         if (j.customer_id) setCustomerId(j.customer_id);
         setJob({ id: j.id, number: j.number, deposit: Math.max(0, j.deposit_paid - j.deposit_applied) });
         setCart(await Promise.all(j.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
+      } else if (menuOrderId) {
+        const o = await api(`/menu-orders/${menuOrderId}`);
+        if (o.state !== "pending") { toast(`${o.number} is ${o.state}. Nothing to charge.`, true); return; }
+        setMenuOrder({ id: o.id, number: o.number, table: o.table_label });
+        setChannel("dine_in");
+        setCart(await Promise.all(o.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt, variantId: l.variantId, modifiers: l.modifiers?.length ? l.modifiers : undefined, modifierTotal: (l.modifiers ?? []).reduce((s: number, m: any) => s + m.priceDelta, 0) || undefined } }; })));
       } else if (quoteId) {
         const q = await api(`/quotations/${quoteId}`);
         if (q.customer_id) setCustomerId(q.customer_id);
@@ -131,7 +140,7 @@ function WebPos() {
         setCart([{ product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt, staffId: ap.staff_id ?? undefined } }]);
       }
     })().catch((e) => toast((e as Error).message, true));
-  }, [branchId, heldId, stayId, appointmentId, jobId, membershipId, quoteId, bookingId, toast]);
+  }, [branchId, heldId, stayId, appointmentId, jobId, membershipId, quoteId, bookingId, menuOrderId, toast]);
 
   const registerBrowser = async () => {
     try {
@@ -294,6 +303,14 @@ function WebPos() {
       if (job && job.type === "booking") { await api(`/records/booking/${job.id}/close`, { body: { saleId: r.saleId } }); setJob(null); }
       else if (job) { await api(`/job-orders/${job.id}/claim`, { body: { saleId: r.saleId } }); setJob(null); }
       if (quoteId) { await api(`/records/quotation/${quoteId}/close`, { body: { saleId: r.saleId } }); setQuoteDiscount(0); }
+      if (menuOrder) {
+        await api(`/records/menu_order/${menuOrder.id}/close`, { body: { saleId: r.saleId } });
+        // Paid: now the kitchen makes it.
+        if (modules.includes("kitchen_tickets") || modules.includes("order_queue")) {
+          await api("/kitchen/tickets", { body: { branchId, sourceType: "sale", sourceId: r.saleId, tableLabel: menuOrder.table ?? undefined, channel: "dine_in", items: paying.map((c) => ({ name: c.product.name, quantity: c.line.quantity, modifiers: c.line.modifiers ?? [] })) } }).catch(() => toast("Paid, but the kitchen did not get it. Send it from the Kitchen screen.", true));
+        }
+        setMenuOrder(null);
+      }
       if (membershipId) { const m = await api(`/memberships/${membershipId}/activate`, { body: { saleId: r.saleId } }); toast(`${m.member_name}: ${m.state_label}`); }
       if (heldId && left.length === 0) await api(`/pos/held-orders/${heldId}/resume`, { method: "POST", body: {} });
       if (heldId && left.length > 0) await saveToTable(left);
@@ -322,7 +339,7 @@ function WebPos() {
       </div>
     );
 
-  const title = quoteId ? "Quotation sale" : bookingId ? "Event balance" : membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+  const title = menuOrder ? `Menu order ${menuOrder.number}${menuOrder.table ? ` · ${menuOrder.table}` : ""}` : quoteId ? "Quotation sale" : bookingId ? "Event balance" : membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">

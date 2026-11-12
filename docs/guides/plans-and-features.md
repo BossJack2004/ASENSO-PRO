@@ -43,3 +43,15 @@ Six steps: You, Business (pick a kind of business, or **I want to build my own**
 - `GET /business/features`, `PUT /business/features { on: [...] }` (owner)
 - `POST /auth/register` accepts `modules`, `tools`, `tabs`, `setup`
 - Migration `0017_plans_and_setup.sql`
+
+## Which plan fits which business
+
+The plan cards on asensopro.com, in sign-up and on Subscription show a **Best for** list. The lists live in `packages/core/src/plans.ts` (`bestFor`, `highlights`), and the website cards are generated from the same data.
+
+| Plan | Best for |
+|---|---|
+| Libre | New sari-sari store; market stall with one seller; home and online sellers |
+| Tindahan | Sari-sari, minimart, grocery; wet market (meat, fish, gulay, rice, eggs); water refilling and LPG; laundry, repair and printing; hardware with one branch; ukay-ukay |
+| Negosyo | Carinderia, cafe, restaurant, bar; fast food, kiosk, bakery; salon, barbershop, spa; gym or studio with staff; pharmacy and clinic; hotel, inn or resort (one property) |
+| Asenso | Any business with 2 or 3 branches; construction supply with deliveries; grocery buying from suppliers; restaurants with payroll staff |
+| Pro | Chains and franchises up to 10 branches; restaurants on GrabFood and foodpanda |

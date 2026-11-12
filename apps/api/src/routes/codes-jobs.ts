@@ -17,6 +17,7 @@ import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from
 import { requireModule } from "../modules-gate.js";
 import { loadDeposit, loadMembership, memberView } from "./deposits-members.js";
 import { bookingView, quoteView } from "./quotes-bookings.js";
+import { menuOrderView } from "./menu.js";
 
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -84,6 +85,14 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
     if (c.kind === "booking") {
       const bk = await first<Record<string, any>>(ctx.db, "SELECT * FROM event_bookings WHERE code = ? AND tenant_id = ?", c.code, a.tenantId);
       if (bk) return json({ kind: c.kind, id: bk.id, number: bk.number, status: bk.status, title: `${bk.number} · ${bk.title} · ${bk.event_date}`, record: bookingView(bk) });
+    }
+    if (c.kind === "menu_order") {
+      const o = await first<Record<string, any>>(ctx.db, "SELECT * FROM menu_orders WHERE code = ? AND tenant_id = ?", c.code, a.tenantId);
+      if (o) {
+        const view = menuOrderView(o);
+        const label = ({ pending: "waiting for payment", paid: "already paid", cancelled: "cancelled", expired: "expired" } as Record<string, string>)[view.state];
+        return json({ kind: c.kind, id: o.id, number: o.number, status: view.state, title: `${o.number}${o.table_label ? ` · ${o.table_label}` : ""} · ${label}`, record: view });
+      }
     }
     throw new HttpError(404, "code_not_found", "This code is not from this business, or it was mistyped.");
   });

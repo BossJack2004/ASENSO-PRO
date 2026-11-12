@@ -25,6 +25,7 @@ export const MODULES: ModuleDef[] = [
   { id: "credit", label: "Palista (credit)", description: "Suki buy now, pay later: limits, balances, payments, reminders", group: "Selling" },
   { id: "daily_prices", label: "Today's prices", description: "Change many prices each morning in one screen", group: "Selling" },
   { id: "split_bill", label: "Split bill", description: "Each guest pays their own items", group: "Selling" },
+  { id: "digital_menu", label: "Digital menu", description: "QR menu at the counter or on each table; customers order, pay at the cashier", group: "Food service", tab: "orders" },
   { id: "tables", label: "Tables", description: "Table map, open orders per table, transfers", group: "Food service", tab: "tables" },
   { id: "kitchen_tickets", label: "Kitchen screen", description: "Send orders to the kitchen with daily numbers", group: "Food service", tab: "orders" },
   { id: "order_queue", label: "Order queue", description: "Counter queue for cafes and kiosks", group: "Food service", tab: "orders" },
