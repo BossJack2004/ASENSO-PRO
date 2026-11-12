@@ -2,6 +2,27 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.21.0 - 2026-11-11
+
+Documents commit `0ebdef0` (pushed straight to main, no pull request).
+
+### Added
+- Deployment on Cloudflare: API Worker `asensopro-api` with D1 `asensopro-db`, Next.js app Worker `asensopro-app` (OpenNext), and the site on Pages `asensopro`. The site's `_worker.js` serves the landing page to visitors without a session, sends `/api/v1/*` to the API and everything else to the app, through service bindings. Current address: `asensopro.pages.dev`.
+- `apiFetch` in `apps/web/lib/session.ts`: calls the API through the `API` service binding on Cloudflare, or `API_URL` locally.
+- Migration 0014: `stored_blobs` (product photos and backups kept in D1 while R2 is off; backups up to about 1.8 MB), `demo_requests`, and version 0.1.0 rows for Windows, macOS, Android and iOS.
+- `POST /api/v1/public/demo-requests` (the website form, 120 calls a minute per IP) and `GET /api/v1/provider/demo-requests`.
+- `/downloads` page moved outside the signed-in area.
+- Flutter platform folders for Android, iOS, macOS, Windows and Linux.
+
+### Changed
+- SQL helpers accept numbered parameters (`?1`, `?2`).
+- Sign-up: website address gets `https://` added, the login link shows the real host, the last step checks name, email and password.
+
+### Notes
+- R2 is commented out in `apps/api/wrangler.toml`. Turn it on before photo and backup volume grows, since D1 has a 5 GB free limit.
+- The secrets list was removed from `wrangler.toml`; it is in `docs/deployment.md`.
+- The download rows point to `/pos` until real installers exist.
+
 ## 0.20.1 - 2026-11-11
 
 ### Documentation
