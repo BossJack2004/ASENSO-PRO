@@ -24,7 +24,13 @@ class PinScreen extends StatelessWidget {
               const SizedBox(height: 20),
               Text(app.business?.displayName ?? '', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
               const SizedBox(height: 6),
-              const Text('Enter your PIN to start', style: TextStyle(color: Color(0xB3FFFFFF))),
+              Text(
+                app.isPinLocked
+                    ? 'Too many wrong PIN attempts. Try again in ${(app.pinLockedUntil!.difference(DateTime.now().toUtc()).inMinutes + 1).clamp(1, 15)} min.'
+                    : 'Enter your PIN to start',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: app.isPinLocked ? const Color(0xFFFC5E00) : const Color(0xB3FFFFFF), fontWeight: app.isPinLocked ? FontWeight.w700 : FontWeight.w400),
+              ),
               const SizedBox(height: 28),
               PinPad(onSubmit: app.signIn, dark: true),
               const SizedBox(height: 28),

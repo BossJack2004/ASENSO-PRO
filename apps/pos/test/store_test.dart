@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:precodes_pos/app_state.dart';
 import 'package:precodes_pos/core/cart.dart';
 import 'package:precodes_pos/core/rules.dart';
 import 'package:precodes_pos/data/models.dart';
 import 'package:precodes_pos/data/store.dart';
+import 'package:precodes_pos/sync/api_client.dart';
+import 'package:precodes_pos/sync/sync_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Runs the real LocalStore against SQLite (FFI) on the test machine.
@@ -180,9 +183,59 @@ void main() {
     expect((await store.categories()).map((c) => c.name), contains('Noodles'));
   });
 
-  test('backup file validates as a Precodes database', () async {
+  test('backup file validates as a Precodes database and scrubs live cloud tokens', () async {
+    await store.setSetting('access_token', 'secret-jwt-access-token');
+    await store.setSetting('refresh_token', 'secret-refresh-token');
     final b = await store.backupTo(dir.path);
     await LocalStore.validateBackup(b.file.path);
     expect(b.sha256.length, 64);
+    final raw = await b.file.readAsBytes();
+    final asLatin = latin1.decode(raw);
+    expect(asLatin.contains('secret-jwt-access-token'), isFalse);
+    expect(asLatin.contains('secret-refresh-token'), isFalse);
+    // Live store keeps its tokens untouched.
+    expect(await store.getSetting('access_token'), 'secret-jwt-access-token');
+  });
+
+  test('offline PIN brute-force locks signIn for 15 minutes across AppState restarts', () async {
+    final api = ApiClient(store);
+    final sync = SyncService(store, api);
+    final app = AppState(store, sync);
+    await app.load();
+
+    for (var i = 0; i < 5; i++) {
+      expect(await app.signIn('9999'), isFalse);
+    }
+    expect(app.isPinLocked, isTrue);
+    // Even the real owner PIN is rejected while locked.
+    expect(await app.signIn('1234'), isFalse);
+
+    // Simulating closing and reopening the desktop/tablet app preserves the SQLite lock.
+    final restarted = AppState(store, SyncService(store, api));
+    await restarted.load();
+    expect(restarted.isPinLocked, isTrue);
+    expect(await restarted.signIn('1234'), isFalse);
+    sync.dispose();
+  });
+
+  test('ApiClient rejects cleartext http:// URLs outside localhost and prevents cashier business edits', () async {
+    final api = ApiClient(store);
+    await store.setSetting('api_url', 'http://evil-mitm.example.com');
+    await expectLater(api.baseUrl, throwsA(isA<ApiException>().having((e) => e.code, 'code', 'insecure_url')));
+
+    await store.setSetting('api_url', 'https://asensopro.pages.dev');
+    expect(await api.baseUrl, 'https://asensopro.pages.dev');
+
+    await store.setSetting('api_url', 'http://127.0.0.1:8787');
+    expect(await api.baseUrl, 'http://127.0.0.1:8787');
+
+    // Cashier cannot overwrite Business settings via AppState.updateBusiness.
+    final sync = SyncService(store, api);
+    final app = AppState(store, sync);
+    await app.load();
+    expect(await app.signIn('1111'), isTrue); // cashier
+    await app.updateBusiness(biz.copyWith(name: 'Tampered Store Name'));
+    expect((await store.business())!.name, 'Test Store');
+    sync.dispose();
   });
 }

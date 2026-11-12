@@ -155,7 +155,7 @@ Future<Staff?> requireApproval(BuildContext context, String permission, String w
     builder: (c) => AlertDialog(
       title: Text('Manager approval: $what'),
       content: PinPad(onSubmit: (pin) async {
-        final s = await app.findByPin(pin);
+        final s = await app.authenticatePin(pin);
         if (s == null || !s.can(permission)) return false;
         if (c.mounted) Navigator.pop(c, s);
         return true;

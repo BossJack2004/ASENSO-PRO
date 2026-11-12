@@ -16,6 +16,12 @@ class AppState extends ChangeNotifier {
 
   Business? business;
   Staff? staff;
+  DateTime? pinLockedUntil;
+
+  static const int maxPinAttempts = 5;
+  static const Duration pinLockDuration = Duration(minutes: 15);
+
+  bool get isPinLocked => pinLockedUntil != null && pinLockedUntil!.isAfter(DateTime.now().toUtc());
 
   // Cart
   final List<CartItem> cart = [];
@@ -52,6 +58,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     business = await store.business();
+    final until = await store.getSetting('pin_locked_until');
+    pinLockedUntil = until == null || until.isEmpty ? null : DateTime.tryParse(until);
     notifyListeners();
   }
 
@@ -66,12 +74,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateBusiness(Business b) async {
+    if (staff != null && !can('business.manage')) return;
     await store.saveBusiness(b);
     business = b;
     notifyListeners();
   }
 
-  /// Returns the staff member whose PIN matches, or null. Works offline.
+  /// Checks whether any active staff member already uses [pin] (no lockout side-effects).
   Future<Staff?> findByPin(String pin) async {
     for (final s in await store.staff()) {
       if (await verifyPin(pin, s.pinHash)) return s;
@@ -79,8 +88,39 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> signIn(String pin) async {
+  /// Verifies a staff PIN with persistent SQLite brute-force lockout (5 tries -> 15 min lock).
+  Future<Staff?> authenticatePin(String pin) async {
+    final now = DateTime.now().toUtc();
+    final rawUntil = await store.getSetting('pin_locked_until');
+    final until = rawUntil == null || rawUntil.isEmpty ? null : DateTime.tryParse(rawUntil);
+    if (until != null && until.isAfter(now)) {
+      pinLockedUntil = until;
+      notifyListeners();
+      return null;
+    }
     final s = await findByPin(pin);
+    if (s == null) {
+      final prev = int.tryParse(await store.getSetting('pin_failed_attempts') ?? '0') ?? 0;
+      final fails = prev + 1;
+      if (fails >= maxPinAttempts) {
+        final lockUntil = now.add(pinLockDuration);
+        await store.setSetting('pin_failed_attempts', '0');
+        await store.setSetting('pin_locked_until', lockUntil.toIso8601String());
+        pinLockedUntil = lockUntil;
+      } else {
+        await store.setSetting('pin_failed_attempts', '$fails');
+      }
+      notifyListeners();
+      return null;
+    }
+    await store.setSetting('pin_failed_attempts', null);
+    await store.setSetting('pin_locked_until', null);
+    pinLockedUntil = null;
+    return s;
+  }
+
+  Future<bool> signIn(String pin) async {
+    final s = await authenticatePin(pin);
     if (s == null) return false;
     staff = s;
     notifyListeners();

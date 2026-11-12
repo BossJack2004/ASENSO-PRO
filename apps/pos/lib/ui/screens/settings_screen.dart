@@ -46,6 +46,8 @@ class _BusinessTabState extends State<_BusinessTab> {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final canEdit = app.can('business.manage');
     final w = MediaQuery.sizeOf(context).width;
     return ListView(padding: EdgeInsets.symmetric(horizontal: w > 760 ? (w - 720) / 2 : 16, vertical: 16), children: [
       Panel(
@@ -60,26 +62,29 @@ class _BusinessTabState extends State<_BusinessTab> {
         ]),
       ),
       const SizedBox(height: 16),
-      TextField(controller: name, decoration: const InputDecoration(labelText: 'Business name')),
+      TextField(controller: name, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'Business name')),
       const SizedBox(height: 12),
-      TextField(controller: address, decoration: const InputDecoration(labelText: 'Address')),
+      TextField(controller: address, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'Address')),
       const SizedBox(height: 12),
-      TextField(controller: tin, decoration: const InputDecoration(labelText: 'TIN')),
+      TextField(controller: tin, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'TIN')),
       const SizedBox(height: 12),
-      TextField(controller: header, decoration: const InputDecoration(labelText: 'Receipt header message')),
+      TextField(controller: header, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'Receipt header message')),
       const SizedBox(height: 12),
-      TextField(controller: footer, decoration: const InputDecoration(labelText: 'Receipt footer message')),
+      TextField(controller: footer, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'Receipt footer message')),
       const SizedBox(height: 12),
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('Terminal code'), subtitle: Text('${b.terminalCode}. Receipt numbers start with SI-${b.terminalCode}-. Fixed once sales exist.')),
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('VAT'), subtitle: Text(b.vatRegistered ? 'VAT-registered, 12% included in prices' : 'Non-VAT')),
       const SizedBox(height: 16),
-      SizedBox(height: 54, child: FilledButton(
-        onPressed: () async {
-          await context.read<AppState>().updateBusiness(b.copyWith(name: name.text.trim(), address: address.text.trim(), tin: tin.text.trim(), receiptHeader: header.text.trim(), receiptFooter: footer.text.trim()));
-          if (context.mounted) toast(context, 'Saved');
-        },
-        child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
-      )),
+      if (canEdit)
+        SizedBox(height: 54, child: FilledButton(
+          onPressed: () async {
+            await context.read<AppState>().updateBusiness(b.copyWith(name: name.text.trim(), address: address.text.trim(), tin: tin.text.trim(), receiptHeader: header.text.trim(), receiptFooter: footer.text.trim()));
+            if (context.mounted) toast(context, 'Saved');
+          },
+          child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
+        ))
+      else
+        const Text('Only the business owner can change business and receipt details.', style: TextStyle(color: slate, fontSize: 13)),
     ]);
   }
 }
@@ -94,6 +99,8 @@ class _StaffTabState extends State<_StaffTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final isOwner = app.can('business.manage');
+    final canManageStaff = isOwner || app.can('shifts.approve');
     return FutureBuilder(
       future: app.store.staff(),
       builder: (_, snap) {
@@ -103,7 +110,7 @@ class _StaffTabState extends State<_StaffTab> {
             ListTile(
               title: Text(s.fullName),
               subtitle: Text('${s.role == 'custom' ? 'custom access' : s.role.replaceAll('_', ' ')}${s.serverId != null ? ' · cloud account' : ''}'),
-              trailing: s.role == 'owner' || s.id == app.staff!.id
+              trailing: !canManageStaff || s.role == 'owner' || s.id == app.staff!.id || (!isOwner && s.role == 'branch_manager')
                   ? null
                   : IconButton(
                       icon: const Icon(Icons.person_remove_outlined),
@@ -116,15 +123,18 @@ class _StaffTabState extends State<_StaffTab> {
                     ),
             ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(onPressed: () => _add(context), icon: const Icon(Icons.person_add_alt), label: const Text('Add staff')),
-          const SizedBox(height: 8),
-          const Text('Staff added here sign in on this tablet only. Staff added in the cloud dashboard appear here after sync.', style: TextStyle(fontSize: 14)),
+          if (canManageStaff) ...[
+            OutlinedButton.icon(onPressed: () => _add(context, isOwner), icon: const Icon(Icons.person_add_alt), label: const Text('Add staff')),
+            const SizedBox(height: 8),
+            const Text('Staff added here sign in on this tablet only. Staff added in the cloud dashboard appear here after sync.', style: TextStyle(fontSize: 14)),
+          ] else
+            const Text('Only the owner or manager can add or remove staff on this device.', style: TextStyle(color: slate, fontSize: 13)),
         ]);
       },
     );
   }
 
-  Future<void> _add(BuildContext context) async {
+  Future<void> _add(BuildContext context, bool isOwner) async {
     final app = context.read<AppState>();
     final name = TextEditingController();
     final pin = TextEditingController();
@@ -138,7 +148,8 @@ class _StaffTabState extends State<_StaffTab> {
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
             const SizedBox(height: 12),
             TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (4 to 6 digits)')),
-            SegmentedButton(segments: const [ButtonSegment(value: 'cashier', label: Text('Cashier')), ButtonSegment(value: 'branch_manager', label: Text('Manager'))], selected: {role}, onSelectionChanged: (s) => set(() => role = s.first)),
+            if (isOwner)
+              SegmentedButton(segments: const [ButtonSegment(value: 'cashier', label: Text('Cashier')), ButtonSegment(value: 'branch_manager', label: Text('Manager'))], selected: {role}, onSelectionChanged: (s) => set(() => role = s.first)),
           ]),
           actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add'))],
         ),
@@ -199,8 +210,15 @@ class _CloudTabState extends State<_CloudTab> {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
     final sync = context.watch<SyncService>();
     if (sync.state != SyncState.standalone) return _status(sync);
+    if (!app.can('business.manage')) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Only the business owner can connect this device to AsensoPro cloud.', style: TextStyle(color: slate)),
+      );
+    }
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('Connect to AsensoPro cloud to back up automatically, see reports from anywhere, add terminals or branches, and receive delivery orders. Everything recorded on this tablet so far is uploaded, with the same receipt numbers.'),
       const SizedBox(height: 16),
@@ -252,12 +270,13 @@ class _CloudTabState extends State<_CloudTab> {
             ),
         ],
         const SizedBox(height: 24),
-        OutlinedButton(
-          onPressed: () async {
-            if (await confirm(context, 'Disconnect from cloud?', 'This tablet keeps working on its own. Anything not yet uploaded stays here and uploads if you reconnect.')) await sync.disconnect();
-          },
-          child: const Text('Disconnect this device'),
-        ),
+        if (app.can('business.manage'))
+          OutlinedButton(
+            onPressed: () async {
+              if (await confirm(context, 'Disconnect from cloud?', 'This tablet keeps working on its own. Anything not yet uploaded stays here and uploads if you reconnect.')) await sync.disconnect();
+            },
+            child: const Text('Disconnect this device'),
+          ),
       ]),
     );
   }
@@ -274,6 +293,8 @@ class _BackupTab extends StatelessWidget {
   }
 
   Future<void> _restore(BuildContext context) async {
+    if (await requireApproval(context, 'business.manage', 'restore backup') == null) return;
+    if (!context.mounted) return;
     final app = context.read<AppState>();
     final picked = await FilePicker.platform.pickFiles();
     final path = picked?.files.single.path;
@@ -287,7 +308,7 @@ class _BackupTab extends StatelessWidget {
     if (!context.mounted) return;
     if (!await confirm(context, 'Replace all data on this device?', 'Everything on this tablet is replaced by the backup. Unsynced sales made after the backup will be lost. A copy of the current data is saved first.', action: 'Restore')) return;
     final dir = await getApplicationDocumentsDirectory();
-    await app.store.backupTo(dir.path); // safety copy of what is being replaced
+    await app.store.backupTo(dir.path, scrubTokens: false); // safety copy of what is being replaced
     final target = app.store.path;
     await app.store.close();
     await File(path).copy(target);

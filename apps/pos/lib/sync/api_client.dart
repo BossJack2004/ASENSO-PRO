@@ -22,7 +22,19 @@ class ApiClient {
   final LocalStore store;
   final http.Client _http;
 
-  Future<String?> get baseUrl => store.getSetting('api_url');
+  Future<String?> get baseUrl async {
+    final raw = await store.getSetting('api_url');
+    if (raw == null) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      throw const ApiException(400, 'invalid_url', 'server URL must start with https://');
+    }
+    const localHosts = {'localhost', '127.0.0.1', '::1', '[::1]', '10.0.2.2'};
+    if (uri.scheme == 'http' && !localHosts.contains(uri.host.toLowerCase())) {
+      throw const ApiException(400, 'insecure_url', 'server URL must use https:// outside local testing');
+    }
+    return raw;
+  }
 
   Future<dynamic> call(String method, String path, {Object? body, bool auth = true, bool retried = false}) async {
     final base = await baseUrl;

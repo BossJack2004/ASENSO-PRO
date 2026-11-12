@@ -1,0 +1,57 @@
+<#
+.SYNOPSIS
+  Builds obfuscated, symbol-stripped Ahead-of-Time (AOT) release binaries for the
+  AsensoPro POS desktop/mobile app and writes SHA-256 integrity hashes.
+
+.EXAMPLE
+  pwsh scripts/build-pos-release.ps1 -Target windows -LicensePublicJwk '{"kty":"OKP","crv":"Ed25519","x":"..."}'
+#>
+param(
+  [ValidateSet("windows", "apk", "appbundle", "macos", "linux", "ios")]
+  [string]$Target = "windows",
+  [string]$ApiUrl = "https://asensopro.pages.dev",
+  [string]$LicensePublicJwk = $env:LICENSE_PUBLIC_JWK
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$posDir = Join-Path $repoRoot "apps\pos"
+$symbolsDir = Join-Path $posDir "build\symbols\$Target"
+
+Push-Location $posDir
+try {
+  New-Item -ItemType Directory -Force -Path $symbolsDir | Out-Null
+
+  $defines = @(
+    "--dart-define=DEFAULT_API_URL=$ApiUrl"
+  )
+  if ($LicensePublicJwk) {
+    $defines += "--dart-define=LICENSE_PUBLIC_JWK=$LicensePublicJwk"
+  }
+
+  Write-Host "Building hardened AOT release ($Target) with Dart symbol obfuscation..."
+  & flutter build $Target --release --obfuscate "--split-debug-info=$symbolsDir" @defines
+  if ($LASTEXITCODE -ne 0) {
+    throw "flutter build $Target failed with exit code $LASTEXITCODE"
+  }
+
+  if ($Target -eq "windows") {
+    $releaseDir = Join-Path $posDir "build\windows\x64\runner\Release"
+    $zipPath = Join-Path $posDir "build\AsensoPro-Windows-x64.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+    Compress-Archive -Path "$releaseDir\*" -DestinationPath $zipPath
+    $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -Path "$zipPath.sha256" -Value "$hash  AsensoPro-Windows-x64.zip" -NoNewline
+    Write-Host "Packaged: $zipPath"
+    Write-Host "SHA-256 : $hash"
+  } elseif ($Target -eq "apk") {
+    $apkPath = Join-Path $posDir "build\app\outputs\flutter-apk\app-release.apk"
+    $hash = (Get-FileHash -Path $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -Path "$apkPath.sha256" -Value "$hash  app-release.apk" -NoNewline
+    Write-Host "APK     : $apkPath"
+    Write-Host "SHA-256 : $hash"
+  }
+} finally {
+  Pop-Location
+}
+

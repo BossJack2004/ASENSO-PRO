@@ -22,12 +22,14 @@ Android release builds need internet permission for cloud sync. Add to `android/
 <uses-permission android:name="android.permission.INTERNET"/>
 ```
 
-Build with the API's license public key so devices can verify license tokens offline:
+Build hardened release binaries with Ahead-of-Time (AOT) compilation, Dart symbol obfuscation (`--obfuscate --split-debug-info`), and the API's Ed25519 license public key so devices can verify license tokens offline without shipping readable source or symbols:
 
 ```bash
-flutter build apk --release --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP","crv":"Ed25519","x":"..."}'
-flutter build windows --release --dart-define=LICENSE_PUBLIC_JWK='...'
+flutter build apk --release --obfuscate --split-debug-info=build/symbols/apk --dart-define=DEFAULT_API_URL=https://asensopro.pages.dev --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP","crv":"Ed25519","x":"..."}'
+flutter build windows --release --obfuscate --split-debug-info=build/symbols/windows --dart-define=DEFAULT_API_URL=https://asensopro.pages.dev --dart-define=LICENSE_PUBLIC_JWK='...'
 ```
+
+On Windows PowerShell, `pwsh scripts/build-pos-release.ps1 -Target windows` runs the obfuscated release build, bundles the archive, and writes a `.sha256` checksum file.
 
 Without the key, the app runs on a 14-day local trial and cannot validate cloud licenses.
 

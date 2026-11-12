@@ -953,11 +953,21 @@ class LocalStore {
 
   // Backup and restore -------------------------------------------------------
 
-  /// Copies the database to [targetDir] after a checkpoint, returns the file and its SHA-256.
-  Future<({File file, String sha256})> backupTo(String targetDir) async {
+  /// Copies the database to [targetDir] after a checkpoint, scrubs live cloud
+  /// session tokens when [scrubTokens] is true, and returns the file and its SHA-256.
+  Future<({File file, String sha256})> backupTo(String targetDir, {bool scrubTokens = true}) async {
     await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
     final name = 'precodes-backup-${DateTime.now().toIso8601String().replaceAll(':', '-').substring(0, 19)}.sqlite';
     final out = await File(path).copy(p.join(targetDir, name));
+    if (scrubTokens) {
+      final copyDb = await openDatabase(out.path);
+      try {
+        await copyDb.delete('settings', where: "key IN ('access_token','refresh_token')");
+        await copyDb.execute('VACUUM');
+      } finally {
+        await copyDb.close();
+      }
+    }
     final digest = sha256HexBytes(await out.readAsBytes());
     await File('${out.path}.sha256').writeAsString(digest);
     await setSetting('last_backup_at', nowIso());
