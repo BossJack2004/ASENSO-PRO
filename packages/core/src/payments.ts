@@ -1,6 +1,7 @@
 import { assertCentavos, type Centavos } from "./money.js";
 
-export const PAYMENT_METHODS = ["cash", "gcash", "maya", "debit_card", "credit_card", "bank_transfer", "other"] as const;
+/** "credit" is utang on the palista: the customer pays later, and the sale needs a customer. */
+export const PAYMENT_METHODS = ["cash", "gcash", "maya", "debit_card", "credit_card", "bank_transfer", "credit", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 /** Methods where the cashier types a reference number from the customer's app or slip. */

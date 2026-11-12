@@ -27,6 +27,7 @@ type Templates = {
   payment_received: { name: string; business: string; plan: string; amount: string; reference: string; until: string };
   password_reset: { name: string; minutes: number };
   staff_invite: { name: string; business: string; role: string; email: string; tempPassword: string; branches: string; by: string; loginUrl: string };
+  palista_reminder: { name: string; business: string; balance: string; contact: string };
   admin_alert: { kind: string; message: string };
   support_reply: { name: string; subject: string; body: string; url: string };
   staff_password: { name: string; business: string; email: string; tempPassword: string; by: string; loginUrl: string };
@@ -64,6 +65,10 @@ function render<T extends TemplateName>(t: T, d: Templates[T], web: string): { s
         text: `Hi ${x.name}, ${x.by} made your account at ${x.business}. Role: ${x.role}. Branch: ${x.branches}. Sign in at ${x.loginUrl} (your ${x.business} login page) with ${x.email} and the temporary password ${x.tempPassword}. You will choose your own password after signing in.`,
         html: layout(`Welcome to ${esc(x.business)}`, p(`Hi ${esc(x.name)}, ${esc(x.by)} made your AsensoPro account.`) + p(`Role: <b>${esc(x.role)}</b><br>Branch: <b>${esc(x.branches)}</b>`) + p(`Email: <b>${esc(x.email)}</b><br>Temporary password: <b style="font-family:monospace;font-size:16px">${esc(x.tempPassword)}</b>`) + p(`Always sign in at your ${esc(x.business)} login page: <a href="${esc(x.loginUrl)}">${esc(x.loginUrl.replace(/^https?:\/\//, ""))}</a>. The main AsensoPro login is for owners only.`) + p("After you sign in, you will be asked to choose your own password. On My work you can see your schedule, time record, leave and payslips."), { label: "Open my login page", url: x.loginUrl }),
       };
+    }
+    case "palista_reminder": {
+      const x = d as Templates["palista_reminder"];
+      return { subject: `Balance at ${x.business}`, text: `Hi ${x.name}, a reminder from ${x.business}: your balance is ${x.balance}. ${x.contact}`, html: layout(`Your balance at ${esc(x.business)}`, p(`Hi ${esc(x.name)}, a friendly reminder: your balance is <b>${esc(x.balance)}</b>.`) + p(`Questions? Call ${esc(x.business)} at ${esc(x.contact)}.`)) };
     }
     case "admin_alert": {
       const x = d as Templates["admin_alert"];

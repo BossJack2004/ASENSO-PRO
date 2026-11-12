@@ -601,3 +601,48 @@ test("owner insights match the financial report, and the tax page adds up", asyn
   assert.equal((await call("GET", `/api/v1/tax/overview?year=${day.slice(0, 4)}`, undefined, T)).data.regime, "eight_percent");
   await call("PUT", "/api/v1/tax/settings", { regime: "graduated" }, T);
 });
+
+test("palista: utang sale, balance, payment, terms, reminder; today's prices; exports", async () => {
+  // The trial allows every feature; switch Palista on as the owner would.
+  const feats = await call("GET", "/api/v1/business/features", undefined, T);
+  const on = feats.data.items.filter((i: any) => i.on).map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "credit", "daily_prices"] }, T)).status, 200);
+  const cust = await call("POST", "/api/v1/customers", { name: "Aling Rosa", contact_number: "0917 000 1111" }, T);
+  assert.equal(cust.status, 201, JSON.stringify(cust.data));
+  const cid = cust.data.id;
+  const base = (doc: string, payments: unknown[], customerId?: string) => ({ idempotencyKey: `pal-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: milktea, unitPrice: 9500, quantity: 2 }], clientTotal: 19000, payments, ...(customerId ? { customerId } : {}) });
+  const d1n = nextDoc();
+  assert.equal((await call("POST", "/api/v1/sales", base(d1n, [{ method: "credit", amount: 19000 }]), T)).status, 400, "utang needs a customer");
+  const d2n = nextDoc();
+  const s = await call("POST", "/api/v1/sales", base(d2n, [{ method: "cash", amount: 5000 }, { method: "credit", amount: 14000 }], cid), T);
+  assert.equal(s.status, 201, JSON.stringify(s.data));
+  let pal = await call("GET", "/api/v1/palista", undefined, T);
+  assert.equal(pal.data.customers.find((c: any) => c.id === cid).credit_balance, 14000);
+  assert.equal((await call("POST", `/api/v1/palista/${cid}/payments`, { amount: 20000, method: "cash" }, T)).status, 400);
+  assert.equal((await call("POST", `/api/v1/palista/${cid}/payments`, { amount: 4000, method: "gcash" }, T)).data.balance, 10000);
+  assert.equal((await call("PUT", `/api/v1/palista/${cid}/terms`, { limit: 5000, dueDays: 15 }, T)).status, 200);
+  pal = await call("GET", "/api/v1/palista", undefined, T);
+  const row = pal.data.customers.find((c: any) => c.id === cid);
+  assert.equal(row.over_limit, true);
+  const led = await call("GET", `/api/v1/palista/${cid}`, undefined, T);
+  assert.deepEqual(led.data.entries.map((e: any) => e.kind).sort(), ["charge", "payment"]);
+  assert.match((await call("POST", `/api/v1/palista/${cid}/remind`, {}, T)).data.message, /₱100\.00/);
+
+  // Today's prices.
+  const pr = await call("PUT", "/api/v1/products/prices", { items: [{ id: milktea, price: 9900 }, { id: coffee, price: 11200 }] }, T);
+  assert.equal(pr.status, 200, JSON.stringify(pr.data));
+  assert.ok(pr.data.changed >= 1);
+  assert.equal((await call("GET", `/api/v1/products/${milktea}/price-history`, undefined, T)).data[0].new_price, 9900);
+
+  // Exports.
+  const list = await call("GET", "/api/v1/exports", undefined, T);
+  for (const ds of list.data) {
+    const res = await call("GET", `/api/v1/exports/${ds.id}?format=json&from=2026-01-01&to=2026-12-31`, undefined, T);
+    assert.equal(res.status, 200, `${ds.id}: ${JSON.stringify(res.data)}`);
+  }
+  const sales = await call("GET", "/api/v1/exports/sales?format=json&from=2026-01-01&to=2026-12-31", undefined, T);
+  assert.ok(sales.data.some((x: any) => x.receipt === d2n && x.paid_by.includes("credit")));
+  assert.equal(typeof sales.data[0].total, "string", "money in pesos");
+  const csv = await call("GET", "/api/v1/exports/palista?from=2026-01-01&to=2026-12-31", undefined, T);
+  assert.equal(csv.status, 200);
+});

@@ -73,6 +73,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     'credit_card': Icons.credit_card,
     'bank_transfer': Icons.account_balance_outlined,
     'qr_ph': Icons.qr_code_2,
+    'credit': Icons.menu_book_outlined,
   };
 
   @override
@@ -111,7 +112,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 final cols = c.maxWidth > 480 ? 4 : 3;
                 final w = (c.maxWidth - (cols - 1) * 8) / cols;
                 return Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final m in paymentMethods.where((m) => m != 'other'))
+                  for (final m in paymentMethods.where((m) => m != 'other' && (m != 'credit' || (context.read<AppState>().business?.has('credit') ?? false))))
                     SizedBox(
                       width: w,
                       height: 74,
@@ -121,6 +122,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
                           onTap: () => setState(() {
+                            if (m == 'credit' && context.read<AppState>().customer == null) {
+                              toast(context, 'Pick the customer first (Customer on the sell screen), so the utang goes to their palista.', error: true);
+                              return;
+                            }
                             method = m;
                             if (m != 'cash' && (parsePesos(amount.text) ?? 0) > remaining) amount.text = (remaining / 100).toStringAsFixed(2);
                           }),

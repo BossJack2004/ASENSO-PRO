@@ -33,3 +33,9 @@ test("prorating and plan hints", () => {
   assert.equal(firstPlanWith("payroll")!.code, "asenso");
   assert.equal(firstPlanWith("tables")!.code, "negosyo");
 });
+
+test("selling by amount: ₱100 of pork at ₱380/kg is 0.263 kg", async () => {
+  const { quantityForAmount, isMeasured } = await import("../src/money.ts");
+  assert.equal(quantityForAmount(10000, 38000), 0.263);
+  assert.ok(isMeasured("kg") && !isMeasured("pc"));
+});

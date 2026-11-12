@@ -33,12 +33,14 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/orders", label: "Delivery orders", any: ["integrations.orders"] },
       { href: "/shifts", label: "Shifts", any: ["shifts.approve"] },
       { href: "/customers", label: "Customers", any: ["customers.manage"] },
+      { href: "/palista", label: "Palista", any: ["customers.manage"], module: ["credit"] },
     ],
   },
   {
     group: "Stock",
     items: [
       { href: "/products", label: "Products", any: ["products.manage"] },
+      { href: "/prices", label: "Today's prices", any: ["products.manage"], module: ["daily_prices"] },
       { href: "/inventory", label: "Inventory", any: ["inventory.view"] },
       { href: "/batches", label: "Batches & expiry", any: ["inventory.view"], module: ["batches", "expiry"] },
       { href: "/purchases", label: "Suppliers & purchases", any: ["purchases.manage", "suppliers.manage"] },
@@ -48,6 +50,7 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
     group: "Money",
     items: [
       { href: "/reports", label: "Reports", any: ["reports.branch"] },
+      { href: "/exports", label: "Download data", any: ["reports.branch", "products.view", "inventory.view", "customers.manage", "people.manage", "payroll.manage"] },
       { href: "/readings", label: "X / Z readings", any: ["readings.x"] },
       { href: "/expenses", label: "Expenses", any: ["expenses.manage"], module: ["expenses"] },
       { href: "/tax", label: "Taxes", any: ["reports.financial"], module: ["taxes"] },

@@ -325,6 +325,14 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
   if (shiftId && cashIn > 0) {
     s.push(stmt(ctx.db, "INSERT INTO cash_movements (id, tenant_id, shift_id, type, amount, reference_id, user_id, created_at) VALUES (?,?,?, 'cash_sale', ?,?,?,?)", uuid(), a.tenantId, shiftId, cashIn, saleId, a.userId, localCreatedAt));
   }
+  // Utang: the unpaid part goes to the customer's palista. Limits are checked at the counter, not here,
+  // so a sale made offline is never lost; the owner sees anyone over their limit on the Palista page.
+  const onCredit = pay.applied.filter((p) => p.method === "credit").reduce((x, p) => x + p.amount, 0);
+  if (onCredit > 0) {
+    if (!customerId) throw new HttpError(400, "credit_needs_customer", "a palista sale needs a customer");
+    s.push(stmt(ctx.db, "INSERT INTO customer_ledger (id, tenant_id, customer_id, branch_id, kind, amount, sale_id, method, note, recorded_by, created_at) VALUES (?,?,?,?, 'charge', ?, ?, NULL, ?, ?, ?)", uuid(), a.tenantId, customerId, branchId, onCredit, saleId, `Sale ${docNumber}`, a.userId, localCreatedAt));
+    s.push(stmt(ctx.db, "UPDATE customers SET credit_balance = credit_balance + ?, updated_at = ? WHERE id = ? AND tenant_id = ?", onCredit, now, customerId, a.tenantId));
+  }
   if (customerId) s.push(stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, sale_id, amount, created_at) VALUES (?,?,?,?,?,?)", uuid(), a.tenantId, customerId, saleId, totals.total, now));
 
   // Inventory: recipes and ingredient-linked modifiers deduct ingredients.

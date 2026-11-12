@@ -8,7 +8,7 @@ export type BaseBusinessType = "grocery" | "cafe" | "restaurant" | "retail" | "f
 export interface Industry {
   id: string;
   label: string;
-  group: "Stores" | "Food and drinks" | "Services" | "Health" | "Stay" | "Other";
+  group: "Markets" | "Stores" | "Food and drinks" | "Services" | "Health" | "Stay" | "Other";
   base: BaseBusinessType;
   modules: string[];
   /** One line shown under the choice at sign-up. */
@@ -18,14 +18,22 @@ export interface Industry {
 }
 
 export const INDUSTRIES: Industry[] = [
-  { id: "grocery", label: "Grocery, sari-sari or minimart", group: "Stores", base: "grocery", modules: ["barcode", "bulk_pricing", "purchasing"], note: "Barcodes, stock alerts, quick checkout", units: ["pc", "pack", "kg", "box"] },
+  { id: "wet_market_meat", label: "Meat stall (pork, chicken, beef)", group: "Markets", base: "grocery", modules: ["credit", "bulk_pricing", "daily_prices"], note: "Sell by the kilo, today's prices, suki on credit", units: ["kg", "g", "pc", "tray"] },
+  { id: "wet_market_fish", label: "Fish and seafood stall", group: "Markets", base: "grocery", modules: ["credit", "bulk_pricing", "daily_prices"], note: "Kilo prices that change each morning, suki on credit", units: ["kg", "g", "pc", "tray", "tub"] },
+  { id: "wet_market_produce", label: "Vegetables and fruits stall", group: "Markets", base: "grocery", modules: ["credit", "bulk_pricing", "daily_prices"], note: "Kilo, bundle or piece; wholesale to carinderias", units: ["kg", "bundle", "pc", "tali", "sack"] },
+  { id: "rice_dealer", label: "Bigasan, rice and grains", group: "Markets", base: "grocery", modules: ["credit", "bulk_pricing", "purchasing", "daily_prices", "delivery"], note: "Kilo, ganta or sack; supplier orders; deliveries", units: ["kg", "sack", "ganta", "cup"] },
+  { id: "eggs_poultry", label: "Eggs and poultry supply", group: "Markets", base: "grocery", modules: ["credit", "bulk_pricing", "daily_prices", "delivery"], note: "Trays by size, daily prices, delivery to stores", units: ["tray", "dozen", "pc", "kg"] },
+  { id: "market_dry_goods", label: "Dry goods and grocery stall", group: "Markets", base: "grocery", modules: ["credit", "barcode", "bulk_pricing", "purchasing"], note: "Retail and wholesale, suki on credit", units: ["pc", "pack", "box", "kg", "dozen"] },
+  { id: "grocery", label: "Grocery, sari-sari or minimart", group: "Stores", base: "grocery", modules: ["barcode", "bulk_pricing", "purchasing", "credit"], note: "Barcodes, stock alerts, quick checkout, palista", units: ["pc", "pack", "kg", "box"] },
   { id: "retail", label: "Retail shop or boutique", group: "Stores", base: "retail", modules: ["barcode", "variants", "transfers"], note: "Sizes and colors, stock per branch", units: ["pc", "pair", "set"] },
-  { id: "construction_supply", label: "Hardware and construction supply", group: "Stores", base: "retail", modules: ["barcode", "bulk_pricing", "purchasing", "transfers", "delivery"], note: "Sell by piece, bag, meter or kilo; supplier orders; deliveries", units: ["pc", "bag", "m", "kg", "ft", "sheet", "box", "liter", "cu.m"] },
+  { id: "construction_supply", label: "Hardware and construction supply", group: "Stores", base: "retail", modules: ["barcode", "bulk_pricing", "purchasing", "transfers", "delivery", "credit"], note: "Sell by piece, bag, meter or kilo; supplier orders; deliveries", units: ["pc", "bag", "m", "kg", "ft", "sheet", "box", "liter", "cu.m"] },
   { id: "auto_parts", label: "Auto parts and motor shop", group: "Stores", base: "retail", modules: ["barcode", "purchasing", "variants"], note: "Part numbers, labor as a service, supplier orders", units: ["pc", "set", "liter"] },
   { id: "electronics", label: "Gadgets, phones and electronics", group: "Stores", base: "retail", modules: ["barcode", "variants", "transfers"], note: "Models and colors, stock per branch", units: ["pc", "set"] },
   { id: "agrivet", label: "Agrivet, feeds and farm supply", group: "Stores", base: "retail", modules: ["barcode", "bulk_pricing", "purchasing", "batches", "expiry"], note: "Sacks and kilos, batches with expiry", units: ["sack", "kg", "pc", "bottle"] },
   { id: "school_supplies", label: "School supplies and printing", group: "Stores", base: "retail", modules: ["barcode", "variants"], note: "Supplies plus printing and photocopy as services", units: ["pc", "ream", "page", "set"] },
-  { id: "water_refilling", label: "Water refilling station", group: "Stores", base: "retail", modules: ["delivery"], note: "Gallons, refills and deliveries", units: ["gallon", "container", "liter"] },
+  { id: "lpg_dealer", label: "LPG and gas dealer", group: "Stores", base: "retail", modules: ["credit", "delivery", "purchasing"], note: "Tank refills and swaps, deliveries, empty tanks on loan", units: ["tank", "pc"] },
+  { id: "ukay_ukay", label: "Ukay-ukay and thrift", group: "Stores", base: "retail", modules: ["variants", "daily_prices"], note: "Bale costs, piece prices, quick markdowns", units: ["pc", "bale", "kg"] },
+  { id: "water_refilling", label: "Water refilling station", group: "Stores", base: "retail", modules: ["delivery", "credit"], note: "Gallons, refills and deliveries", units: ["gallon", "container", "liter"] },
   { id: "cafe", label: "Cafe, coffee or milk tea", group: "Food and drinks", base: "cafe", modules: ["variants", "modifiers", "recipes", "order_queue", "kitchen_tickets"], note: "Add-ons, pickup numbers, kitchen tickets", units: ["cup", "pc"] },
   { id: "restaurant", label: "Restaurant", group: "Food and drinks", base: "restaurant", modules: ["tables", "kitchen_tickets", "modifiers", "split_bill"], note: "Tables, kitchen screen, split bills", units: ["order", "pc", "plate"] },
   { id: "carinderia", label: "Carinderia or canteen", group: "Food and drinks", base: "restaurant", modules: ["kitchen_tickets", "order_queue"], note: "Fast ordering, order numbers", units: ["order", "cup", "pc"] },
@@ -33,10 +41,12 @@ export const INDUSTRIES: Industry[] = [
   { id: "food_kiosk", label: "Food cart or kiosk", group: "Food and drinks", base: "fast_food", modules: ["modifiers", "order_queue"], note: "One counter, quick orders", units: ["order", "cup", "pc"] },
   { id: "bakery", label: "Bakery or pastry shop", group: "Food and drinks", base: "cafe", modules: ["variants", "recipes", "barcode"], note: "Recipes, daily batches, wholesale prices", units: ["pc", "box", "dozen"] },
   { id: "bar", label: "Bar or grill", group: "Food and drinks", base: "restaurant", modules: ["tables", "kitchen_tickets", "split_bill"], note: "Tabs per table, split bills", units: ["bottle", "glass", "bucket", "order"] },
+  { id: "catering", label: "Catering and food packs", group: "Food and drinks", base: "restaurant", modules: ["recipes", "appointments", "credit"], note: "Event bookings with deposits, packs per head, recipes", units: ["pax", "pack", "tray", "event"] },
   { id: "salon", label: "Salon or barbershop", group: "Services", base: "salon", modules: ["appointments"], note: "Appointments and staff commissions", units: ["service", "pc"] },
   { id: "spa", label: "Spa, massage or wellness", group: "Services", base: "salon", modules: ["appointments"], note: "Bookings by therapist and room", units: ["session", "service"] },
   { id: "laundry", label: "Laundry shop", group: "Services", base: "other", modules: ["appointments"], note: "Loads and kilos, pick-up dates", units: ["load", "kg", "pc"] },
   { id: "repair_shop", label: "Repair and service shop", group: "Services", base: "other", modules: ["appointments"], note: "Job orders, parts and labor", units: ["job", "pc", "hour"] },
+  { id: "gym", label: "Gym, fitness or dance studio", group: "Services", base: "salon", modules: ["appointments", "credit"], note: "Day passes, monthly members, classes", units: ["session", "month", "pc"] },
   { id: "pharmacy", label: "Pharmacy or drugstore", group: "Health", base: "pharmacy", modules: ["batches", "expiry"], note: "Batches, expiry dates, Rx capture", units: ["pc", "box", "bottle", "strip"] },
   { id: "clinic", label: "Clinic, dental or vet", group: "Health", base: "salon", modules: ["appointments", "batches", "expiry"], note: "Appointments, medicines with expiry", units: ["consultation", "service", "pc"] },
   { id: "hotel", label: "Hotel or inn", group: "Stay", base: "hotel", modules: ["rooms"], note: "Rooms, check-in, folio", units: ["night", "pc"] },
