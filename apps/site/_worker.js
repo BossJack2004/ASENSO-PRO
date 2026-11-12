@@ -36,7 +36,7 @@ const EDGE_MAX_KEYS = 8192;
 
 function edgeRateLimited(ip, pathname, method) {
   // Static assets are served from Cloudflare's edge cache and do not hit Workers/D1.
-  if (pathname.startsWith("/assets/") || pathname.startsWith("/_next/static/")) return false;
+  if (pathname.startsWith("/assets/") || pathname.startsWith("/_next/static/")) return { limited: false, firstHit: false, limit: 0 };
   let tier = "app";
   let limit = 300;
   if (method === "POST" && (/^\/api\/auth\/(register|password\/)/.test(pathname) || /^\/api\/v1\/auth\/(register|provider-bootstrap|password\/)/.test(pathname) || /^\/api\/v1\/public\/demo-requests\/?$/.test(pathname))) {
@@ -51,7 +51,7 @@ function edgeRateLimited(ip, pathname, method) {
   const cur = EDGE_BUCKETS.get(key);
   if (cur && cur.win === win) {
     cur.n += 1;
-    return cur.n > limit;
+    return { limited: cur.n > limit, firstHit: cur.n === limit + 1, limit };
   }
   if (EDGE_BUCKETS.size >= EDGE_MAX_KEYS) {
     for (const [k, v] of EDGE_BUCKETS) {
@@ -60,12 +60,36 @@ function edgeRateLimited(ip, pathname, method) {
     }
   }
   EDGE_BUCKETS.set(key, { win, n: 1 });
-  return false;
+  return { limited: false, firstHit: false, limit };
+}
+
+function reportEdgeThreat(env, ctx, payload) {
+  if (!env?.API?.fetch) return;
+  const p = env.API.fetch(
+    new Request("https://api.internal/api/v1/internal/security-event", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": payload.ip || "unknown" },
+      body: JSON.stringify(payload),
+    }),
+  ).catch(() => undefined);
+  if (ctx?.waitUntil) ctx.waitUntil(p);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const ip = (request.headers.get("cf-connecting-ip") || "unknown").trim();
     if (request.url.length > 4096) {
+      const rl = edgeRateLimited(ip, "/oversized-uri", request.method);
+      if (!rl.limited) {
+        reportEdgeThreat(env, ctx, {
+          kind: "uri_oversized",
+          severity: "medium",
+          ip,
+          method: request.method,
+          path: request.url.slice(0, 120),
+          summary: `Edge blocked oversized URL (${request.url.length} chars)`,
+        });
+      }
       return withSecurityHeaders(
         new Response(JSON.stringify({ error: { code: "uri_too_long", message: "request URL too long" } }), {
           status: 414,
@@ -77,9 +101,29 @@ export default {
     const url = new URL(request.url);
     const { pathname, searchParams } = url;
 
+    if (pathname.startsWith("/api/v1/internal/")) {
+      return withSecurityHeaders(
+        new Response(JSON.stringify({ error: { code: "not_found", message: "route not found" } }), {
+          status: 404,
+          headers: { "content-type": "application/json; charset=utf-8" },
+        }),
+      );
+    }
+
     const contentLength = Number(request.headers.get("content-length") || "0");
     const maxBytes = pathname.startsWith("/api/auth/") || pathname.startsWith("/api/v1/auth/") ? 32 * 1024 : 6 * 1024 * 1024;
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      const rl = edgeRateLimited(ip, pathname, request.method);
+      if (!rl.limited) {
+        reportEdgeThreat(env, ctx, {
+          kind: "payload_oversized",
+          severity: "medium",
+          ip,
+          method: request.method,
+          path: pathname,
+          summary: `Edge blocked oversized request body (${Math.round(contentLength / 1024)} KB) on ${pathname}`,
+        });
+      }
       return withSecurityHeaders(
         new Response(JSON.stringify({ error: { code: "payload_too_large", message: "request body too large" } }), {
           status: 413,
@@ -88,8 +132,19 @@ export default {
       );
     }
 
-    const ip = (request.headers.get("cf-connecting-ip") || "unknown").trim();
-    if (edgeRateLimited(ip, pathname, request.method)) {
+    const rl = edgeRateLimited(ip, pathname, request.method);
+    if (rl.limited) {
+      if (rl.firstHit) {
+        reportEdgeThreat(env, ctx, {
+          kind: "rate_limit_flood",
+          severity: "high",
+          ip,
+          method: request.method,
+          path: pathname,
+          summary: `Edge shield blocked L7 flood (${rl.limit}/min cap) on ${pathname}`,
+          detail: { layer: "pages_edge", limitPerMinute: rl.limit },
+        });
+      }
       return withSecurityHeaders(
         new Response(JSON.stringify({ error: { code: "rate_limited", message: "too many requests; wait a minute" } }), {
           status: 429,

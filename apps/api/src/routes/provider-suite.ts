@@ -9,6 +9,7 @@ import { badRequest, json, notFound, readJson, unauthorized, v, type Router } fr
 import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.js";
 import { notifyAdmin, viberSend } from "../notify.js";
 import { outbound, saveSetting, setting } from "../settings.js";
+import { logSecurityEvent } from "../security-center.js";
 
 const DAY = 86_400_000;
 const today = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
@@ -209,7 +210,18 @@ export function registerProviderSuite(r: Router<Ctx>): void {
     const raw = await req.text();
     if (raw.length > 256_000) throw badRequest("webhook body too large");
     const sig = (req.headers.get("x-viber-content-signature") ?? "").toLowerCase();
-    if (!token || !sig || !timingSafeEqual(await hmacHex(token, raw), sig)) throw unauthorized("bad signature");
+    if (!token || !sig || !timingSafeEqual(await hmacHex(token, raw), sig)) {
+      await logSecurityEvent(ctx, {
+        kind: "webhook_bad_signature",
+        severity: "high",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/webhooks/viber",
+        summary: "Rejected Viber webhook with invalid or missing HMAC signature",
+        detail: { provider: "viber", tokenConfigured: Boolean(token), signaturePresent: Boolean(sig) },
+      });
+      throw unauthorized("bad signature");
+    }
     let e: { event?: string; sender?: { id?: string }; message?: { text?: string } } = {};
     try {
       e = JSON.parse(raw || "{}");

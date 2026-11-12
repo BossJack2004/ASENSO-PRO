@@ -35,6 +35,7 @@ import { registerPacks } from "./routes/packs.js";
 import { registerMenu } from "./routes/menu.js";
 import { dailyAdminChecks, registerProviderSuite } from "./routes/provider-suite.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
+import { isIpBlocked, logSecurityEvent, registerSecurityCenterRoutes } from "./security-center.js";
 
 const router = new Router<Ctx>();
 registerAuthRoutes(router);
@@ -66,6 +67,7 @@ registerQuotesAndBookings(router);
 registerPacks(router);
 registerPlanRoutes(router);
 registerProviderSuite(router);
+registerSecurityCenterRoutes(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 
@@ -104,12 +106,13 @@ function rememberBlocked(bucket: string, window: number): void {
   hotBlocked.set(bucket, window);
 }
 
-async function rateLimited(env: Env, ip: string, path: string): Promise<boolean> {
+async function rateLimited(env: Env, ip: string, path: string): Promise<{ limited: boolean; newlyBlockedLimit?: number }> {
+  if (path === "/api/v1/internal/security-event") return { limited: false };
   const rule = LIMITS.find(([re]) => re.test(path));
-  if (!rule) return false;
+  if (!rule) return { limited: false };
   const window = Math.floor(Date.now() / 60_000);
   const bucket = `${rule[0].source}|${ip}`;
-  if (hotBlocked.get(bucket) === window) return true;
+  if (hotBlocked.get(bucket) === window) return { limited: true };
   const row = await stmt(
     env.DB,
     `INSERT INTO rate_limits (bucket, count, window_start) VALUES (?, 1, ?)
@@ -120,9 +123,9 @@ async function rateLimited(env: Env, ip: string, path: string): Promise<boolean>
   ).first<{ count: number }>();
   if ((row?.count ?? 0) > rule[1]) {
     rememberBlocked(bucket, window);
-    return true;
+    return { limited: true, newlyBlockedLimit: rule[1] };
   }
-  return false;
+  return { limited: false };
 }
 
 function corsHeaders(env: Env, origin: string | null): Record<string, string> {
@@ -155,26 +158,80 @@ async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env, execCtx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+    const waitUntil = execCtx ? (p: Promise<unknown>) => execCtx.waitUntil(p) : undefined;
     if (req.url.length > 4096) {
+      await logSecurityEvent({ db: env.DB, env, ip, waitUntil }, {
+        kind: "uri_oversized",
+        severity: "medium",
+        ip,
+        method: req.method,
+        path: req.url.slice(0, 120),
+        summary: `Blocked oversized URL (${req.url.length} chars > 4096 limit)`,
+        detail: { urlLength: req.url.length },
+      });
       return json({ error: { code: "uri_too_long", message: "request URL too long" } }, 414);
     }
     const declaredLen = Number(req.headers.get("content-length") ?? "0");
     if (Number.isFinite(declaredLen) && declaredLen > 6 * 1024 * 1024) {
+      const shortPath = new URL(req.url).pathname;
+      await logSecurityEvent({ db: env.DB, env, ip, waitUntil }, {
+        kind: "payload_oversized",
+        severity: "medium",
+        ip,
+        method: req.method,
+        path: shortPath,
+        summary: `Blocked oversized request body (${Math.round(declaredLen / 1024)} KB) on ${shortPath}`,
+        detail: { contentLength: declaredLen },
+      });
       return json({ error: { code: "payload_too_large", message: "request body too large" } }, 413);
     }
     const url = new URL(req.url);
     const cors = corsHeaders(env, req.headers.get("origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
 
     let res: Response;
     try {
-      if (await rateLimited(env, ip, url.pathname)) {
-        res = json({ error: { code: "rate_limited", message: "too many requests; wait a minute" } }, 429, { "retry-after": "60" });
+      if (url.pathname !== "/api/v1/internal/security-event" && (await isIpBlocked(env.DB, ip))) {
+        await logSecurityEvent({ db: env.DB, env, ip, waitUntil }, {
+          kind: "ip_blocked_hit",
+          severity: "low",
+          ip,
+          method: req.method,
+          path: url.pathname,
+          summary: `Blocked IP ${ip} attempted ${req.method} ${url.pathname}`,
+        });
+        res = json({ error: { code: "ip_blocked", message: "access from this IP address has been blocked" } }, 403);
       } else {
-        const ctx: Ctx = { env, db: env.DB, ip, waitUntil: execCtx ? (p) => execCtx.waitUntil(p) : undefined };
-        ctx.auth = await loadAuth(req, env);
-        res = await dispatch(req, ctx);
+        const rl = await rateLimited(env, ip, url.pathname);
+        if (rl.limited) {
+          if (rl.newlyBlockedLimit !== undefined) {
+            await logSecurityEvent({ db: env.DB, env, ip, waitUntil }, {
+              kind: "rate_limit_flood",
+              severity: "high",
+              ip,
+              method: req.method,
+              path: url.pathname,
+              summary: `Rate limit triggered (${rl.newlyBlockedLimit}/min cap) on ${url.pathname}`,
+              detail: { limitPerMinute: rl.newlyBlockedLimit, path: url.pathname },
+            });
+          }
+          res = json({ error: { code: "rate_limited", message: "too many requests; wait a minute" } }, 429, { "retry-after": "60" });
+        } else {
+          const ctx: Ctx = { env, db: env.DB, ip, waitUntil };
+          ctx.auth = await loadAuth(req, env, ip, waitUntil);
+          res = await dispatch(req, ctx);
+          if (res.status === 413) {
+            await logSecurityEvent({ db: env.DB, env, ip, waitUntil }, {
+              kind: "payload_oversized",
+              severity: "medium",
+              ip,
+              method: req.method,
+              path: url.pathname,
+              summary: `Blocked oversized streamed body on ${url.pathname}`,
+            });
+          }
+        }
       }
     } catch (e) {
       res = e instanceof HttpError ? json({ error: { code: e.code, message: e.message } }, e.status) : json({ error: { code: "internal", message: "something went wrong on the server" } }, 500);

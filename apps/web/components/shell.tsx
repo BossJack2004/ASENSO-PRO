@@ -97,6 +97,7 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
     group: "",
     items: [
       { href: "/provider", label: "Overview", any: ["provider.monitoring.view"] },
+      { href: "/provider/security", label: "Security center", any: ["provider.monitoring.view"] },
       { href: "/provider/businesses", label: "Businesses", any: ["provider.businesses.view"] },
       { href: "/provider/trials", label: "Trials to follow up", any: ["provider.businesses.view"] },
       { href: "/provider/revenue", label: "Revenue", any: ["provider.licenses.manage"] },

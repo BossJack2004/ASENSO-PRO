@@ -3,6 +3,7 @@ import { all, first, stmt, uuid, nowIso } from "../db.js";
 import { badRequest, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword } from "../crypto.js";
 import { auditStmt, requireProvider, type Ctx } from "../context.js";
+import { securityOverviewCounts } from "../security-center.js";
 
 /**
  * Precodes provider administration. These routes never return sales,
@@ -51,7 +52,8 @@ export function registerProviderRoutes(r: Router<Ctx>) {
     );
     const recent = await all(ctx.db, "SELECT tenant_id, name, owner_name, business_type, industry, industry_label, website, created_at FROM businesses ORDER BY created_at DESC LIMIT 8");
     const byType = await all(ctx.db, "SELECT COALESCE(industry, business_type) AS business_type, MAX(industry_label) AS industry_label, COUNT(*) AS n FROM businesses GROUP BY COALESCE(industry, business_type) ORDER BY n DESC");
-    return json({ ...row, trials_ending: trialsEnding, recent_signups: recent, by_type: byType });
+    const sec = await securityOverviewCounts(ctx);
+    return json({ ...row, ...sec, trials_ending: trialsEnding, recent_signups: recent, by_type: byType });
   });
 
   r.get("/api/v1/provider/businesses", async (req, ctx) => {

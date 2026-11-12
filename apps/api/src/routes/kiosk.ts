@@ -11,6 +11,7 @@ import { all, first, stmt } from "../db.js";
 import { badRequest, forbidden, readJson, unauthorized, v, type Router } from "../http.js";
 import { requireTenant, type Auth, type Ctx } from "../context.js";
 import type { Dispatch } from "./sync.js";
+import { logSecurityEvent } from "../security-center.js";
 
 const MAX_PIN_FAILED = 5;
 const PIN_LOCK_MS = 15 * 60_000;
@@ -35,6 +36,19 @@ async function staffAuth(ctx: Ctx, device: Auth & { tenantId: string }, userId: 
   if (!(await verifyPassword(pin, u.pin_hash))) {
     const fails = u.failed_logins + 1;
     await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_PIN_FAILED ? 0 : fails, fails >= MAX_PIN_FAILED ? new Date(Date.now() + PIN_LOCK_MS).toISOString() : null, userId).run();
+    if (fails >= MAX_PIN_FAILED) {
+      await logSecurityEvent(ctx, {
+        kind: "pin_brute_force",
+        severity: "high",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/kiosk/me",
+        userId,
+        tenantId: device.tenantId,
+        summary: `Staff member locked for 15 minutes after ${MAX_PIN_FAILED} wrong kiosk PIN attempts`,
+        detail: { userId, deviceId: device.deviceId },
+      });
+    }
     throw unauthorized("PIN is incorrect");
   }
   if (u.failed_logins > 0 || u.locked_until) await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", userId).run();

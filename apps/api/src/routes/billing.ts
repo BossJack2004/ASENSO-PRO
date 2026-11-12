@@ -8,6 +8,7 @@ import { sendEmail, sendLater } from "../email.js";
 import { activateLicense, notifyActivated } from "./licensing.js";
 import { formatPHP, limitsFor } from "@precodes/core";
 import { applyPaidChange } from "./plans.js";
+import { logSecurityEvent } from "../security-center.js";
 
 /**
  * Online payment for plans through HitPay. The owner picks a plan, pays on
@@ -119,7 +120,18 @@ export function registerBillingRoutes(r: Router<Ctx>) {
     const raw = await req.text();
     const salt = await setting(ctx, "hitpay.salt");
     const sig = req.headers.get("hitpay-signature") ?? "";
-    if (!salt || !sig || !timingSafeEqual(await hmacHex(salt, raw), sig.toLowerCase())) throw unauthorized("signature does not match");
+    if (!salt || !sig || !timingSafeEqual(await hmacHex(salt, raw), sig.toLowerCase())) {
+      await logSecurityEvent(ctx, {
+        kind: "webhook_bad_signature",
+        severity: "high",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/billing/webhooks/hitpay",
+        summary: "Rejected HitPay payment webhook with invalid or missing HMAC signature",
+        detail: { provider: "hitpay", saltConfigured: Boolean(salt), signaturePresent: Boolean(sig) },
+      });
+      throw unauthorized("signature does not match");
+    }
     let body: { id?: string; status?: string; reference_number?: string; amount?: string | number; payments?: { id?: string; status?: string }[] };
     try {
       body = JSON.parse(raw);

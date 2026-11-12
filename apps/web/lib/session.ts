@@ -31,6 +31,30 @@ export function clientIp(req: Request): string {
   return "unknown";
 }
 
+function reportBffSecurityEvent(
+  req: Request,
+  kind: "csrf_blocked" | "payload_oversized",
+  summary: string,
+  detail?: Record<string, unknown>,
+) {
+  const ip = clientIp(req);
+  const path = new URL(req.url).pathname;
+  void apiFetch("/api/v1/internal/security-event", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    body: JSON.stringify({
+      kind,
+      severity: kind === "csrf_blocked" ? "high" : "medium",
+      ip,
+      method: req.method,
+      path,
+      summary,
+      detail,
+    }),
+    cache: "no-store",
+  }).catch(() => undefined);
+}
+
 /**
  * Blocks cross-site state-changing requests (CSRF) against cookie-authenticated
  * Next.js route handlers using Fetch Metadata (`Sec-Fetch-Site`) and `Origin` host matching.
@@ -41,10 +65,12 @@ export function verifyCsrf(req: Request): Response | null {
   const path = new URL(req.url).pathname;
   const maxBytes = path.startsWith("/api/auth/") ? 32 * 1024 : 6 * 1024 * 1024;
   if (Number.isFinite(len) && len > maxBytes) {
+    reportBffSecurityEvent(req, "payload_oversized", `BFF blocked oversized request (${Math.round(len / 1024)} KB) on ${path}`, { contentLength: len });
     return Response.json({ error: { code: "payload_too_large", message: "request body too large" } }, { status: 413 });
   }
   const fetchSite = req.headers.get("sec-fetch-site");
   if (fetchSite === "cross-site") {
+    reportBffSecurityEvent(req, "csrf_blocked", `Blocked cross-site ${req.method} request to ${path} (Sec-Fetch-Site: cross-site)`, { origin: req.headers.get("origin") });
     return Response.json({ error: { code: "csrf_blocked", message: "cross-site request blocked" } }, { status: 403 });
   }
   const origin = req.headers.get("origin");
@@ -53,9 +79,11 @@ export function verifyCsrf(req: Request): Response | null {
     try {
       const originHost = new URL(origin).host.toLowerCase();
       if (expectedHost && originHost !== expectedHost) {
+        reportBffSecurityEvent(req, "csrf_blocked", `Blocked cross-origin ${req.method} request from ${originHost} to ${path}`, { origin, expectedHost });
         return Response.json({ error: { code: "csrf_blocked", message: "origin mismatch" } }, { status: 403 });
       }
     } catch {
+      reportBffSecurityEvent(req, "csrf_blocked", `Blocked malformed Origin header on ${req.method} ${path}`, { origin });
       return Response.json({ error: { code: "csrf_blocked", message: "invalid origin" } }, { status: 403 });
     }
   }

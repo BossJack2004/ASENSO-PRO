@@ -6,6 +6,7 @@ import type { Env } from "../env.js";
 import { ledgerStatements } from "../ledger.js";
 import { connectorFor } from "./connectors.js";
 import { ConnectorNotActivatedError, type NormalizedEvent } from "./types.js";
+import { logSecurityEvent } from "../security-center.js";
 
 const MAX_JOB_ATTEMPTS = 8;
 
@@ -49,6 +50,15 @@ export async function receiveWebhook(ctx: Ctx, platform: string, environment: st
   }
   if (!valid) {
     await stmt(ctx.db, "INSERT OR IGNORE INTO integration_webhooks (id, platform, environment, event_id, signature_valid, headers, body, status, received_at) VALUES (?,?,?,?,0,?,?, 'rejected', ?)", uuid(), platform, environment, `invalid:${await sha256Hex(raw)}`, headers, raw, now).run();
+    await logSecurityEvent(ctx, {
+      kind: "webhook_bad_signature",
+      severity: "high",
+      ip: ctx.ip,
+      method: "POST",
+      path: `/api/v1/integrations/webhooks/${platform}/${environment}`,
+      summary: `Rejected ${platform} (${environment}) webhook with invalid HMAC signature`,
+      detail: { provider: platform, environment },
+    });
     return { status: 401, body: { error: "signature verification failed" } };
   }
 

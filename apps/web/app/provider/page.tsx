@@ -39,6 +39,34 @@ export default function ProviderOverview() {
             <Stat label="New sign-ups" value={d.signups_7d} note={`this week, ${d.signups_30d} in 30 days`} />
           </div>
 
+          <Card
+            title="Security & threat shield"
+            actions={<Link href="/provider/security" className="text-sm font-medium text-emerald-800 underline">Open Security center</Link>}
+            className={d.security_critical_events > 0 ? "border-red-300 bg-red-50/40" : undefined}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1 text-sm">
+                {d.security_open_events > 0 ? (
+                  <p className="font-medium text-red-800">
+                    {d.security_open_events} open security incident{d.security_open_events === 1 ? "" : "s"} ({d.security_critical_events ?? 0} high/critical) — {d.security_attacks_24h ?? 0} blocked hit{(d.security_attacks_24h ?? 0) === 1 ? "" : "s"} in the last 24 hours.
+                  </p>
+                ) : (
+                  <p className="font-medium text-emerald-800">
+                    No open attack incidents. {d.security_attacks_24h ?? 0} blocked hit{(d.security_attacks_24h ?? 0) === 1 ? "" : "s"} recorded in the last 24 hours.
+                  </p>
+                )}
+                <p className="text-xs text-stone-500">
+                  {d.security_blocked_ips ?? 0} IP address{(d.security_blocked_ips ?? 0) === 1 ? "" : "es"} on active blocklist. View detailed attack logs, posture checks, and one-click fixes in Security center.
+                </p>
+              </div>
+              <Link href="/provider/security">
+                <Button variant={d.security_critical_events > 0 ? "danger" : "secondary"}>
+                  {d.security_open_events > 0 ? "Review & fix threats" : "View security posture"}
+                </Button>
+              </Link>
+            </div>
+          </Card>
+
           <Card title="Trials to follow up this week" actions={<Link href="/provider/licenses" className="text-sm text-emerald-800 underline">Make license keys</Link>}>
             <Table
               rows={d.trials_ending}

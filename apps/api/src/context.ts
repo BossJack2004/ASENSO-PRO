@@ -1,7 +1,8 @@
 import { all, first, stmt, uuid, nowIso, type D1Database, type D1PreparedStatement } from "./db.js";
 import type { Env } from "./env.js";
-import { verifyJwt, redact } from "./crypto.js";
+import { verifyJwtDetailed, redact } from "./crypto.js";
 import { forbidden, unauthorized, notFound } from "./http.js";
+import { logSecurityEvent } from "./security-center.js";
 
 export interface Auth {
   userId: string;
@@ -24,11 +25,29 @@ export interface Ctx {
   waitUntil?: (p: Promise<unknown>) => void;
 }
 
-export async function loadAuth(req: Request, env: Env): Promise<Auth | undefined> {
+export async function loadAuth(req: Request, env: Env, ip = "unknown", waitUntil?: (p: Promise<unknown>) => void): Promise<Auth | undefined> {
   const header = req.headers.get("authorization");
   if (!header?.startsWith("Bearer ")) return undefined;
-  const claims = await verifyJwt(header.slice(7), env.JWT_SECRET);
-  if (!claims) throw unauthorized("access token is invalid or expired");
+  const verified = await verifyJwtDetailed(header.slice(7), env.JWT_SECRET);
+  if (!verified.ok) {
+    if (verified.reason !== "expired") {
+      const url = new URL(req.url);
+      await logSecurityEvent(
+        { db: env.DB, env, ip, waitUntil },
+        {
+          kind: "malformed_jwt",
+          severity: "high",
+          ip,
+          method: req.method,
+          path: url.pathname,
+          summary: `Rejected bearer token (${verified.reason.replace("_", " ")}) on ${url.pathname}`,
+          detail: { reason: verified.reason },
+        },
+      );
+    }
+    throw unauthorized("access token is invalid or expired");
+  }
+  const claims = verified.claims;
 
   // One round trip to D1 for every lookup this request needs.
   const q = [

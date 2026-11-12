@@ -78,21 +78,32 @@ export async function signJwt(claims: AccessClaims, secret: string): Promise<str
   return `${head}.${body}.${b64url(new Uint8Array(sig))}`;
 }
 
-export async function verifyJwt(token: string, secret: string): Promise<AccessClaims | null> {
+export type JwtVerifyResult =
+  | { ok: true; claims: AccessClaims }
+  | { ok: false; reason: "expired" | "invalid_alg" | "bad_signature" | "malformed" };
+
+export async function verifyJwtDetailed(token: string, secret: string): Promise<JwtVerifyResult> {
   try {
     const parts = token.split(".");
-    if (parts.length !== 3) return null;
+    if (parts.length !== 3) return { ok: false, reason: "malformed" };
     const header = JSON.parse(dec.decode(unb64url(parts[0]))) as { alg?: string };
-    if (header.alg !== "HS256") return null;
+    if (header.alg !== "HS256") return { ok: false, reason: "invalid_alg" };
     const ok = await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64url(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));
-    if (!ok) return null;
+    if (!ok) return { ok: false, reason: "bad_signature" };
     const claims = JSON.parse(dec.decode(unb64url(parts[1]))) as AccessClaims;
-    if (typeof claims.sub !== "string" || typeof claims.sid !== "string" || typeof claims.exp !== "number") return null;
-    if (claims.exp * 1000 < Date.now()) return null;
-    return claims;
+    if (typeof claims.sub !== "string" || typeof claims.sid !== "string" || typeof claims.exp !== "number") {
+      return { ok: false, reason: "malformed" };
+    }
+    if (claims.exp * 1000 < Date.now()) return { ok: false, reason: "expired" };
+    return { ok: true, claims };
   } catch {
-    return null;
+    return { ok: false, reason: "malformed" };
   }
+}
+
+export async function verifyJwt(token: string, secret: string): Promise<AccessClaims | null> {
+  const res = await verifyJwtDetailed(token, secret);
+  return res.ok ? res.claims : null;
 }
 
 export async function hmacHex(secret: string, body: string): Promise<string> {

@@ -8,6 +8,7 @@ import { newTotpSecret, verifyTotp } from "../totp.js";
 import { auditStmt, requireAuth, type Ctx } from "../context.js";
 import { checkLoginPlace, slugIfFree } from "./business-link.js";
 import { notifyAdmin } from "../notify.js";
+import { isBootstrapDisabledInDb, logSecurityEvent } from "../security-center.js";
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 86_400_000;
@@ -215,6 +216,20 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (!(await verifyPassword(password, user.password_hash))) {
       const fails = user.failed_logins + 1;
       await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
+      if (fails >= MAX_FAILED) {
+        await logSecurityEvent(ctx, {
+          kind: "brute_force_lockout",
+          severity: user.tenant_id ? "high" : "critical",
+          ip: ctx.ip,
+          method: "POST",
+          path: "/api/v1/auth/login",
+          targetEmail: email,
+          userId: user.id,
+          tenantId: user.tenant_id,
+          summary: `Account ${email} locked for 15 minutes after ${MAX_FAILED} wrong password attempts`,
+          detail: { attempts: fails, accountType: user.tenant_id ? "tenant" : "provider_admin" },
+        });
+      }
       throw unauthorized("email or password is incorrect");
     }
     if (user.status !== "active") throw unauthorized("account is disabled");
@@ -228,6 +243,20 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       if (!(await verifyTotp(await decryptSecret(ct, iv, ctx.env.CREDENTIALS_KEY), code))) {
         const fails = user.failed_logins + 1;
         await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
+        await logSecurityEvent(ctx, {
+          kind: "totp_brute_force",
+          severity: user.tenant_id ? "high" : "critical",
+          ip: ctx.ip,
+          method: "POST",
+          path: "/api/v1/auth/login",
+          targetEmail: email,
+          userId: user.id,
+          tenantId: user.tenant_id,
+          summary: fails >= MAX_FAILED
+            ? `Account ${email} locked after ${MAX_FAILED} wrong 2FA codes`
+            : `Wrong 2FA code submitted for ${email} (attempt ${fails} of ${MAX_FAILED})`,
+          detail: { attempts: fails, locked: fails >= MAX_FAILED, accountType: user.tenant_id ? "tenant" : "provider_admin" },
+        });
         throw unauthorized("authenticator code is incorrect");
       }
     } else if (!user.tenant_id) {
@@ -257,6 +286,17 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (!s || s.revoked_at || Date.parse(s.expires_at) < Date.now()) throw unauthorized("session has ended");
     if (!timingSafeEqual(await sha256Hex(secret ?? ""), s.refresh_hash)) {
       await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), sid).run();
+      await logSecurityEvent(ctx, {
+        kind: "token_reuse_attempt",
+        severity: "critical",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/auth/refresh",
+        userId: s.user_id,
+        tenantId: s.tenant_id,
+        summary: "Single-use refresh token was replayed; session immediately revoked",
+        detail: { sessionId: sid },
+      });
       throw unauthorized("refresh token was already used; please sign in again");
     }
     const u = await first<{ status: string }>(ctx.db, "SELECT status FROM users WHERE id = ?", s.user_id);
@@ -325,7 +365,9 @@ export function registerAuthRoutes(r: Router<Ctx>) {
 
   /** One-time creation of the first Precodes provider admin. Disabled unless ALLOW_PROVIDER_BOOTSTRAP=1. */
   r.post("/api/v1/auth/provider-bootstrap", async (req, ctx) => {
-    if (ctx.env.ALLOW_PROVIDER_BOOTSTRAP !== "1") throw forbidden("bootstrap is disabled");
+    if (ctx.env.ALLOW_PROVIDER_BOOTSTRAP !== "1" || (await isBootstrapDisabledInDb(ctx.db))) {
+      throw forbidden("bootstrap is disabled");
+    }
     if (await first(ctx.db, "SELECT id FROM users WHERE tenant_id IS NULL")) throw conflict("a provider admin already exists");
     const b = await readJson(req);
     const now = nowIso();

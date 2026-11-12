@@ -2,6 +2,7 @@ import { all, first, stmt, uuid, nowIso } from "../db.js";
 import { d1Bucket } from "../d1-bucket.js";
 import { badRequest, json, notFound, type Router } from "../http.js";
 import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
+import { logSecurityEvent } from "../security-center.js";
 
 export const bucket = (ctx: Ctx) => ctx.env.MEDIA ?? ctx.env.BACKUPS ?? d1Bucket(ctx.db);
 
@@ -39,7 +40,21 @@ export function registerMediaRoutes(r: Router<Ctx>) {
     if (buf.byteLength === 0) throw badRequest("empty file");
     if (buf.byteLength > MAX_IMAGE_BYTES) throw badRequest("photo is larger than 2 MB; the app should resize it first");
     const type = sniff(buf);
-    if (!type) throw badRequest("only JPEG, PNG or WebP photos are accepted");
+    if (!type) {
+      const magicHex = [...buf.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+      await logSecurityEvent(ctx, {
+        kind: "malicious_upload",
+        severity: "high",
+        ip: ctx.ip,
+        method: "POST",
+        path: `/api/v1/products/${p.id}/images`,
+        userId: a.userId,
+        tenantId: a.tenantId,
+        summary: `Rejected disguised non-image file upload (${buf.byteLength} bytes, magic: ${magicHex || "empty"})`,
+        detail: { declaredContentType: req.headers.get("content-type"), magicBytesHex: magicHex, sizeBytes: buf.byteLength },
+      });
+      throw badRequest("only JPEG, PNG or WebP photos are accepted");
+    }
     const id = new URL(req.url).searchParams.get("id") ?? uuid(); // tablets send their own id so offline-added photos keep it
     if (await first(ctx.db, "SELECT id FROM product_images WHERE id = ? AND tenant_id = ?", id, a.tenantId)) return json({ id, duplicate: true });
     const key = `tenants/${a.tenantId}/products/${p.id}/${id}`;
