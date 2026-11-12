@@ -1,3 +1,4 @@
+import { depositPaymentStmts } from "./codes-jobs.js";
 import {
   applyPayments,
   computeCart,
@@ -333,6 +334,9 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
     s.push(stmt(ctx.db, "INSERT INTO customer_ledger (id, tenant_id, customer_id, branch_id, kind, amount, sale_id, method, note, recorded_by, created_at) VALUES (?,?,?,?, 'charge', ?, ?, NULL, ?, ?, ?)", uuid(), a.tenantId, customerId, branchId, onCredit, saleId, `Sale ${docNumber}`, a.userId, localCreatedAt));
     s.push(stmt(ctx.db, "UPDATE customers SET credit_balance = credit_balance + ?, updated_at = ? WHERE id = ? AND tenant_id = ?", onCredit, now, customerId, a.tenantId));
   }
+  // Deposit taken at drop-off (job orders), counted as already paid.
+  const fromDeposit = pay.applied.filter((p) => p.method === "deposit").reduce((x, p) => x + p.amount, 0);
+  s.push(...(await depositPaymentStmts(ctx, a.tenantId, b.depositFrom as { type?: string; id?: string } | undefined, fromDeposit, saleId)));
   if (customerId) s.push(stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, sale_id, amount, created_at) VALUES (?,?,?,?,?,?)", uuid(), a.tenantId, customerId, saleId, totals.total, now));
 
   // Inventory: recipes and ingredient-linked modifiers deduct ingredients.

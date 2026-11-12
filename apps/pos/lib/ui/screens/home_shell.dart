@@ -5,6 +5,7 @@ import '../../app_state.dart';
 import '../../core/rules.dart';
 import '../../sync/sync_service.dart';
 import 'cloud_screens.dart';
+import 'jobs_screen.dart';
 import 'my_work_screen.dart';
 import 'history_screen.dart';
 import '../theme.dart';
@@ -33,6 +34,7 @@ final _all = <_Dest>[
   _Dest('Sell', Icons.point_of_sale, 'pos.sell', (_) => const PosScreen()),
   _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', (_) => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
   _Dest('Bookings', Icons.event_note_outlined, 'appointments.manage', (sell) => AppointmentsScreen(goToSell: sell), ['appointments']),
+  _Dest('Job orders', Icons.local_laundry_service_outlined, 'pos.sell', (sell) => JobsScreen(goToSell: sell), ['job_orders']),
   _Dest('Rooms', Icons.bed_outlined, 'stays.manage', (sell) => RoomsScreen(goToSell: sell), ['rooms']),
   _Dest('Sales', Icons.receipt_long, null, (_) => const HistoryScreen()),
   _Dest('Shift', Icons.payments_outlined, 'shifts.operate', (_) => const ShiftScreen()),

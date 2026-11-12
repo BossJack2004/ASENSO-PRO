@@ -1,6 +1,6 @@
 "use client";
 
-import { applyPayments, computeCart, isMeasured, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
+import { applyPayments, computeCart, isMeasured, parseCode, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
@@ -37,6 +37,9 @@ function WebPos() {
   const tableId = params.get("table");
   const stayId = params.get("stay");
   const appointmentId = params.get("appointment");
+  // Job order pick-up (?job=): its lines, and the deposit already paid at drop-off.
+  const jobId = params.get("job");
+  const [job, setJob] = useState<{ id: string; number: string; deposit: number } | null>(null);
   const [heldId, setHeldId] = useState<string | null>(params.get("held"));
   const biz = useApi("/businesses/me");
   const staffDir = useApi<any[]>(branchId ? `/staff/directory${qs({ branchId })}` : null);
@@ -95,13 +98,18 @@ function WebPos() {
         const folio = await api(`/stays/${stayId}/folio`);
         setChannel("other");
         setCart(await Promise.all(folio.lines.map(async (l: Line) => ({ line: { ...l, lineId: String(++lineSeq.current) }, product: { ...(await productInfo(l.productId)), name: l.name } }))));
+      } else if (jobId) {
+        const j = await api(`/job-orders/${jobId}`);
+        if (j.customer_id) setCustomerId(j.customer_id);
+        setJob({ id: j.id, number: j.number, deposit: Math.max(0, j.deposit_paid - j.deposit_applied) });
+        setCart(await Promise.all(j.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
       } else if (appointmentId) {
         const ap = await api(`/appointments/${appointmentId}`);
         const p = await productInfo(ap.service_id);
         setCart([{ product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt, staffId: ap.staff_id ?? undefined } }]);
       }
     })().catch((e) => toast((e as Error).message, true));
-  }, [branchId, heldId, stayId, appointmentId, toast]);
+  }, [branchId, heldId, stayId, appointmentId, jobId, toast]);
 
   const registerBrowser = async () => {
     try {
@@ -231,12 +239,14 @@ function WebPos() {
           payments,
           customerId: customerId || undefined,
           rxReference: rx.trim() || undefined,
+          depositFrom: job ? { type: "job_order", id: job.id } : undefined,
         },
       });
       const left = split ? cart.filter((c) => !split.has(c.line.lineId)) : [];
       // Close whatever this checkout was for.
       if (stayId) await api(`/stays/${stayId}/checkout`, { body: { saleId: r.saleId } });
       if (appointmentId) await api(`/appointments/${appointmentId}`, { method: "PATCH", body: { status: "done", saleId: r.saleId } });
+      if (job) { await api(`/job-orders/${job.id}/claim`, { body: { saleId: r.saleId } }); setJob(null); }
       if (heldId && left.length === 0) await api(`/pos/held-orders/${heldId}/resume`, { method: "POST", body: {} });
       if (heldId && left.length > 0) await saveToTable(left);
       setDone(r);
@@ -264,12 +274,12 @@ function WebPos() {
       </div>
     );
 
-  const title = tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+  const title = job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
       <div>
-        <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
+        <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && parseCode(q)) { e.preventDefault(); router.push(`/scan?code=${encodeURIComponent(q)}`); return; } if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
         <div className="mt-4 grid grid-cols-2 gap-3 pb-20 sm:grid-cols-3 lg:pb-0 xl:grid-cols-4">
           {products.data?.items.filter((p) => !p.is_ingredient && !String(p.sku ?? "").startsWith("ROOM-")).map((p) => (
             <button key={p.id} onClick={() => add(p)} className="rounded-2xl border border-stone-200/80 bg-white p-3 text-left shadow-[0_1px_2px_rgba(2,32,95,0.04)] transition active:scale-[0.98] hover:border-emerald-700">
@@ -330,7 +340,13 @@ function WebPos() {
           {tableId && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
           {cart.length > 1 && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
           <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>
-          <Button className="flex-1" disabled={!totals} onClick={() => { setPayOpen(true); setError(null); setAmt(totals ? (totals.total / 100).toFixed(2) : ""); }}>Charge {totals ? peso(totals.total) : ""}</Button>
+          <Button className="flex-1" disabled={!totals} onClick={() => {
+            setPayOpen(true);
+            setError(null);
+            const dep = job && totals ? Math.min(job.deposit, totals.total) : 0;
+            if (dep > 0) setPayments([{ method: "deposit", amount: dep }]);
+            setAmt(totals ? ((totals.total - dep) / 100).toFixed(2) : "");
+          }}>Charge {totals ? peso(totals.total) : ""}</Button>
         </div>
         {done && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
       </Card>
@@ -371,7 +387,7 @@ function WebPos() {
       <Modal open={payOpen} title={`Charge ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : "Complete sale"}</Button>}>
         {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "credit" || modules.includes("credit")).map((m) => <option key={m} value={m}>{m === "credit" ? "Palista (utang)" : label(m)}</option>)}</Select>
+          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "deposit" && (m !== "credit" || modules.includes("credit"))).map((m) => <option key={m} value={m}>{m === "credit" ? "Palista (utang)" : label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>
         </div>

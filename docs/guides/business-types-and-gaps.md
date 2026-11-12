@@ -73,7 +73,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 | Type | Covered | Gap |
 |---|---|---|
 | Salon, barbershop, spa | Appointments, staff per line, commissions in payroll | — |
-| Laundry, repair, printing | Services as products, palista | Job orders with claim stubs and "ready" status |
+| Laundry, repair, printing | Job orders with QR claim stubs, ready messages, deposits, public status link, palista | — |
 | Gym (new) | Monthly passes as products, palista | Memberships with expiry and check-in |
 | Clinic | Appointments | Patient records |
 
@@ -85,7 +85,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 
 ## Gaps in order of value
 
-1. Job orders and claim stubs (laundry, repair, printing, tailoring).
+1. ~~Job orders and claim stubs~~ (done in 0.26.0, see [job-orders-and-codes.md](job-orders-and-codes.md)).
 2. Container and tank deposits (water refilling, LPG).
 3. Quotations that turn into a sale (hardware, catering, printing).
 4. Memberships with expiry and check-in (gym).

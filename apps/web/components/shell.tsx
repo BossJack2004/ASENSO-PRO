@@ -28,6 +28,8 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/sales", label: "Sales", any: ["sales.view.all", "sales.view.branch", "sales.view.own"] },
       { href: "/tables", label: "Tables", any: ["tables.serve"], module: ["tables"] },
       { href: "/kitchen", label: "Kitchen screen", any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
+      { href: "/job-orders", label: "Job orders", any: ["pos.sell"], module: ["job_orders"] },
+      { href: "/scan", label: "Scan a code", any: ["pos.sell"] },
       { href: "/appointments", label: "Appointments", any: ["appointments.manage"], module: ["appointments"] },
       { href: "/rooms", label: "Rooms", any: ["stays.manage"], module: ["rooms"] },
       { href: "/orders", label: "Delivery orders", any: ["integrations.orders"] },

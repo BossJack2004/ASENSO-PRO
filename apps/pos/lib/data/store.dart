@@ -128,6 +128,9 @@ class LocalStore {
   /// Closes a hotel stay on the server after its folio sale syncs.
   Future<void> queueStayCheckout(String stayId, String saleId) => _enqueue(db, 'stay_checkout', stayId, {'saleId': saleId}, key: 'stay_checkout:$stayId');
 
+  /// Marks a job order claimed after its pick-up sale, offline-safe.
+  Future<void> queueJobClaim(String jobId, String saleId) => _enqueue(db, 'job_order_claim', jobId, {'saleId': saleId}, key: 'job_claim:$jobId');
+
   /// Marks a salon or clinic appointment done, cancelled or no-show, offline-safe.
   Future<void> queueAppointmentStatus(String id, String status) => _enqueue(db, 'appointment_status', id, {'status': status}, key: 'appointment:$id:$status');
 
@@ -518,6 +521,7 @@ class LocalStore {
     String channel = 'takeout',
     String? notes,
     String? rxReference,
+    Map<String, String>? depositFrom,
   }) async {
     if (items.any((i) => i.product.rxRequired) && (rxReference?.trim().isEmpty ?? true)) {
       throw ArgumentError('enter the prescription reference (doctor, PRC no., Rx date)');
@@ -614,6 +618,7 @@ class LocalStore {
         'payments': [for (final p in payments) p.toJson()],
         if (notes != null) 'notes': notes,
         if (rxReference != null) 'rxReference': rxReference,
+        if (depositFrom != null) 'depositFrom': depositFrom,
         '_localCashierId': cashier.id,
       }, key: key);
     });

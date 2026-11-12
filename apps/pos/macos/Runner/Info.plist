@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSCameraUsageDescription</key>
+	<string>AsensoPro uses the camera to scan claim stubs, passes and barcodes.</string>
 </dict>
 </plist>

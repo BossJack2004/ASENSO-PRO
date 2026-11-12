@@ -30,6 +30,9 @@ class AppState extends ChangeNotifier {
   String? stayId;
   String? appointmentId;
 
+  /// Set while releasing a job order: its id, number and unused deposit.
+  ({String id, String number, int deposit})? jobOrder;
+
   /// Set while serving a table: the table row and its held order id.
   Map<String, Object?>? table;
   String? tableOrderId;
@@ -141,6 +144,7 @@ class AppState extends ChangeNotifier {
     table = null;
     stayId = null;
     appointmentId = null;
+    jobOrder = null;
     tableOrderId = null;
     guests = null;
     splitLines = null;
@@ -191,8 +195,8 @@ class AppState extends ChangeNotifier {
 
   Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
     final paying = payingItems;
-    final stay = stayId, appointment = appointmentId;
-    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference);
+    final stay = stayId, appointment = appointmentId, job = jobOrder;
+    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': 'job_order', 'id': job.id});
     final left = cart.where((c) => !paying.contains(c)).toList();
     if (table != null && tableOrderId != null) {
       if (left.isEmpty) {
@@ -215,6 +219,7 @@ class AppState extends ChangeNotifier {
     // A folio or appointment charged here is closed on the server once the sale has synced.
     if (left.isEmpty && stay != null) await store.queueStayCheckout(stay, r.saleId);
     if (left.isEmpty && appointment != null) await store.queueAppointmentStatus(appointment, 'done');
+    if (left.isEmpty && job != null) await store.queueJobClaim(job.id, r.saleId);
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
     sync.run();
@@ -228,6 +233,18 @@ class AppState extends ChangeNotifier {
     clearCart();
     appointmentId = id;
     add(service);
+  }
+
+  /// Loads a job order into the cart for pick-up. Paying it uses the deposit
+  /// first and marks the job claimed once the sale syncs.
+  void startJob(Map<String, dynamic> j) {
+    clearCart();
+    jobOrder = (id: j['id'] as String, number: j['number'] as String, deposit: ((j['deposit_paid'] as num) - (j['deposit_applied'] as num)).toInt());
+    for (final l in (j['items'] as List).cast<Map<String, dynamic>>()) {
+      final p = Product(id: l['productId'] as String, name: l['name'] as String, sellingPrice: (l['unitPrice'] as num).toInt(), trackStock: false, isService: true);
+      cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
+    }
+    notifyListeners();
   }
 
   /// Loads a hotel folio (room nights and charges) into the cart at the
