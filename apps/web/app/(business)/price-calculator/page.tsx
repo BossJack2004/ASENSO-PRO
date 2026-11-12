@@ -17,26 +17,40 @@ import { Button, Card, Field, Input, PageHeader, Select, useToast } from "@/comp
 import { SERIES } from "@/components/charts";
 
 type Mode = "margin" | "markup" | "profit";
-const CHANNELS = [
+const STORE_CHANNELS = [
   { id: "store", label: "In store, cash", fee: 0 },
   { id: "wallet", label: "GCash, Maya, card", fee: 2.5 },
   { id: "delivery", label: "GrabFood, foodpanda", fee: 30 },
 ];
+const FREELANCE_CHANNELS = [
+  { id: "direct", label: "Direct bank / InstaPay", fee: 0 },
+  { id: "gateway", label: "PayPal, Wise or card", fee: 4.4 },
+  { id: "platform", label: "Upwork / Fiverr fee", fee: 10 },
+];
 
 /**
- * Works out a selling price from what an item costs and the profit wanted,
- * with VAT and platform fees, and shows how many to sell to cover fixed costs.
+ * Works out a selling price or freelance rate from direct cost and target profit,
+ * with VAT and platform/payment fees, and shows monthly break-even volume.
  */
 export default function PriceCalculatorPage() {
-  const { can } = useMe();
+  const { can, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
+  const channels = isFreelance ? FREELANCE_CHANNELS : STORE_CHANNELS;
   const toast = useToast();
   const biz = useApi<any>("/businesses/me");
   const products = useApi<any[]>(can("products.view") || can("products.manage") ? "/products" : null);
-  const [parts, setParts] = useState([{ name: "Ingredients or buying price", cost: "" }, { name: "Packaging", cost: "" }]);
+  const [parts, setParts] = useState(() =>
+    isFreelance
+      ? [{ name: "Subcontractor, hours or software cost", cost: "" }]
+      : [{ name: "Ingredients or buying price", cost: "" }, { name: "Packaging", cost: "" }],
+  );
   const [mode, setMode] = useState<Mode>("margin");
-  const [target, setTarget] = useState("40");
+  const [target, setTarget] = useState(isFreelance ? "60" : "40");
   const [vat, setVat] = useState<boolean | null>(null);
-  const [fees, setFees] = useState(CHANNELS.map((c) => String(c.fee)));
+  const [fees, setFees] = useState(() => channels.map((c) => String(c.fee)));
+  useEffect(() => {
+    setFees((isFreelance ? FREELANCE_CHANNELS : STORE_CHANNELS).map((c) => String(c.fee)));
+  }, [isFreelance]);
   const [roundTo, setRoundTo] = useState(100);
   const [fixed, setFixed] = useState("");
   const [productId, setProductId] = useState("");
@@ -49,7 +63,7 @@ export default function PriceCalculatorPage() {
 
   const cost = parts.reduce((s, p) => s + (toCentavos(p.cost) ?? 0), 0);
   const t = mode === "profit" ? toCentavos(target) ?? 0 : Number(target) || 0;
-  const results = useMemo(() => CHANNELS.map((c, i) => ({ ...c, fee: Number(fees[i]) || 0, r: priceFor({ cost, mode, target: t, vatRegistered: vatReg, feePercent: Number(fees[i]) || 0, roundTo }) })), [cost, mode, t, vatReg, fees, roundTo]);
+  const results = useMemo(() => channels.map((c, i) => ({ ...c, fee: Number(fees[i]) || 0, r: priceFor({ cost, mode, target: t, vatRegistered: vatReg, feePercent: Number(fees[i]) || 0, roundTo }) })), [channels, cost, mode, t, vatReg, fees, roundTo]);
   const main = results[0].r;
   const fixedC = toCentavos(fixed) ?? 0;
   const perMonth = main.profit > 0 && fixedC ? Math.ceil(fixedC / main.profit) : null;
@@ -76,12 +90,12 @@ export default function PriceCalculatorPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Price calculator" description="Type what one item costs you and the profit you want. The price includes VAT and delivery app commission when they apply." />
+      <PageHeader title={profile.nav.priceCalculator} description={isFreelance ? "Work out your project or retainer rate after PayPal, Wise, Upwork fees, and VAT." : "Type what one item costs you and the profit you want. The price includes VAT and delivery app commission when they apply."} />
       <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
-        <Card title="What it costs you">
+        <Card title={isFreelance ? "Direct project or service cost" : "What it costs you"}>
           <div className="space-y-3">
             {products.data && products.data.length > 0 && (
-              <Field label="Start from a product (optional)">
+              <Field label={`Start from a ${profile.terms.itemSingular.toLowerCase()} (optional)`}>
                 <Select value={productId} onChange={(e) => setProductId(e.target.value)}>
                   <option value="">None</option>
                   {products.data.filter((p) => !p.is_ingredient).map((p) => <option key={p.id} value={p.id}>{p.name} ({peso(p.selling_price)})</option>)}
@@ -125,12 +139,12 @@ export default function PriceCalculatorPage() {
         </Card>
       </div>
 
-      <Card title="Your price">
+      <Card title={isFreelance ? "Your client rate" : "Your price"}>
         <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
           <div>
-            <p className="text-sm text-slate-600">In store</p>
+            <p className="text-sm text-slate-600">{isFreelance ? "Direct bank / InstaPay" : "In store"}</p>
             <p className="text-5xl font-bold tracking-tight text-navy tabular-nums">{peso(main.price)}</p>
-            <p className="mt-1 text-sm text-slate-600">You keep <b className="text-slate-900 tabular-nums">{peso(main.profit)}</b> per item, {main.margin.toFixed(1)}% margin, {main.markup.toFixed(0)}% markup.</p>
+            <p className="mt-1 text-sm text-slate-600">You keep <b className="text-slate-900 tabular-nums">{peso(main.profit)}</b> per {profile.terms.itemSingular.toLowerCase()}, {main.margin.toFixed(1)}% margin, {main.markup.toFixed(0)}% markup.</p>
             {/* Where each peso of the price goes. */}
             <div className="mt-4 flex h-4 overflow-hidden rounded-full bg-page" role="img" aria-label={parts4.map((p) => `${p.k} ${peso(p.v)}`).join(", ")}>
               {parts4.map((p) => <div key={p.k} className="h-full transition-[width] duration-500 ease-out [&:not(:last-child)]:mr-[2px]" style={{ width: `${(p.v / Math.max(1, main.price)) * 100}%`, background: p.c }} />)}
@@ -157,14 +171,14 @@ export default function PriceCalculatorPage() {
                 </div>
               </div>
             ))}
-            <p className="text-xs text-slate-500">Delivery apps charge a commission on the menu price, so the delivery price has to be higher for the same profit.</p>
+            <p className="text-xs text-slate-500">{isFreelance ? "Gateways and freelance platforms deduct a percentage of the gross invoice, so quote higher there to keep the same net pay." : "Delivery apps charge a commission on the menu price, so the delivery price has to be higher for the same profit."}</p>
           </div>
         </div>
       </Card>
 
-      <Card title="How many to sell">
+      <Card title={isFreelance ? "Monthly target" : "How many to sell"}>
         <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr] sm:items-end">
-          <Field label="Monthly fixed costs (₱)" hint="Rent, salaries, electricity, internet"><Input inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} placeholder="0.00" /></Field>
+          <Field label="Monthly fixed costs (₱)" hint={isFreelance ? "Internet, tools, workspace, health & SSS" : "Rent, salaries, electricity, internet"}><Input inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} placeholder="0.00" /></Field>
           <div className="rounded-2xl bg-page p-4">
             {perMonth ? (
               <p className="text-sm text-slate-700">Sell <b className="text-2xl tabular-nums text-navy">{perMonth.toLocaleString("en-PH")}</b> a month, about <b className="tabular-nums text-slate-900">{Math.ceil(perMonth / 30).toLocaleString("en-PH")}</b> a day, at {peso(main.price)} to cover {peso(fixedC)}. Every one after that is profit.</p>

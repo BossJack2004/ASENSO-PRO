@@ -22,6 +22,8 @@ const NEXT: Record<string, string[]> = { booked: ["confirmed", "arrived", "cance
 /** Day view per staff member. Bookings for the same person cannot overlap. */
 export default function AppointmentsPage() {
   const { branchId, prompt } = useBranchRequired();
+  const { profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const router = useRouter();
   const toast = useToast();
   const [day, setDay] = useState(manilaToday());
@@ -33,7 +35,7 @@ export default function AppointmentsPage() {
   const [sel, setSel] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!branchId) return <div><PageHeader title="Appointments" />{prompt}</div>;
+  if (!branchId) return <div><PageHeader title={profile.nav.appointments} />{prompt}</div>;
   const svc = (services.data?.items ?? []).filter((p) => p.is_service);
 
   const book = async () => {
@@ -63,8 +65,8 @@ export default function AppointmentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Appointments" actions={<><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-40" /><Button onClick={() => (setOpen(true), setError(null))} disabled={!svc.length}>Book</Button></>} />
-      {svc.length === 0 && <p className="rounded bg-amber-50 p-2 text-sm text-amber-900">Mark products as services (Products → edit → Service) with a duration to book them.</p>}
+      <PageHeader title={profile.nav.appointments} actions={<><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-40" /><Button onClick={() => (setOpen(true), setError(null))} disabled={!svc.length}>Book</Button></>} />
+      {svc.length === 0 && <p className="rounded bg-amber-50 p-2 text-sm text-amber-900">Add a service in {profile.nav.products} with a duration to book slots here.</p>}
       <div className="overflow-x-auto">
         <div className="grid min-w-[640px] gap-3" style={{ gridTemplateColumns: `4rem repeat(${columns.length}, minmax(10rem, 1fr))` }}>
           <div />
@@ -91,13 +93,13 @@ export default function AppointmentsPage() {
         <Field label="Service"><Select value={f.serviceId} onChange={(e) => setF({ ...f, serviceId: e.target.value })}><option value="">Choose…</option>{svc.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.duration_min ?? 60} min · {peso(s.selling_price)}</option>)}</Select></Field>
         <Field label="With"><Select value={f.staffId} onChange={(e) => setF({ ...f, staffId: e.target.value })}><option value="">Anyone available</option>{staff.data?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</Select></Field>
         <Field label="Time"><Input type="time" step={900} value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
-        <Field label="Customer name"><Input value={f.customerName} onChange={(e) => setF({ ...f, customerName: e.target.value })} /></Field>
+        <Field label={`${profile.terms.customerSingular} name`}><Input value={f.customerName} onChange={(e) => setF({ ...f, customerName: e.target.value })} /></Field>
         <Field label="Phone"><Input value={f.customerPhone} onChange={(e) => setF({ ...f, customerPhone: e.target.value })} /></Field>
         <Field label="Notes"><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         <ErrorText>{error}</ErrorText>
       </Modal>
 
-      <Modal open={!!sel} title={`${sel?.customer_name ?? ""} · ${sel ? manilaHM(sel.start_at) : ""}`} onClose={() => setSel(null)} footer={<>{(NEXT[sel?.status] ?? []).map((s) => <Button key={s} variant={s === "cancelled" || s === "no_show" ? "ghost" : "secondary"} onClick={() => setStatus(s)}>{label(s)}</Button>)}{sel && !["done", "cancelled", "no_show"].includes(sel.status) && <Button onClick={checkout}>Check out</Button>}</>}>
+      <Modal open={!!sel} title={`${sel?.customer_name ?? ""} · ${sel ? manilaHM(sel.start_at) : ""}`} onClose={() => setSel(null)} footer={<>{(NEXT[sel?.status] ?? []).map((s) => <Button key={s} variant={s === "cancelled" || s === "no_show" ? "ghost" : "secondary"} onClick={() => setStatus(s)}>{label(s)}</Button>)}{sel && !["done", "cancelled", "no_show"].includes(sel.status) && <Button onClick={checkout}>{isFreelance ? "Issue invoice" : "Check out"}</Button>}</>}>
         {sel && <p className="text-sm">{sel.service_name} with {sel.staff_name ?? "anyone"} · {peso(sel.service_price)}{sel.customer_phone && ` · ${sel.customer_phone}`}{sel.notes && <><br />{sel.notes}</>}</p>}
       </Modal>
     </div>

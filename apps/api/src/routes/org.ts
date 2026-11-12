@@ -7,7 +7,7 @@
  */
 
 import { clearModuleCache } from "../modules-gate.js";
-import { isPermission, OWNER_ONLY } from "@precodes/core";
+import { isPermission, OWNER_ONLY, INDUSTRY_BY_ID } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword, verifyPassword } from "../crypto.js";
@@ -30,6 +30,15 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const before = await first(ctx.db, "SELECT * FROM businesses WHERE tenant_id = ?", a.tenantId);
     const fields: Record<string, unknown> = {};
     for (const k of ["name", "contact_number", "address", "tin", "receipt_header", "receipt_footer", "timezone", "website", "industry_label"]) if (k in b) fields[k] = v.str(b, k, { optional: true });
+    if ("industry" in b) {
+      const indId = v.str(b, "industry", { optional: true, max: 40 });
+      if (indId) {
+        const ind = INDUSTRY_BY_ID[indId];
+        if (!ind) throw badRequest("industry is not one of the listed kinds of business");
+        fields.industry = ind.id;
+        fields.business_type = ind.base;
+      }
+    }
     for (const k of ["vat_rate_bps", "sc_pwd_discount_bps", "onboarding_step"]) if (k in b) fields[k] = v.int(b, k, { min: 0, max: 10000 });
     for (const k of ["vat_registered", "sc_pwd_vat_exempt"]) if (k in b) fields[k] = v.bool(b, k) ? 1 : 0;
     if ("deployment_mode" in b) fields.deployment_mode = v.oneOf(b, "deployment_mode", ["standalone_tablet", "tablet_with_printer", "desktop", "multi_terminal", "multi_branch"] as const);

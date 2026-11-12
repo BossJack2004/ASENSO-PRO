@@ -8,6 +8,7 @@
 
 "use client";
 
+import type { CategoryProfile } from "@precodes/core";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -25,80 +26,95 @@ interface NavItem {
   any?: string[];
   /** Shown only when one of these industry modules is on. */
   module?: string[];
+  /** Optional visibility predicate for category-specific workspaces (e.g. solo freelancers). */
+  show?: boolean;
 }
 
-const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
-  { group: "", items: [{ href: "/", label: "Overview", any: ["reports.branch"] }, { href: "/me", label: "My work" }] },
-  {
-    group: "Selling",
-    items: [
-      { href: "/pos", label: "Web POS", any: ["pos.sell"] },
-      { href: "/sales", label: "Sales", any: ["sales.view.all", "sales.view.branch", "sales.view.own"] },
-      { href: "/menu-orders", label: "Menu orders", any: ["pos.sell"], module: ["digital_menu"] },
-      { href: "/tables", label: "Tables", any: ["tables.serve"], module: ["tables"] },
-      { href: "/kitchen", label: "Kitchen screen", any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
-      { href: "/job-orders", label: "Job orders", any: ["pos.sell"], module: ["job_orders"] },
-      { href: "/quotations", label: "Quotations", any: ["pos.sell"], module: ["quotations"] },
-      { href: "/events", label: "Events", any: ["pos.sell"], module: ["event_bookings"] },
-      { href: "/members", label: "Members", any: ["pos.sell"], module: ["memberships"] },
-      { href: "/deposits", label: "Container deposits", any: ["pos.sell"], module: ["container_deposits"] },
-      { href: "/scan", label: "Scan a code", any: ["pos.sell"] },
-      { href: "/appointments", label: "Appointments", any: ["appointments.manage"], module: ["appointments"] },
-      { href: "/rooms", label: "Rooms", any: ["stays.manage"], module: ["rooms"] },
-      { href: "/orders", label: "Delivery orders", any: ["integrations.orders"] },
-      { href: "/shifts", label: "Shifts", any: ["shifts.approve"] },
-      { href: "/customers", label: "Customers", any: ["customers.manage"] },
-      { href: "/palista", label: "Palista", any: ["customers.manage"], module: ["credit"] },
-    ],
-  },
-  {
-    group: "Stock",
-    items: [
-      { href: "/products", label: "Products", any: ["products.manage"] },
-      { href: "/menu-qr", label: "Digital menu QR", any: ["products.manage"], module: ["digital_menu"] },
-      { href: "/prices", label: "Today's prices", any: ["products.manage"], module: ["daily_prices"] },
-      { href: "/inventory", label: "Inventory", any: ["inventory.view"] },
-      { href: "/batches", label: "Batches & expiry", any: ["inventory.view"], module: ["batches", "expiry"] },
-      { href: "/purchases", label: "Suppliers & purchases", any: ["purchases.manage", "suppliers.manage"] },
-    ],
-  },
-  {
-    group: "Money",
-    items: [
-      { href: "/reports", label: "Reports", any: ["reports.branch"] },
-      { href: "/exports", label: "Download data", any: ["reports.branch", "products.view", "inventory.view", "customers.manage", "people.manage", "payroll.manage"] },
-      { href: "/readings", label: "X / Z readings", any: ["readings.x"] },
-      { href: "/expenses", label: "Expenses", any: ["expenses.manage"], module: ["expenses"] },
-      { href: "/tax", label: "Taxes", any: ["reports.financial"], module: ["taxes"] },
-      { href: "/price-calculator", label: "Price calculator", any: ["products.manage", "reports.financial"], module: ["price_calculator"] },
-    ],
-  },
-  {
-    group: "People",
-    items: [
-      { href: "/people", label: "Team", any: ["people.manage"], module: ["staff_hr"] },
-      { href: "/people/schedule", label: "Schedules", any: ["people.manage"], module: ["staff_hr"] },
-      { href: "/people/attendance", label: "Attendance & DTR", any: ["people.manage"], module: ["staff_hr"] },
-      { href: "/people/leave", label: "Leave & holidays", any: ["people.manage"], module: ["staff_hr"] },
-      { href: "/people/payroll", label: "Payroll", any: ["payroll.manage"], module: ["payroll"] },
-    ],
-  },
-  {
-    group: "Business",
-    items: [
-      { href: "/staff", label: "Staff & roles", any: ["employees.manage"] },
-      { href: "/branches", label: "Branches & terminals", any: ["branches.manage", "devices.manage"] },
-      { href: "/integrations", label: "GrabFood & foodpanda", any: ["integrations.manage"] },
-      { href: "/subscription", label: "Subscription", any: ["subscriptions.manage"] },
-      { href: "/features", label: "Features", any: ["business.manage"] },
-      { href: "/settings", label: "Business settings", any: ["business.manage"] },
-      { href: "/audit", label: "Audit log", any: ["audit.view"] },
-      { href: "/downloads", label: "Download center" },
-      { href: "/support", label: "Support" },
-      { href: "/account", label: "My account" },
-    ],
-  },
-];
+function buildBusinessNav(profile: CategoryProfile, modules: string[]): { group: string; items: NavItem[] }[] {
+  const n = profile.nav;
+  const isFreelance = profile.archetype === "freelance";
+  const usesStock = !isFreelance || ["barcode", "batches", "expiry", "transfers", "purchasing"].some((m) => modules.includes(m));
+  const usesPurchasing = !isFreelance || modules.includes("purchasing");
+  const usesScanner = !isFreelance || ["barcode", "job_orders", "memberships", "container_deposits"].some((m) => modules.includes(m) && (!isFreelance || m === "barcode"));
+  return [
+    {
+      group: "",
+      items: [
+        { href: "/", label: "Overview", any: ["reports.branch"] },
+        { href: "/me", label: "My work", show: !isFreelance || modules.includes("staff_hr") },
+      ],
+    },
+    {
+      group: n.sellingGroup,
+      items: [
+        { href: "/pos", label: n.pos, any: ["pos.sell"] },
+        { href: "/sales", label: n.sales, any: ["sales.view.all", "sales.view.branch", "sales.view.own"] },
+        { href: "/quotations", label: n.quotations, any: ["pos.sell"], module: ["quotations"] },
+        { href: "/job-orders", label: n.jobOrders, any: ["pos.sell"], module: ["job_orders"] },
+        { href: "/members", label: n.members, any: ["pos.sell"], module: ["memberships"] },
+        { href: "/events", label: n.events, any: ["pos.sell"], module: ["event_bookings"] },
+        { href: "/appointments", label: n.appointments, any: ["appointments.manage"], module: ["appointments"] },
+        { href: "/menu-orders", label: n.menuOrders, any: ["pos.sell"], module: ["digital_menu"] },
+        { href: "/tables", label: n.tables, any: ["tables.serve"], module: ["tables"] },
+        { href: "/kitchen", label: n.kitchen, any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
+        { href: "/deposits", label: n.deposits, any: ["pos.sell"], module: ["container_deposits"] },
+        { href: "/scan", label: "Scan a code", any: ["pos.sell"], show: usesScanner },
+        { href: "/rooms", label: n.rooms, any: ["stays.manage"], module: ["rooms"] },
+        { href: "/orders", label: "Delivery orders", any: ["integrations.orders"], module: ["delivery_platforms"] },
+        { href: "/shifts", label: "Shifts", any: ["shifts.approve"], show: profile.usesCashDrawer },
+        { href: "/customers", label: n.customers, any: ["customers.manage"] },
+        { href: "/palista", label: n.credit, any: ["customers.manage"], module: ["credit"] },
+      ],
+    },
+    {
+      group: n.catalogGroup,
+      items: [
+        { href: "/products", label: n.products, any: ["products.manage"] },
+        { href: "/menu-qr", label: n.menuQr, any: ["products.manage"], module: ["digital_menu"] },
+        { href: "/prices", label: n.dailyPrices, any: ["products.manage"], module: ["daily_prices"] },
+        { href: "/inventory", label: n.inventory, any: ["inventory.view"], show: usesStock },
+        { href: "/batches", label: n.batches, any: ["inventory.view"], module: ["batches", "expiry"] },
+        { href: "/purchases", label: n.purchases, any: ["purchases.manage", "suppliers.manage"], show: usesPurchasing },
+      ],
+    },
+    {
+      group: n.moneyGroup,
+      items: [
+        { href: "/reports", label: n.reports, any: ["reports.branch"] },
+        { href: "/exports", label: "Download data", any: ["reports.branch", "products.view", "inventory.view", "customers.manage", "people.manage", "payroll.manage"] },
+        { href: "/readings", label: "X / Z readings", any: ["readings.x"], show: profile.usesCashDrawer },
+        { href: "/expenses", label: n.expenses, any: ["expenses.manage"], module: ["expenses"] },
+        { href: "/tax", label: n.taxes, any: ["reports.financial"], module: ["taxes"] },
+        { href: "/price-calculator", label: n.priceCalculator, any: ["products.manage", "reports.financial"], module: ["price_calculator"] },
+      ],
+    },
+    {
+      group: "People",
+      items: [
+        { href: "/people", label: "Team", any: ["people.manage"], module: ["staff_hr"] },
+        { href: "/people/schedule", label: "Schedules", any: ["people.manage"], module: ["staff_hr"] },
+        { href: "/people/attendance", label: "Attendance & DTR", any: ["people.manage"], module: ["staff_hr"] },
+        { href: "/people/leave", label: "Leave & holidays", any: ["people.manage"], module: ["staff_hr"] },
+        { href: "/people/payroll", label: "Payroll", any: ["payroll.manage"], module: ["payroll"] },
+      ],
+    },
+    {
+      group: n.businessGroup,
+      items: [
+        { href: "/staff", label: n.staff, any: ["employees.manage"] },
+        { href: "/branches", label: n.branches, any: ["branches.manage", "devices.manage"] },
+        { href: "/integrations", label: "GrabFood & foodpanda", any: ["integrations.manage"], module: ["delivery_platforms"] },
+        { href: "/subscription", label: "Subscription", any: ["subscriptions.manage"] },
+        { href: "/features", label: "Features", any: ["business.manage"] },
+        { href: "/settings", label: n.settings, any: ["business.manage"] },
+        { href: "/audit", label: "Audit log", any: ["audit.view"] },
+        { href: "/downloads", label: "Download center" },
+        { href: "/support", label: "Support" },
+        { href: "/account", label: "My account" },
+      ],
+    },
+  ];
+}
 
 const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
   {
@@ -127,25 +143,37 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-/** Bottom tab bar on phones: the four pages each role opens most, then More. */
-const TABS: { href: string; label: string; icon: IconName }[] = [
-  { href: "/", label: "Home", icon: "home" },
-  { href: "/pos", label: "Sell", icon: "cart" },
-  { href: "/sales", label: "Sales", icon: "receipt" },
-  { href: "/me", label: "My work", icon: "clock" },
-  { href: "/tables", label: "Tables", icon: "table" },
-  { href: "/appointments", label: "Bookings", icon: "calendar" },
-  { href: "/rooms", label: "Rooms", icon: "bed" },
-  { href: "/products", label: "Products", icon: "box" },
-  { href: "/reports", label: "Reports", icon: "chart" },
-  { href: "/provider", label: "Home", icon: "home" },
-  { href: "/provider/businesses", label: "Businesses", icon: "store" },
-  { href: "/provider/licenses", label: "Licenses", icon: "key" },
-  { href: "/provider/support", label: "Support", icon: "chat" },
-];
+function buildMobileTabs(profile: CategoryProfile): { href: string; label: string; icon: IconName }[] {
+  const t = profile.posTabs;
+  if (profile.archetype === "freelance") {
+    return [
+      { href: "/", label: "Home", icon: "home" },
+      { href: "/pos", label: t.sell ?? "Invoice", icon: "cart" },
+      { href: "/quotations", label: t.quotes ?? "Proposals", icon: "receipt" },
+      { href: "/job-orders", label: t.jobs ?? "Projects", icon: "box" },
+      { href: "/sales", label: t.sales ?? "Invoices", icon: "receipt" },
+      { href: "/tax", label: "BIR Tax", icon: "chart" },
+    ];
+  }
+  return [
+    { href: "/", label: "Home", icon: "home" },
+    { href: "/pos", label: t.sell ?? "Sell", icon: "cart" },
+    { href: "/sales", label: t.sales ?? "Sales", icon: "receipt" },
+    { href: "/me", label: t.my_work ?? "My work", icon: "clock" },
+    { href: "/tables", label: t.tables ?? "Tables", icon: "table" },
+    { href: "/appointments", label: t.bookings ?? "Bookings", icon: "calendar" },
+    { href: "/rooms", label: t.rooms ?? "Rooms", icon: "bed" },
+    { href: "/products", label: t.products ?? "Products", icon: "box" },
+    { href: "/reports", label: t.reports ?? "Reports", icon: "chart" },
+    { href: "/provider", label: "Home", icon: "home" },
+    { href: "/provider/businesses", label: "Businesses", icon: "store" },
+    { href: "/provider/licenses", label: "Licenses", icon: "key" },
+    { href: "/provider/support", label: "Support", icon: "chat" },
+  ];
+}
 
 export function Shell({ children, area }: { children: ReactNode; area: "business" | "provider" }) {
-  const { me, branches, branchId, setBranchId, isProvider, modules, brand, businessName } = useMe();
+  const { me, branches, branchId, setBranchId, isProvider, modules, brand, businessName, profile } = useMe();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -186,11 +214,19 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
       </div>
     );
 
-  const nav = (isProvider ? PROVIDER_NAV : BUSINESS_NAV)
-    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.any || i.any.some((p) => me.permissions.includes(p))) && (!i.module || i.module.some((m) => modules.includes(m)))) }))
+  const nav = (isProvider ? PROVIDER_NAV : buildBusinessNav(profile, modules))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (i) =>
+          i.show !== false &&
+          (!i.any || i.any.some((p) => me.permissions.includes(p))) &&
+          (!i.module || i.module.some((m) => modules.includes(m))),
+      ),
+    }))
     .filter((g) => g.items.length);
   const allowed = new Set(nav.flatMap((g) => g.items.map((i) => i.href)));
-  const tabs = TABS.filter((t) => allowed.has(t.href)).slice(0, 4);
+  const tabs = buildMobileTabs(profile).filter((t) => allowed.has(t.href)).slice(0, 4);
   const hrefs = nav.flatMap((g) => g.items.map((i) => i.href));
   // The longest matching link wins, so /people/schedule does not also light up /people.
   const best = hrefs.filter((h) => path === h || (h !== "/" && h !== "/provider" && path.startsWith(h + "/"))).sort((a, b) => b.length - a.length)[0];
@@ -203,7 +239,7 @@ export function Shell({ children, area }: { children: ReactNode; area: "business
     window.location.href = "/";
   };
 
-  const role = isProvider ? "Precodes admin" : me.isOwner ? "Owner" : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
+  const role = isProvider ? "Precodes admin" : me.isOwner ? (profile.archetype === "freelance" ? "Freelancer" : "Owner") : me.permissions.includes("reports.branch") ? "Manager" : "Cashier";
   const initials = me.user.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   const whiteLabel = !isProvider && (brand.displayName || brand.logo);

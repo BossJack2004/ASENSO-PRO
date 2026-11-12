@@ -20,9 +20,10 @@ import { useRouter } from "next/navigation";
 
 /** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
 export default function Overview() {
-  const { me, branchId, branches, can, modules } = useMe();
+  const { me, branchId, branches, can, modules, profile, industryText } = useMe();
   const router = useRouter();
   const biz = useApi("/businesses/me");
+  const isFreelance = profile.archetype === "freelance";
   // Cashiers land on the sell screen; owners and managers see this overview.
   const cashierOnly = can("pos.sell") && !can("reports.branch") && !can("reports.financial");
   useEffect(() => {
@@ -34,8 +35,11 @@ export default function Overview() {
   const week = useApi<any[]>(`/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}`);
   const byBranch = useApi<any[]>(branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
   const lic = useApi("/licenses/current");
-  const orders = useApi<any[]>(can("integrations.orders") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
-  const shifts = useApi<any[]>(can("shifts.approve") ? "/shifts?status=closed" : null);
+  const orders = useApi<any[]>(can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
+  const shifts = useApi<any[]>(can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
+  const quotes = useApi<any>(isFreelance && modules.includes("quotations") ? "/quotations?status=open" : null);
+  const jobs = useApi<any>(isFreelance && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
+  const unpaid = useApi<any>(isFreelance && modules.includes("credit") ? "/palista" : null);
 
   const todayRow = week.data?.find((r) => r.bucket === today);
   const max = Math.max(1, ...(week.data ?? []).map((r) => r.total_sales));
@@ -43,12 +47,57 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description={`${biz.data?.name ?? ""}${branchId ? `, ${branchName(branchId)}` : ""}. Figures are for today, ${today}, Manila time.`} actions={can("pos.sell") ? <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">Open the sell screen</Link> : undefined} />
-      {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
+      <PageHeader
+        title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`}
+        description={`${biz.data?.name ?? ""}${industryText ? ` · ${industryText}` : ""}${branchId && branches.length > 1 ? `, ${branchName(branchId)}` : ""}. Today is ${today}, Manila time.`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {isFreelance && modules.includes("quotations") && (
+              <Link href="/quotations" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-stone-50">
+                New proposal
+              </Link>
+            )}
+            {can("pos.sell") && (
+              <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">
+                {profile.terms.saleAction}
+              </Link>
+            )}
+          </div>
+        }
+      />
+      {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist industry={biz.data?.industry} businessType={biz.data?.business_type} /> : null}
+      {isFreelance && (
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+          <Stat
+            label="Open proposals"
+            value={quotes.data ? peso(quotes.data.totals?.pending ?? 0) : "₱0.00"}
+            note={`${quotes.data?.quotations?.length ?? 0} awaiting client approval`}
+            href="/quotations"
+          />
+          <Stat
+            label="Active projects"
+            value={jobs.data ? (jobs.data.counts?.received ?? 0) + (jobs.data.counts?.in_progress ?? 0) + (jobs.data.counts?.ready ?? 0) : 0}
+            note={jobs.data?.counts?.ready ? `${jobs.data.counts.ready} ready for turnover` : "Milestones & deliverables"}
+            href="/job-orders"
+          />
+          <Stat
+            label="Unpaid invoices"
+            value={unpaid.data ? peso(unpaid.data.total ?? 0) : "₱0.00"}
+            note={`${(unpaid.data?.customers ?? []).filter((c: any) => c.credit_balance > 0).length} client(s) with balance`}
+            href="/palista"
+          />
+          <Stat
+            label="BIR 8% & 2307 tax"
+            value="View estimate"
+            note="8% flat vs OSD + Form 2307 credits"
+            href="/tax"
+          />
+        </div>
+      )}
       {can("reports.financial") && modules.includes("reports_pro") ? <OwnerInsights /> : <>
       {!week.data && <StatSkeleton />}
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />
+        <Stat label={`${profile.terms.salePlural} today`} value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} ${profile.terms.salePlural.toLowerCase()}`} />
         {fin.data && <Stat label="Net after refunds" value={peso(fin.data.net_sales)} note={`Refunds ${peso(fin.data.refunds)}`} />}
         {fin.data && <Stat label="Estimated profit today" value={peso(fin.data.estimated_profit)} note="Net of VAT, cost of goods and expenses" />}
         {lic.data && <Stat label="Plan" value={lic.data.plan_code === "trial" ? "Free trial" : <span className="capitalize">{lic.data.plan_code}</span>} note={`${lic.data.usage.terminals} of ${lic.data.max_terminals} terminals, until ${String(lic.data.expires_at).slice(0, 10)}`} href="/subscription" />}

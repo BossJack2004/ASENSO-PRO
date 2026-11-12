@@ -13,7 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api, qs, useApi } from "@/lib/api";
 import { manilaTime, peso, toCentavos } from "@/lib/format";
-import { useBranchRequired } from "@/components/me";
+import { useBranchRequired, useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Skeleton, useToast } from "@/components/ui";
 
 const TABS: { id: string; label: string }[] = [
@@ -37,6 +37,14 @@ interface Line { productId: string; name: string; quantity: string; unitPrice: n
  */
 function JobOrders() {
   const { branchId, prompt } = useBranchRequired();
+  const { profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
+  const tabs: { id: string; label: string }[] = [
+    { id: "open", label: "Open" },
+    { id: "ready", label: isFreelance ? "For turnover" : "Ready" },
+    { id: "claimed", label: profile.terms.jobDoneTabLabel },
+    { id: "cancelled", label: "Cancelled" },
+  ];
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
@@ -47,7 +55,7 @@ function JobOrders() {
   const one = useApi<any>(sel ? `/job-orders/${sel}` : null);
   const [creating, setCreating] = useState(false);
   const products = useApi<any>(creating ? "/products?limit=500" : null);
-  const [form, setForm] = useState({ name: "", contact: "", description: "", promised: "", deposit: "", method: "cash", lines: [] as Line[] });
+  const [form, setForm] = useState({ name: "", contact: "", description: "", promised: "", deposit: "", method: isFreelance ? "bank_transfer" : "cash", lines: [] as Line[] });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -77,11 +85,11 @@ function JobOrders() {
           depositMethod: toCentavos(form.deposit) ? form.method : undefined,
         },
       });
-      toast(`${j.number} saved. Print the claim stub.`);
+      toast(isFreelance ? `${j.number} project created.` : `${j.number} saved. Print the claim stub.`);
       setCreating(false);
-      setForm({ name: "", contact: "", description: "", promised: "", deposit: "", method: "cash", lines: [] });
+      setForm({ name: "", contact: "", description: "", promised: "", deposit: "", method: isFreelance ? "bank_transfer" : "cash", lines: [] });
       list.reload();
-      window.open(`/job-orders/${j.id}/stub`, "_blank");
+      if (!isFreelance) window.open(`/job-orders/${j.id}/stub`, "_blank");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -111,9 +119,9 @@ function JobOrders() {
   const j = one.data;
   return (
     <div className="space-y-4">
-      <PageHeader title="Job orders" description="Laundry, repairs, printing and alterations. Each job gets a claim stub with a QR." actions={<Button onClick={() => { setCreating(true); setError(null); }}>New job order</Button>} />
+      <PageHeader title={profile.nav.jobOrders} description={isFreelance ? "Track active client projects, milestones, down payments, and remaining balances." : "Laundry, repairs, printing and service tickets. Each job gets a claim stub with a QR."} actions={<Button onClick={() => { setCreating(true); setError(null); }}>{profile.terms.jobNewLabel}</Button>} />
       <div className="flex flex-wrap items-center gap-2">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`rounded-full px-3 py-1.5 text-sm ${tab === t.id ? "bg-navy text-white" : "border border-stone-300"}`}>
             {t.label}
             {t.id === "open" && d?.counts && ` (${(d.counts.received ?? 0) + (d.counts.in_progress ?? 0) + (d.counts.ready ?? 0)})`}
@@ -125,7 +133,7 @@ function JobOrders() {
       {!d ? (
         <Skeleton className="h-40" />
       ) : d.jobs.length === 0 ? (
-        <Card><p className="text-sm text-stone-600">No job orders here. Tap New job order when a customer leaves an item.</p></Card>
+        <Card><p className="text-sm text-stone-600">No {profile.nav.jobOrders.toLowerCase()} here. Tap {profile.terms.jobNewLabel} to create one.</p></Card>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {d.jobs.map((x: any) => (
@@ -134,19 +142,19 @@ function JobOrders() {
                 <div className="flex items-center justify-between"><b className="tabular-nums">{x.number}</b><Badge tone={TONE[x.status]}>{x.status_label}</Badge></div>
                 <div className="mt-1">{x.customer_name}</div>
                 <div className="text-sm text-stone-500">{x.description || x.items.map((i: any) => i.name).join(", ")}</div>
-                <div className="mt-2 flex justify-between text-sm"><span>{x.promised_at ? `Promised ${manilaTime(x.promised_at)}` : ""}</span><span className="tabular-nums">{x.balance ? `Balance ${peso(x.balance)}` : "Paid"}</span></div>
+                <div className="mt-2 flex justify-between text-sm"><span>{x.promised_at ? `Due ${manilaTime(x.promised_at)}` : ""}</span><span className="tabular-nums">{x.balance ? `Balance ${peso(x.balance)}` : "Paid"}</span></div>
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      <Modal open={creating} title="New job order" onClose={() => setCreating(false)} footer={<Button disabled={busy} onClick={create}>{busy ? "Saving…" : "Save and print stub"}</Button>}>
+      <Modal open={creating} title={profile.terms.jobNewLabel} onClose={() => setCreating(false)} footer={<Button disabled={busy} onClick={create}>{busy ? "Saving…" : isFreelance ? "Save project" : "Save and print stub"}</Button>}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Customer"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
-          <Field label="Mobile number" hint="For the ready message"><Input inputMode="tel" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
+          <Field label={profile.terms.customerSingular}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
+          <Field label="Mobile number" hint={isFreelance ? "For turnover updates" : "For the ready message"}><Input inputMode="tel" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
         </div>
-        <Field label="What did they leave?"><Input placeholder="2 bags, white polo, Samsung A15 cracked screen" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+        <Field label={profile.terms.jobDescriptionLabel}><Input placeholder={profile.terms.jobDescriptionPlaceholder} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
         <Field label="Services and items">
           <Select value="" onChange={(e) => addLine(e.target.value)}>
             <option value="">Add a service or item…</option>
@@ -163,8 +171,8 @@ function JobOrders() {
         ))}
         <p className="text-right font-semibold tabular-nums">Total {peso(total)}</p>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Ready by"><Input type="datetime-local" value={form.promised} onChange={(e) => setForm({ ...form, promised: e.target.value })} /></Field>
-          <Field label="Deposit now (₱)"><Input inputMode="decimal" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></Field>
+          <Field label={isFreelance ? "Target turnover" : "Ready by"}><Input type="datetime-local" value={form.promised} onChange={(e) => setForm({ ...form, promised: e.target.value })} /></Field>
+          <Field label={isFreelance ? "Down payment received (₱)" : "Deposit now (₱)"}><Input inputMode="decimal" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></Field>
         </div>
         {toCentavos(form.deposit) ? (
           <Field label="Deposit paid by">
@@ -176,12 +184,12 @@ function JobOrders() {
         <ErrorText>{error}</ErrorText>
       </Modal>
 
-      <Modal open={!!sel} title={j ? `${j.number} · ${j.customer_name}` : "Job order"} onClose={() => { setSel(null); router.replace("/job-orders"); }}
+      <Modal open={!!sel} title={j ? `${j.number} · ${j.customer_name}` : (isFreelance ? "Project" : "Job order")} onClose={() => { setSel(null); router.replace("/job-orders"); }}
         footer={j && (
           <>
-            <Button variant="secondary" onClick={() => window.open(`/job-orders/${j.id}/stub`, "_blank")}>Print stub</Button>
-            {j.status === "ready" && <Button variant="secondary" onClick={() => sendMessage(j.readyMessage, j.contact_number)}>Send ready message</Button>}
-            {["received", "in_progress", "ready"].includes(j.status) && <Button onClick={() => router.push(`/pos?job=${j.id}`)}>Charge and release</Button>}
+            <Button variant="secondary" onClick={() => window.open(`/job-orders/${j.id}/stub`, "_blank")}>{isFreelance ? "Print summary" : "Print stub"}</Button>
+            {j.status === "ready" && <Button variant="secondary" onClick={() => sendMessage(j.readyMessage, j.contact_number)}>{isFreelance ? "Send turnover link" : "Send ready message"}</Button>}
+            {["received", "in_progress", "ready"].includes(j.status) && <Button onClick={() => router.push(`/pos?job=${j.id}`)}>{isFreelance ? "Bill remaining balance" : "Charge and release"}</Button>}
           </>
         )}>
         {!j ? <Skeleton className="h-40" /> : (

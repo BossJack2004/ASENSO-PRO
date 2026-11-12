@@ -8,6 +8,7 @@
 
 "use client";
 
+import { categoryProfile } from "@precodes/core";
 import Link from "next/link";
 import { useApi } from "@/lib/api";
 import { useMe } from "@/components/me";
@@ -52,30 +53,53 @@ export function TrialBanner() {
   );
 }
 
-const COMMON = [
-  { key: "products", label: "Add your products or services", href: "/products", done: (c: Record<string, number>) => c.products > 0 },
-  { key: "staff", label: "Add a cashier or staff login", href: "/staff", done: (c: Record<string, number>) => c.users > 1 },
-  { key: "look", label: "Add your logo and share your staff login link", href: "/settings", done: () => false },
-  { key: "device", label: "Connect your tablet or open the web POS", href: "/downloads", done: (c: Record<string, number>) => c.devices > 0 },
-];
-const BY_TYPE: Record<string, { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean }[]> = {
-  restaurant: [{ key: "tables", label: "Draw your tables", href: "/tables", done: (c) => c.tables > 0 }],
-  cafe: [{ key: "kitchen", label: "Open the kitchen and pickup screen", href: "/kitchen", done: () => false }],
-  fast_food: [{ key: "kitchen", label: "Open the kitchen and pickup screen", href: "/kitchen", done: () => false }],
-  salon: [{ key: "appt", label: "Book your first appointment", href: "/appointments", done: () => false }],
-  pharmacy: [{ key: "batches", label: "Receive stock with batch and expiry", href: "/batches", done: () => false }],
-  hotel: [{ key: "rooms", label: "Add your rooms and rates", href: "/rooms", done: (c) => c.rooms > 0 }],
-};
+type StepItem = { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean };
 
-/** First-run checklist, tailored to the business type chosen at sign-up. */
-export function SetupChecklist({ businessType }: { businessType?: string }) {
+function checklistItems(industry?: string | null, businessType?: string | null): StepItem[] {
+  const p = categoryProfile(industry, businessType);
+  if (p.archetype === "freelance") {
+    return [
+      { key: "services", label: "Add your services, packages & rates", href: "/products", done: (c) => c.products > 0 },
+      { key: "quote", label: "Draft your first client proposal or quote", href: "/quotations", done: () => false },
+      { key: "tax", label: "Check your BIR 8% vs graduated tax & Form 2307 setup", href: "/tax", done: () => false },
+      { key: "brand", label: "Add your logo, TIN & invoice header", href: "/settings", done: () => false },
+      { key: "invoice", label: "Issue your first client invoice", href: "/pos", done: (c) => c.sales > 0 },
+    ];
+  }
+
+  const first: StepItem = { key: "products", label: `Add your ${p.nav.products.toLowerCase()}`, href: "/products", done: (c) => c.products > 0 };
+  const middle: StepItem[] = [];
+  if (p.archetype === "market") middle.push({ key: "prices", label: "Set today's market prices", href: "/prices", done: () => false });
+  else if (industry === "construction_supply" || industry === "catering") middle.push({ key: "quotes", label: `Create your first ${p.nav.quotations.toLowerCase().replace(/s$/, "")}`, href: "/quotations", done: () => false });
+  else if (industry === "laundry" || industry === "repair_shop") middle.push({ key: "jobs", label: `Create a sample ${p.terms.jobNewLabel.replace(/^New /i, "")}`, href: "/job-orders", done: () => false });
+  else if (industry === "gym") middle.push({ key: "plans", label: "Set up your monthly & session pass plans", href: "/members", done: () => false });
+  else if (industry === "water_refilling" || industry === "lpg_dealer") middle.push({ key: "deposits", label: `Set up ${p.nav.deposits.toLowerCase()}`, href: "/deposits", done: () => false });
+  else if (industry === "restaurant" || industry === "bar" || businessType === "restaurant") middle.push({ key: "tables", label: "Set up your floor & tables", href: "/tables", done: (c) => c.tables > 0 });
+  else if (p.archetype === "food") middle.push({ key: "kitchen", label: `Open the ${p.nav.kitchen.toLowerCase()}`, href: "/kitchen", done: () => false });
+  else if (industry === "clinic" || p.archetype === "service") middle.push({ key: "appt", label: `Schedule your first ${p.nav.appointments.toLowerCase().replace(/s$/, "")}`, href: "/appointments", done: () => false });
+  else if (p.archetype === "health") middle.push({ key: "batches", label: "Receive stock with lot numbers & expiry dates", href: "/batches", done: () => false });
+  else if (p.archetype === "stay") middle.push({ key: "rooms", label: `Add your ${p.nav.rooms.toLowerCase()} & nightly rates`, href: "/rooms", done: (c) => c.rooms > 0 });
+
+  return [
+    first,
+    ...middle,
+    { key: "staff", label: "Add a cashier or staff login", href: "/staff", done: (c) => c.users > 1 },
+    { key: "look", label: "Set your receipt header, TIN & login link", href: "/settings", done: () => false },
+    { key: "device", label: "Connect your tablet or register Web POS", href: "/downloads", done: (c) => c.devices > 0 },
+    { key: "sale", label: `Record your first ${p.terms.saleSingular.toLowerCase()}`, href: "/pos", done: (c) => c.sales > 0 },
+  ];
+}
+
+/** First-run checklist, tailored to the specific industry chosen at sign-up. */
+export function SetupChecklist({ industry, businessType }: { industry?: string | null; businessType?: string | null }) {
   const { data } = useOnboarding();
   if (!data) return null;
-  const items = [...COMMON.slice(0, 1), ...(BY_TYPE[businessType ?? ""] ?? []), ...COMMON.slice(1), { key: "sale", label: "Ring up your first sale", href: "/pos", done: (c: Record<string, number>) => c.sales > 0 }];
+  const isFreelance = Boolean(industry && industry.startsWith("freelance_"));
+  const items = checklistItems(industry, businessType);
   const done = items.filter((i) => i.done(data.counts)).length;
   if (done === items.length) return null;
   return (
-    <Card title={`Set up your business (${done} of ${items.length} done)`}>
+    <Card title={`Set up your ${isFreelance ? "freelance workspace" : "business"} (${done} of ${items.length} done)`}>
       <div className="mb-3 h-2 rounded-full bg-stone-100">
         <div className="h-2 rounded-full bg-emerald-700" style={{ width: `${(done / items.length) * 100}%` }} />
       </div>

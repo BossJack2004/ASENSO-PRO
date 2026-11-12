@@ -25,7 +25,8 @@ const FILTERS = [["active", "Active"], ["expiring", "Ending in 3 days"], ["expir
  */
 function Members() {
   const { branchId, prompt } = useBranchRequired();
-  const { can } = useMe();
+  const { can, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
@@ -100,40 +101,42 @@ function Members() {
   const d = list.data, m = one.data;
   return (
     <div className="space-y-4">
-      <PageHeader title="Members" description="Passes with a QR, check-in, and renewals." actions={<Button disabled={!plans.data?.length} onClick={() => { setAdding(true); setError(null); }}>New member</Button>} />
-      <form onSubmit={(e) => { e.preventDefault(); void deskScan(); }} className="flex gap-2">
-        <Input autoFocus placeholder="Front desk: scan a member pass to check in" value={desk} onChange={(e) => setDesk(e.target.value)} />
-        <Button type="submit" variant="secondary">Check in</Button>
-      </form>
+      <PageHeader title={profile.nav.members} description={isFreelance ? "Monthly retainers and prepaid hour packs. Renewals issue a sequential client invoice." : "Passes with a QR, check-in, and renewals."} actions={<Button disabled={!plans.data?.length} onClick={() => { setAdding(true); setError(null); }}>{profile.terms.memberNewLabel}</Button>} />
+      {!isFreelance && (
+        <form onSubmit={(e) => { e.preventDefault(); void deskScan(); }} className="flex gap-2">
+          <Input autoFocus placeholder="Front desk: scan a member pass to check in" value={desk} onChange={(e) => setDesk(e.target.value)} />
+          <Button type="submit" variant="secondary">Check in</Button>
+        </form>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Active members" value={d?.counts.active ?? "…"} />
+        <Stat label={isFreelance ? "Active retainers" : "Active members"} value={d?.counts.active ?? "…"} />
         <Stat label="Ending in 3 days" value={d?.counts.expiring ?? "…"} note="Send a reminder" />
         <Stat label="Expired" value={d?.counts.expired ?? "…"} />
-        <Stat label="Check-ins today" value={d?.counts.checkinsToday ?? "…"} />
+        <Stat label={isFreelance ? "Sessions logged today" : "Check-ins today"} value={d?.counts.checkinsToday ?? "…"} />
       </div>
-      <Card title="Plans" actions={can("products.manage") && <Button variant="secondary" onClick={() => setPlanForm({ name: "", days: "30", price: "", visits: "" })}>Add plan</Button>}>
-        {!plans.data ? <Skeleton className="h-12" /> : plans.data.length === 0 ? <p className="text-sm text-stone-600">Add a plan first, for example "Monthly, 30 days, ₱1,200" or "10-session card, 60 days, 10 visits".</p> : (
-          <ul className="flex flex-wrap gap-2">{plans.data.map((p) => <li key={p.id}><button onClick={() => can("products.manage") && setPlanForm({ id: p.id, name: p.name, days: String(p.days), price: String(p.price / 100), visits: p.visits ? String(p.visits) : "" })} className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-left text-sm"><b>{p.name}</b> · {p.days} days{p.visits ? ` · ${p.visits} visits` : ""} · {peso(p.price)} · {p.active_members} active</button></li>)}</ul>
+      <Card title={isFreelance ? "Retainer & hour plans" : "Plans"} actions={can("products.manage") && <Button variant="secondary" onClick={() => setPlanForm({ name: "", days: "30", price: "", visits: "" })}>Add plan</Button>}>
+        {!plans.data ? <Skeleton className="h-12" /> : plans.data.length === 0 ? <p className="text-sm text-stone-600">{profile.terms.memberPlanHint}</p> : (
+          <ul className="flex flex-wrap gap-2">{plans.data.map((p) => <li key={p.id}><button onClick={() => can("products.manage") && setPlanForm({ id: p.id, name: p.name, days: String(p.days), price: String(p.price / 100), visits: p.visits ? String(p.visits) : "" })} className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-left text-sm"><b>{p.name}</b> · {p.days} days{p.visits ? ` · ${p.visits} ${isFreelance ? "sessions/hrs" : "visits"}` : ""} · {peso(p.price)} · {p.active_members} active</button></li>)}</ul>
         )}
       </Card>
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => <button key={id} onClick={() => setFilter(id)} className={`rounded-full px-3 py-1.5 text-sm ${filter === id ? "bg-navy text-white" : "border border-stone-300"}`}>{label}</button>)}
         <Input className="w-full md:ml-auto md:w-72" placeholder="Number, name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <Table rows={d?.members} onRowClick={(r: any) => setSel(r.id)} empty="No members here." columns={[
-        { key: "number", header: "Pass" },
-        { key: "member_name", header: "Member" },
+      <Table rows={d?.members} onRowClick={(r: any) => setSel(r.id)} empty={`No ${profile.nav.members.toLowerCase()} here.`} columns={[
+        { key: "number", header: isFreelance ? "ID" : "Pass" },
+        { key: "member_name", header: profile.terms.customerSingular },
         { key: "plan_name", header: "Plan" },
         { key: "state_label", header: "Status", render: (r: any) => <Badge tone={TONE[r.state]}>{r.state_label}</Badge> },
         { key: "ends_on", header: "Ends" },
-        { key: "last_checkin", header: "Last visit", render: (r: any) => (r.last_checkin ? manilaTime(r.last_checkin) : "–") },
+        { key: "last_checkin", header: isFreelance ? "Last session" : "Last visit", render: (r: any) => (r.last_checkin ? manilaTime(r.last_checkin) : "–") },
       ]} />
 
-      <Modal open={adding} title="New member" onClose={() => setAdding(false)} footer={<Button disabled={!form.name.trim()} onClick={add}>Continue to payment</Button>}>
-        <Field label="Member name"><Input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+      <Modal open={adding} title={profile.terms.memberNewLabel} onClose={() => setAdding(false)} footer={<Button disabled={!form.name.trim()} onClick={add}>Continue to {isFreelance ? "invoice" : "payment"}</Button>}>
+        <Field label={`${profile.terms.customerSingular} name`}><Input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
         <Field label="Mobile number" hint="For renewal reminders"><Input inputMode="tel" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
         <Field label="Plan"><Select value={form.planId || plans.data?.[0]?.id} onChange={(e) => setForm({ ...form, planId: e.target.value })}>{plans.data?.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name} · {peso(p.price)}</option>)}</Select></Field>
-        <p className="text-sm text-stone-600">The pass starts once paid at the POS. The official receipt prints as usual.</p>
+        <p className="text-sm text-stone-600">{isFreelance ? "The retainer period activates once invoiced." : "The pass starts once paid at the POS. The official receipt prints as usual."}</p>
         <ErrorText>{error}</ErrorText>
       </Modal>
 

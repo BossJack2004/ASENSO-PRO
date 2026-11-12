@@ -15,9 +15,9 @@
  * business taxes for a year by quarter, with the coming BIR deadlines.
  * Amounts are centavos and dates are Manila business dates.
  */
-import { corporateIncomeTax, eightPercentTax, graduatedIncomeTax, percentageTax, quarterRange, taxDeadlines, VAT_THRESHOLD, type TaxRegime } from "@precodes/core";
-import { first, stmt, nowIso } from "../db.js";
-import { badRequest, forbidden, json, readJson, v, type Router } from "../http.js";
+import { compareSolePropRegimes, corporateIncomeTax, eightPercentTax, graduatedIncomeTax, percentageTax, quarterOf, quarterRange, taxDeadlines, VAT_THRESHOLD, type TaxRegime } from "@precodes/core";
+import { first, stmt, uuid, nowIso } from "../db.js";
+import { badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { auditStmt, branchFilter, requireTenant, type Ctx } from "../context.js";
 import { BIZ_DATE, COUNTED, filters, where } from "./reports.js";
 
@@ -133,16 +133,26 @@ export function registerInsightRoutes(r: Router<Ctx>): void {
     const q = `((CAST(strftime('%m', s.local_created_at, '+8 hours') AS INTEGER) - 1) / 3) + 1`;
     const inYear = `s.tenant_id = ? AND ${BIZ_DATE("s.local_created_at")} BETWEEN ? AND ?`;
     const p = [a.tenantId, from, to];
-    const [sales, refunds, cogs, exps, payroll, staff] = await ctx.db.batch([
+    const [sales, refunds, cogs, exps, payroll, staff, cwtRows] = await ctx.db.batch([
       stmt(ctx.db, `SELECT ${q} AS q, SUM(s.total) AS total, SUM(s.vat_amount) AS vat, SUM(s.vatable_sales) AS vatable, SUM(s.vat_exempt_sales) AS exempt, SUM(s.sc_pwd_discount) AS scpwd FROM sales s WHERE ${inYear} AND ${COUNTED} GROUP BY q`, ...p),
       stmt(ctx.db, `SELECT ${q} AS q, SUM(r.amount) AS amount, SUM(CASE WHEN s.total > 0 THEN r.amount * 1.0 * s.vat_amount / s.total ELSE 0 END) AS vat FROM sale_refunds r JOIN sales s ON s.id = r.sale_id WHERE ${inYear} GROUP BY q`, ...p),
       stmt(ctx.db, `SELECT ${q} AS q, SUM(ROUND(si.unit_cost * (si.quantity - si.refunded_qty))) AS cogs FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE ${inYear} AND ${COUNTED} GROUP BY q`, ...p),
       stmt(ctx.db, "SELECT ((CAST(substr(expense_date, 6, 2) AS INTEGER) - 1) / 3) + 1 AS q, SUM(amount) AS amount, SUM(input_vat) AS input_vat FROM expenses WHERE tenant_id = ? AND voided_at IS NULL AND expense_date BETWEEN ? AND ? GROUP BY q", ...p),
       stmt(ctx.db, "SELECT r.pay_date AS d, r.totals, p.detail FROM payroll_runs r JOIN payslips p ON p.run_id = r.id WHERE r.tenant_id = ? AND r.status = 'released' AND r.pay_date BETWEEN ? AND ?", ...p),
       stmt(ctx.db, "SELECT COUNT(*) AS n FROM employee_profiles WHERE tenant_id = ? AND rate > 0", a.tenantId),
+      stmt(ctx.db, "SELECT id, client_name, client_tin, certificate_date, year, quarter, gross_amount, tax_withheld, atc_code, notes, created_at FROM tax_withholding_credits WHERE tenant_id = ? AND year = ? ORDER BY certificate_date DESC, created_at DESC", a.tenantId, year),
     ]);
     const m = (x: { results?: unknown[] }) => new Map(((x.results ?? []) as Row[]).map((r) => [r.q, r]));
     const S = m(sales), R = m(refunds), C = m(cogs), E = m(exps);
+    const cwtCertificates = (cwtRows.results ?? []) as Row[];
+    const cwtQ = [0, 0, 0, 0, 0];
+    let ytdCwtWithheld = 0;
+    for (const c of cwtCertificates) {
+      const qq = Number(c.quarter) || 1;
+      const w = Number(c.tax_withheld) || 0;
+      if (qq >= 1 && qq <= 4) cwtQ[qq] += w;
+      ytdCwtWithheld += w;
+    }
     // Payroll cost and tax withheld from each released payslip.
     const payQ = [0, 0, 0, 0, 0];
     const withheldMonth: Record<string, number> = {};
@@ -186,9 +196,11 @@ export function registerInsightRoutes(r: Router<Ctx>): void {
         payroll: payQ[n],
         cogs: c.cogs ?? 0,
         taxableIncome: taxable,
+        cwtWithheld: cwtQ[n],
       };
     });
     const incomeTax = regime === "eight_percent" ? eightPercentTax(ytdGross) : regime === "corporate" ? corporateIncomeTax(ytdTaxable) : graduatedIncomeTax(ytdTaxable);
+    const totalDeductions = quarters.reduce((s, x) => s + x.cogs + Math.max(0, x.expenses - x.inputVat) + x.payroll, 0);
     return json({
       year,
       vatRegistered: vatReg,
@@ -199,9 +211,14 @@ export function registerInsightRoutes(r: Router<Ctx>): void {
         grossSales: ytdGross,
         taxableIncome: ytdTaxable,
         incomeTaxEstimate: incomeTax,
+        cwtWithheld: ytdCwtWithheld,
+        netIncomeTaxPayable: Math.max(0, incomeTax - ytdCwtWithheld),
+        cwtCarryover: Math.max(0, ytdCwtWithheld - incomeTax),
         businessTax: quarters.reduce((s, x) => s + x.vatPayable + x.percentageTax, 0),
         withheldOnSalaries: Object.values(withheldMonth).reduce((s, x) => s + x, 0),
       },
+      cwtCertificates,
+      regimeComparison: regime === "corporate" ? null : compareSolePropRegimes(ytdGross, totalDeductions, vatReg),
       withheldByMonth: Object.entries(withheldMonth).sort().map(([month, amount]) => ({ month, amount })),
       vatThreshold: VAT_THRESHOLD,
       // Non-VAT businesses must register for VAT once yearly sales pass ₱3M.
@@ -209,6 +226,69 @@ export function registerInsightRoutes(r: Router<Ctx>): void {
       deadlines: taxDeadlines({ vatRegistered: vatReg, regime, hasEmployees: ((staff.results?.[0] as Row)?.n ?? 0) > 0 }, today, 120),
       note: "Estimates from AsensoPro records for planning. Your CPA or the Precodes tax team checks them before anything is filed.",
     });
+  });
+
+  r.post("/api/v1/tax/cwt", async (req, ctx) => {
+    const a = requireTenant(ctx, "reports.financial");
+    if (a.branches !== "all") throw forbidden("withholding certificates apply to the whole business");
+    const b = await readJson(req);
+    const clientName = v.str(b, "clientName", { min: 1, max: 140 });
+    const clientTin = v.str(b, "clientTin", { optional: true, max: 24 });
+    const certificateDate = v.str(b, "certificateDate", { min: 10, max: 10 });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(certificateDate) || Number.isNaN(Date.parse(`${certificateDate}T00:00:00Z`))) {
+      throw badRequest("certificateDate must be YYYY-MM-DD");
+    }
+    const year = Number(certificateDate.slice(0, 4));
+    if (year < 2020 || year > 2100) throw badRequest("certificateDate year must be between 2020 and 2100");
+    const quarter = quarterOf(certificateDate);
+    const grossAmount = v.int(b, "grossAmount", { min: 0, max: 10_000_000_000 });
+    const taxWithheld = v.int(b, "taxWithheld", { min: 1, max: 10_000_000_000 });
+    if (grossAmount > 0 && taxWithheld > grossAmount) {
+      throw badRequest("taxWithheld cannot exceed grossAmount");
+    }
+    const atcCode = v.str(b, "atcCode", { optional: true, max: 20 });
+    const notes = v.str(b, "notes", { optional: true, max: 240 });
+    const id = uuid();
+    const createdAt = nowIso();
+    await ctx.db.batch([
+      stmt(
+        ctx.db,
+        `INSERT INTO tax_withholding_credits
+         (id, tenant_id, client_name, client_tin, certificate_date, year, quarter, gross_amount, tax_withheld, atc_code, notes, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        id,
+        a.tenantId,
+        clientName,
+        clientTin ?? null,
+        certificateDate,
+        year,
+        quarter,
+        grossAmount,
+        taxWithheld,
+        atcCode ? atcCode.toUpperCase() : null,
+        notes ?? null,
+        createdAt,
+      ),
+      auditStmt(ctx, "tax.cwt_added", { type: "tax_cwt", id, after: { clientName, certificateDate, grossAmount, taxWithheld, atcCode } }),
+    ]);
+    return json({ id, clientName, clientTin, certificateDate, year, quarter, grossAmount, taxWithheld, atcCode, notes, createdAt }, 201);
+  });
+
+  r.delete("/api/v1/tax/cwt/:id", async (_req, ctx, p) => {
+    const a = requireTenant(ctx, "reports.financial");
+    if (a.branches !== "all") throw forbidden("withholding certificates apply to the whole business");
+    const existing = await first<{ id: string; client_name: string; tax_withheld: number }>(
+      ctx.db,
+      "SELECT id, client_name, tax_withheld FROM tax_withholding_credits WHERE id = ? AND tenant_id = ?",
+      p.id,
+      a.tenantId,
+    );
+    if (!existing) throw notFound("certificate");
+    await ctx.db.batch([
+      stmt(ctx.db, "DELETE FROM tax_withholding_credits WHERE id = ? AND tenant_id = ?", p.id, a.tenantId),
+      auditStmt(ctx, "tax.cwt_deleted", { type: "tax_cwt", id: p.id, before: existing }),
+    ]);
+    return json({ ok: true });
   });
 
   r.put("/api/v1/tax/settings", async (req, ctx) => {

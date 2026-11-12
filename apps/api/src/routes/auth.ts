@@ -6,7 +6,7 @@
  * Proprietary & Confidential — See LICENSE in repository root.
  */
 
-import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey, INDUSTRY_BY_ID, MODULE_BY_ID, TOOL_IDS } from "@precodes/core";
+import { SYSTEM_ROLE_PERMISSIONS, PROVIDER_PERMISSIONS, generateLicenseKey, INDUSTRY_BY_ID, MODULE_BY_ID, TOOL_IDS, categoryProfile, isFreelanceIndustry } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { verifySigned, type GoogleSignup } from "./account.js";
@@ -96,9 +96,13 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (industryId && !industry) throw badRequest("industry is not one of the listed kinds of business");
     const industryLabel = industry?.id === "custom" ? v.str(b, "industryLabel", { min: 2, max: 60 }) : null;
     const businessType = industry ? industry.base : v.oneOf(b, "businessType", BUSINESS_TYPES);
+    const isFreelance = isFreelanceIndustry(industry?.id);
+    const profile = categoryProfile(industry?.id, businessType);
     const deploymentMode = v.oneOf(b, "deploymentMode", DEPLOYMENT_MODES, { optional: true }) ?? "standalone_tablet";
     const licenseKey = v.str(b, "licenseKey", { optional: true });
-    const vatRegistered = v.bool(b, "vatRegistered", true);
+    const vatRegistered = "vatRegistered" in b ? v.bool(b, "vatRegistered", true) : !isFreelance;
+    const explicitRegime = v.oneOf(b, "taxRegime", ["graduated", "eight_percent", "corporate"] as const, { optional: true });
+    const taxRegime = explicitRegime ?? (!vatRegistered ? profile.defaultTaxRegime : "graduated");
     const website = v.str(b, "website", { optional: true, max: 200 });
     if (website && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(website)) throw badRequest("website must start with http:// or https://");
 
@@ -159,7 +163,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, google_sub, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", userId, tenantId, email, v.str(b, "ownerName"), await hashPassword(password), google?.sub ?? null, now, now),
       ...roles.stmts,
       stmt(ctx.db, "INSERT INTO user_roles (user_id, role_id) VALUES (?,?)", userId, roles.ids.owner),
-      stmt(ctx.db, "INSERT INTO branches (id, tenant_id, code, name, address, created_at) VALUES (?,?,?,?,?,?)", branchId, tenantId, "MAIN", v.str(b, "branchName", { optional: true }) ?? "Main Branch", v.str(b, "address"), now),
+      stmt(ctx.db, "INSERT INTO branches (id, tenant_id, code, name, address, created_at) VALUES (?,?,?,?,?,?)", branchId, tenantId, "MAIN", v.str(b, "branchName", { optional: true }) ?? (isFreelance ? "Main Workspace" : "Main Branch"), v.str(b, "address"), now),
     ];
 
     let licenseId: string;
@@ -185,10 +189,10 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       stmts.push(stmt(ctx.db, "UPDATE businesses SET slug = ? WHERE tenant_id = ?", slug, tenantId));
       // "Build my own" and the setup questions. Chosen features replace the business type's defaults.
       const chosen = Array.isArray(b.modules) ? (b.modules as unknown[]).filter((m): m is string => typeof m === "string" && !!MODULE_BY_ID[m]) : null;
-      const tools = Array.isArray(b.tools) ? (b.tools as unknown[]).filter((m): m is string => typeof m === "string") : null;
+      const tools = Array.isArray(b.tools) ? (b.tools as unknown[]).filter((m): m is string => typeof m === "string") : (isFreelance ? profile.defaultTools : null);
       const tabs = Array.isArray(b.tabs) ? (b.tabs as unknown[]).filter((t): t is string => typeof t === "string").slice(0, 12) : null;
       const setup = b.setup && typeof b.setup === "object" ? JSON.stringify(b.setup).slice(0, 4000) : null;
-      stmts.push(stmt(ctx.db, "UPDATE businesses SET setup_answers = ?, enabled_modules = COALESCE(?, enabled_modules), hidden_tools = ?, tablet_layout = COALESCE(?, tablet_layout) WHERE tenant_id = ?", setup, chosen ? JSON.stringify(chosen) : null, tools ? JSON.stringify(TOOL_IDS.filter((t) => !tools.includes(t))) : null, tabs?.length ? JSON.stringify(tabs) : null, tenantId));
+      stmts.push(stmt(ctx.db, "UPDATE businesses SET setup_answers = ?, enabled_modules = COALESCE(?, enabled_modules), hidden_tools = ?, tablet_layout = COALESCE(?, tablet_layout), tax_regime = ? WHERE tenant_id = ?", setup, chosen ? JSON.stringify(chosen) : null, tools ? JSON.stringify(TOOL_IDS.filter((t) => !tools.includes(t))) : null, tabs?.length ? JSON.stringify(tabs) : null, taxRegime, tenantId));
       const results = await ctx.db.batch(stmts);
       if (license) {
         const upd = results[results.length - 3];

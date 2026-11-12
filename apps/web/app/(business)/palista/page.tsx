@@ -20,13 +20,14 @@ import { Kpi, SERIES } from "@/components/charts";
  * payments, limits and reminders are handled here.
  */
 export default function PalistaPage() {
-  const { me, branchId } = useMe();
+  const { me, branchId, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const toast = useToast();
   const list = useApi<any>("/palista");
   const [sel, setSel] = useState<string | null>(null);
   const one = useApi<any>(sel ? `/palista/${sel}` : null);
   const [filter, setFilter] = useState<"owes" | "overdue" | "all">("owes");
-  const [pay, setPay] = useState({ amount: "", method: "cash" });
+  const [pay, setPay] = useState({ amount: "", method: isFreelance ? "bank_transfer" : "cash" });
   const [terms, setTerms] = useState({ limit: "", due: "" });
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -69,21 +70,21 @@ export default function PalistaPage() {
   const rows = (d?.customers ?? []).filter((r: any) => (filter === "all" ? true : filter === "overdue" ? r.overdue || r.over_limit : r.credit_balance > 0)).filter((r: any) => !q || r.name.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-5">
-      <PageHeader title="Palista" description="Utang of your suki. Sell on credit by choosing Palista when charging; record their payments here." />
+      <PageHeader title={profile.nav.credit} description={isFreelance ? "Open client receivables, net payment terms, follow-up reminders, and recorded payments." : `${profile.terms.creditKindLabel} balances of your ${profile.terms.customerPlural.toLowerCase()}. Record payments, credit limits, and reminders here.`} />
       {!d ? <Skeleton className="h-28 rounded-2xl" /> : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Kpi label="Total owed to you" accent={SERIES.expenses} value={d.total} />
-          <Kpi label="Suki who owe" value={d.customers.filter((r: any) => r.credit_balance > 0).length} format={(n) => String(n)} />
+          <Kpi label={`${profile.terms.customerPlural} with balance`} value={d.customers.filter((r: any) => r.credit_balance > 0).length} format={(n) => String(n)} />
           <Kpi label="Overdue or over limit" value={d.customers.filter((r: any) => r.overdue || r.over_limit).length} format={(n) => String(n)} goodWhenUp={false} />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {([["owes", "Owe you"], ["overdue", "Overdue or over limit"], ["all", "All with a palista"]] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${filter === k ? "bg-navy text-white" : "bg-white ring-1 ring-line"}`}>{l}</button>)}
+        {([["owes", "With balance"], ["overdue", "Overdue or over limit"], ["all", "All accounts"]] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${filter === k ? "bg-navy text-white" : "bg-white ring-1 ring-line"}`}>{l}</button>)}
         <Input className="ml-auto max-w-xs" placeholder="Search name" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <Card>
         <Table rows={rows} onRowClick={open} empty="Nobody owes you right now." columns={[
-          { key: "name", header: "Suki", render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{r.contact_number}</div></> },
+          { key: "name", header: profile.terms.customerSingular, render: (r) => <><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{r.contact_number}</div></> },
           { key: "credit_balance", header: "Owes", align: "right", render: (r) => <b className="tabular-nums">{peso(r.credit_balance)}</b> },
           { key: "credit_limit", header: "Limit", align: "right", render: (r) => (r.credit_limit != null ? peso(r.credit_limit) : "None") },
           { key: "days_unpaid", header: "Oldest unpaid", render: (r) => r.credit_balance > 0 ? <>{r.days_unpaid} day{r.days_unpaid === 1 ? "" : "s"} {r.overdue && <Badge tone="bad">overdue</Badge>} {r.over_limit && <Badge tone="warn">over limit</Badge>}</> : "–" },
@@ -113,7 +114,7 @@ export default function PalistaPage() {
             <ErrorText>{error}</ErrorText>
             <Table rows={one.data.entries} empty="No entries yet" columns={[
               { key: "created_at", header: "When", render: (r) => manilaTime(r.created_at) },
-              { key: "kind", header: "", render: (r) => r.kind === "charge" ? `Utang${r.doc_number ? `, receipt ${r.doc_number}` : ""}` : r.kind === "payment" ? `Paid, ${label(r.method)}` : `Correction: ${r.note}` },
+              { key: "kind", header: "", render: (r) => r.kind === "charge" ? `${profile.terms.creditKindLabel}${r.doc_number ? `, ${r.doc_number}` : ""}` : r.kind === "payment" ? `Paid, ${label(r.method)}` : `Correction: ${r.note}` },
               { key: "amount", header: "Amount", align: "right", render: (r) => <span className={`tabular-nums ${r.kind === "charge" ? "" : "text-green-700"}`}>{r.kind === "charge" ? "+" : "−"}{peso(Math.abs(r.amount))}</span> },
             ]} />
           </>

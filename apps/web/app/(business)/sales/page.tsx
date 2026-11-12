@@ -20,13 +20,14 @@ const bounds = (day: string) => ({ from: new Date(`${day}T00:00:00+08:00`).toISO
 
 export default function SalesPage() {
   const router = useRouter();
-  const { branchId } = useMe();
+  const { branchId, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const [day, setDay] = useState(manilaToday());
   const b = bounds(day);
   const sales = useApi<any[]>(`/sales${qs({ branchId, from: b.from, to: b.to, limit: 500 })}`);
   return (
     <div className="space-y-6">
-      <PageHeader title="Sales" description="Every sale from every terminal, including ones made offline and synced later." />
+      <PageHeader title={profile.nav.sales} description={isFreelance ? "Every client invoice and payment recorded in your workspace." : "Every sale from every terminal, including ones made offline and synced later."} />
       <Card>
         <div className="mb-4 w-48">
           <Field label="Date"><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
@@ -34,11 +35,11 @@ export default function SalesPage() {
         <Table
           rows={sales.data}
           onRowClick={(r) => router.push(`/sales/${r.id}`)}
-          empty="No sales on this date"
+          empty={`No ${profile.terms.salePlural.toLowerCase()} on this date`}
           columns={[
-            { key: "doc_number", header: "Number" },
+            { key: "doc_number", header: isFreelance ? "Invoice #" : "Number" },
             { key: "local_created_at", header: "Time", render: (r) => manilaTime(r.local_created_at) },
-            { key: "channel", header: "Order type", render: (r) => label(r.channel) },
+            ...(!isFreelance ? [{ key: "channel", header: "Order type", render: (r: any) => label(r.channel) }] : []),
             { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{label(r.status)}</Badge> },
             { key: "total", header: "Total", align: "right", render: (r) => peso(r.total) },
           ]}

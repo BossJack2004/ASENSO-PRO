@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { manilaToday, peso, toCentavos } from "@/lib/format";
-import { useBranchRequired } from "@/components/me";
+import { useBranchRequired, useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Skeleton, Stat, useToast } from "@/components/ui";
 import { LinePicker, linesBody, linesTotal, type PickLine } from "@/components/line-picker";
 
@@ -26,6 +26,8 @@ const METHODS = ["cash", "gcash", "maya", "bank_transfer"];
  */
 function Events() {
   const { branchId, prompt } = useBranchRequired();
+  const { profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
@@ -79,7 +81,7 @@ function Events() {
   const today = manilaToday();
   return (
     <div className="space-y-4">
-      <PageHeader title="Events" description="Catering, function halls and cottages. Tap a day to book." actions={<Button onClick={() => { setMaking(today); setError(null); }}>New booking</Button>} />
+      <PageHeader title={profile.nav.events} description={isFreelance ? "Block shoot dates and gigs, record reservation down payments, and collect event-day balances." : "Catering, custom cakes, function halls and cottages. Tap a day to book."} actions={<Button onClick={() => { setMaking(today); setError(null); }}>New booking</Button>} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Upcoming" value={t?.upcoming ?? "…"} />
         <Stat label="Deposits held" value={t ? peso(t.deposits_held) : "…"} />
@@ -105,9 +107,9 @@ function Events() {
 
       <Modal open={!!making} title={`New booking · ${making ?? ""}`} onClose={() => setMaking(null)} footer={<Button disabled={!form.name.trim() || !form.title.trim()} onClick={save}>Save booking</Button>}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Event"><Input autoFocus placeholder="Birthday, 80 pax" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+          <Field label={isFreelance ? "Shoot or gig title" : "Event"}><Input autoFocus placeholder={isFreelance ? "Pre-nup + wedding day coverage" : "Birthday, 80 pax"} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
           <Field label="Date"><Input type="date" value={making ?? ""} onChange={(e) => setMaking(e.target.value)} /></Field>
-          <Field label="Customer"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label={profile.terms.customerSingular}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Mobile number"><Input inputMode="tel" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
           <Field label="Time"><Input placeholder="11:00 AM" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></Field>
           <Field label="Venue"><Input value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} /></Field>

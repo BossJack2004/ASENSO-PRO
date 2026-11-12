@@ -35,8 +35,11 @@ interface Item {
  */
 function WebPos() {
   const { branchId, prompt } = useBranchRequired();
-  const { can, modules } = useMe();
-  // Palista: who the utang goes to.
+  const { can, modules, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
+  const isFood = profile.archetype === "food";
+  const hasKitchen = modules.includes("kitchen_tickets") || modules.includes("order_queue") || modules.includes("tables");
+  // Palista: who the utang / receivable goes to.
   const [customerId, setCustomerId] = useState<string>("");
   const [custs, setCusts] = useState<any[] | null>(null);
   const [newSuki, setNewSuki] = useState("");
@@ -69,10 +72,10 @@ function WebPos() {
   const [split, setSplit] = useState<Set<string> | null>(null);
   const [sc, setSc] = useState<ScPwdClaim | null>(null);
   const [scForm, setScForm] = useState<{ type: "SC" | "PWD"; idNumber: string; name: string; party: number } | null>(null);
-  const [channel, setChannel] = useState(tableId ? "dine_in" : "takeout");
+  const [channel, setChannel] = useState(tableId ? "dine_in" : isFood ? "takeout" : "other");
   const [payOpen, setPayOpen] = useState(false);
   const [payments, setPayments] = useState<PaymentInput[]>([]);
-  const [pm, setPm] = useState<PaymentMethod>("cash");
+  const [pm, setPm] = useState<PaymentMethod>(isFreelance ? "bank_transfer" : "cash");
   const [amt, setAmt] = useState("");
   const [ref, setRef] = useState("");
   const [rx, setRx] = useState("");
@@ -270,7 +273,7 @@ function WebPos() {
     if (!v) return setError("Enter an amount");
     if (REFERENCE_REQUIRED.has(pm) && !ref.trim()) return setError(`${label(pm)} needs the reference number`);
     if (pm !== "cash" && v > remaining) return setError("Non-cash payment cannot be more than the balance");
-    if (pm === "credit" && !customerId) return setError("Pick the suki this utang goes to");
+    if (pm === "credit" && !customerId) return setError(`Pick the ${profile.terms.customerSingular.toLowerCase()} for this ${profile.terms.creditKindLabel.toLowerCase()}`);
     setPayments([...payments, { method: pm, amount: v, reference: ref.trim() || undefined }]);
     setRef("");
     setAmt("");
@@ -338,21 +341,21 @@ function WebPos() {
     }
   };
 
-  if (!branchId) return <div><PageHeader title="Web POS" />{prompt}</div>;
+  if (!branchId) return <div><PageHeader title={profile.nav.pos} />{prompt}</div>;
   if (!deviceId)
     return (
       <div className="max-w-lg">
-        <PageHeader title="Web POS" description="Each browser used as a POS is registered as a terminal so its receipts have their own numbers." />
-        {can("devices.manage") ? <Button onClick={registerBrowser}>Register this browser as a terminal</Button> : <p className="text-sm">Ask the owner to sign in on this computer once and register it as a terminal.</p>}
+        <PageHeader title={profile.nav.pos} description={isFreelance ? "Enable browser invoicing once so every client invoice gets a sequential BIR-ready document number." : "Each browser used as a POS is registered as a terminal so its receipts have their own numbers."} />
+        {can("devices.manage") ? <Button onClick={registerBrowser}>{isFreelance ? "Enable browser invoicing" : "Register this browser as a terminal"}</Button> : <p className="text-sm">Ask the owner to sign in on this computer once and register it as a terminal.</p>}
       </div>
     );
 
-  const title = menuOrder ? `Menu order ${menuOrder.number}${menuOrder.table ? ` · ${menuOrder.table}` : ""}` : quoteId ? "Quotation sale" : bookingId ? "Event balance" : membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+  const title = menuOrder ? `Menu order ${menuOrder.number}${menuOrder.table ? ` · ${menuOrder.table}` : ""}` : quoteId ? (isFreelance ? "Proposal invoice" : "Quotation sale") : bookingId ? "Event balance" : membershipId ? (isFreelance ? "Retainer invoice" : "Membership payment") : job ? (isFreelance ? `Project ${job.number}` : `Pick-up ${job.number}`) : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
       <div>
-        <Input placeholder="Search or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && parseCode(q)) { e.preventDefault(); router.push(`/scan?code=${encodeURIComponent(q)}`); return; } if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
+        <Input placeholder={isFreelance ? "Search service or package" : "Search or scan barcode"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && parseCode(q)) { e.preventDefault(); router.push(`/scan?code=${encodeURIComponent(q)}`); return; } if (e.key === "Enter" && products.data?.items.length === 1) { void add(products.data.items[0]); setQ(""); } }} autoFocus />
         <div className="mt-4 grid grid-cols-2 gap-3 pb-20 sm:grid-cols-3 lg:pb-0 xl:grid-cols-4">
           {products.data?.items.filter((p) => !p.is_ingredient && !String(p.sku ?? "").startsWith("ROOM-")).map((p) => (
             <button key={p.id} onClick={() => add(p)} className="rounded-2xl border border-stone-200/80 bg-white p-3 text-left shadow-[0_1px_2px_rgba(2,32,95,0.04)] transition active:scale-[0.98] hover:border-emerald-700">
@@ -370,9 +373,9 @@ function WebPos() {
         </a>
       )}
       <div id="cart" className="scroll-mt-20">
-      <Card title={title ?? "Cart"} actions={!stayId ? <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select> : undefined}>
+      <Card title={title ?? (isFreelance ? "Client invoice" : "Cart")} actions={!stayId && isFood ? <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select> : undefined}>
         {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
-        {cart.length === 0 && <p className="text-sm text-stone-500">Click a product to add it.</p>}
+        {cart.length === 0 && <p className="text-sm text-stone-500">Click a {profile.terms.itemSingular.toLowerCase()} to add it.</p>}
         {cart.map((c) => (
           <div key={c.line.lineId} className="border-b border-stone-100 py-2 text-sm">
             <div className="flex items-center justify-between gap-2">
@@ -391,7 +394,7 @@ function WebPos() {
               )}
               <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
             </div>
-            {!!c.product.is_service && (
+            {!!c.product.is_service && !isFreelance && (
               <Select className="mt-1" value={c.line.staffId ?? ""} onChange={(e) => setStaff(c.line.lineId, e.target.value)} aria-label="Done by">
                 <option value="">Done by…</option>
                 {staffDir.data?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
@@ -409,17 +412,17 @@ function WebPos() {
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          {can("kitchen.view") && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
+          {can("kitchen.view") && hasKitchen && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
           {tableId && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
-          {cart.length > 1 && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
-          <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>
+          {cart.length > 1 && modules.includes("split_bill") && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
+          {!isFreelance && <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>}
           <Button className="flex-1" disabled={!totals} onClick={() => {
             setPayOpen(true);
             setError(null);
             const dep = job && totals ? Math.min(job.deposit, totals.total) : 0;
             if (dep > 0) setPayments([{ method: "deposit", amount: dep }]);
             setAmt(totals ? ((totals.total - dep) / 100).toFixed(2) : "");
-          }}>Charge {totals ? peso(totals.total) : ""}</Button>
+          }}>{isFreelance ? "Issue invoice" : "Charge"} {totals ? peso(totals.total) : ""}</Button>
         </div>
         {done && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
       </Card>
@@ -460,21 +463,21 @@ function WebPos() {
         )}
       </Modal>
 
-      <Modal open={payOpen} title={`Charge ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : "Complete sale"}</Button>}>
+      <Modal open={payOpen} title={`${isFreelance ? "Issue invoice" : "Charge"} ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : isFreelance ? "Save & issue invoice" : "Complete sale"}</Button>}>
         {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "deposit" && (m !== "credit" || modules.includes("credit"))).map((m) => <option key={m} value={m}>{m === "credit" ? "Palista (utang)" : label(m)}</option>)}</Select>
+          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "deposit" && (m !== "credit" || modules.includes("credit"))).map((m) => <option key={m} value={m}>{m === "credit" ? (isFreelance ? "Send unpaid invoice (net terms)" : profile.nav.credit) : label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>
         </div>
         {pm === "credit" && (
           <div className="space-y-2 rounded-xl bg-page p-3">
-            <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label="Suki">
-              <option value="">Pick the suki</option>
+            <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label={profile.terms.customerSingular}>
+              <option value="">Pick {profile.terms.customerSingular.toLowerCase()}</option>
               {(custs ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.credit_balance ? ` (owes ${peso(c.credit_balance)})` : ""}</option>)}
             </Select>
-            <div className="flex gap-2"><Input placeholder="Or add a new suki" value={newSuki} onChange={(e) => setNewSuki(e.target.value)} /><Button variant="secondary" disabled={newSuki.trim().length < 2} onClick={async () => { const c = await api<{ id: string }>("/customers", { body: { name: newSuki.trim() } }); setCusts([...(custs ?? []), { id: c.id, name: newSuki.trim(), credit_balance: 0 }]); setCustomerId(c.id); setNewSuki(""); }}>Add</Button></div>
-            {(() => { const c = custs?.find((x) => x.id === customerId); return c?.credit_limit != null && c.credit_balance + (toCentavos(amt) ?? 0) > c.credit_limit ? <p className="text-xs font-semibold text-red-700">Over this suki&apos;s limit of {peso(c.credit_limit)}.</p> : null; })()}
+            <div className="flex gap-2"><Input placeholder={`Or add new ${profile.terms.customerSingular.toLowerCase()}`} value={newSuki} onChange={(e) => setNewSuki(e.target.value)} /><Button variant="secondary" disabled={newSuki.trim().length < 2} onClick={async () => { const c = await api<{ id: string }>("/customers", { body: { name: newSuki.trim() } }); setCusts([...(custs ?? []), { id: c.id, name: newSuki.trim(), credit_balance: 0 }]); setCustomerId(c.id); setNewSuki(""); }}>Add</Button></div>
+            {(() => { const c = custs?.find((x) => x.id === customerId); return c?.credit_limit != null && c.credit_balance + (toCentavos(amt) ?? 0) > c.credit_limit ? <p className="text-xs font-semibold text-red-700">Over this {profile.terms.customerSingular.toLowerCase()}&apos;s limit of {peso(c.credit_limit)}.</p> : null; })()}
           </div>
         )}
         {REFERENCE_REQUIRED.has(pm) && <Input placeholder={`${label(pm)} reference number`} value={ref} onChange={(e) => setRef(e.target.value)} />}

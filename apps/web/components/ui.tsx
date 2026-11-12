@@ -10,7 +10,7 @@
 
 import { createPortal } from "react-dom";
 
-import { createContext, useCallback, useContext, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode, type Ref, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -24,8 +24,8 @@ export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttri
   return <button {...p} className={cx("inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold md:min-h-10 md:text-sm transition active:scale-[0.98] disabled:cursor-not-allowed", styles, className)} />;
 }
 
-export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx("w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base md:py-2 md:text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20", className)} />;
+export function Input({ className, ref, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
+  return <input ref={ref} {...p} className={cx("w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base md:py-2 md:text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20", className)} />;
 }
 
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {

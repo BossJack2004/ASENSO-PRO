@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { INDUSTRIES, INDUSTRY_BY_ID, TOOL_IDS, availableTabs, slugify, slugProblem, type TabId } from "@precodes/core";
+import { INDUSTRIES, INDUSTRY_BY_ID, INDUSTRY_GROUPS, TOOL_IDS, availableTabs, categoryProfile, isFreelanceIndustry, slugify, slugProblem, type TabId } from "@precodes/core";
 import { FeaturePicker, ScreenPicker } from "@/components/feature-picker";
 import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
@@ -20,9 +20,10 @@ const ICONS: Record<string, string> = {
   wet_market_meat: "🥩", wet_market_fish: "🐟", wet_market_produce: "🥬", rice_dealer: "🍚", eggs_poultry: "🥚", market_dry_goods: "🧂", lpg_dealer: "🔥", ukay_ukay: "👕", catering: "🍱", gym: "🏋️",
   grocery: "🛒", retail: "🛍️", construction_supply: "🧱", auto_parts: "🔧", electronics: "📱", agrivet: "🌾", school_supplies: "✏️", water_refilling: "💧",
   cafe: "☕", restaurant: "🍽️", carinderia: "🍲", fast_food: "🍔", food_kiosk: "🧋", bakery: "🥐", bar: "🍻",
-  salon: "✂️", spa: "💆", laundry: "🧺", repair_shop: "🛠️", pharmacy: "💊", clinic: "🩺", hotel: "🏨", resort: "🏝️", custom: "✨",
+  salon: "✂️", spa: "💆", laundry: "🧺", repair_shop: "🛠️",
+  freelance_tech: "💻", freelance_creative: "🎨", freelance_va: "🗂️", freelance_photo_events: "📸", freelance_consultant: "💼",
+  pharmacy: "💊", clinic: "🩺", hotel: "🏨", resort: "🏝️", custom: "✨",
 };
-const GROUPS = ["Markets", "Stores", "Food and drinks", "Services", "Health", "Stay", "Other"] as const;
 const MODES = { standalone_tablet: "One tablet or phone", tablet_with_printer: "Tablet with receipt printer", desktop: "Desktop or laptop", multi_terminal: "Several counters, one branch", multi_branch: "Several branches" };
 const STEPS = ["You", "Business", "Features", "Setup", "Details", "Account"];
 const LAST = STEPS.length - 1;
@@ -65,10 +66,15 @@ function RegisterForm() {
   const [tabs, setTabs] = useState<TabId[]>([]);
   const [setup, setSetup] = useState<Record<string, string | string[]>>({ branches: "1", staff: "1-5", focus: "all", sellHow: ["counter"], devices: ["android"], payments: ["cash", "gcash"] });
   const pickIndustry = (id: string) => {
-    setF({ ...f, industry: id });
-    const mods = [...(INDUSTRY_BY_ID[id]?.modules ?? []), ...TOOL_IDS];
+    const freelance = isFreelanceIndustry(id);
+    const prof = categoryProfile(id, INDUSTRY_BY_ID[id]?.base);
+    setF({ ...f, industry: id, deploymentMode: freelance ? "desktop" : f.deploymentMode });
+    const mods = [...(INDUSTRY_BY_ID[id]?.modules ?? []), ...prof.defaultTools];
     setFeatures(mods);
     setTabs(availableTabs(mods));
+    if (freelance) {
+      setSetup({ branches: "1", staff: "0", focus: "money", sellHow: ["online"], devices: ["browser"], payments: ["gcash", "maya", "card", "credit"] });
+    }
   };
   // Answers that imply a feature switch it on, so the setup matches what the owner said.
   const applyAnswers = () => {
@@ -132,16 +138,18 @@ function RegisterForm() {
             <OrDivider text="or answer the questions below" />
           </>
         )}
-        <ol className="flex gap-1.5 text-xs">
-          {STEPS.map((s, i) => (
-            <li key={s} className="flex-1"><div className={`h-1.5 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-stone-200"}`} /><div className={`mt-1.5 ${i === step ? "font-semibold text-navy" : "text-stone-500"}`}>{s}</div></li>
-          ))}
-        </ol>
+        <nav aria-label="Registration progress">
+          <ol className="flex gap-1.5 text-xs">
+            {STEPS.map((s, i) => (
+              <li key={s} aria-current={i === step ? "step" : undefined} className="flex-1"><div className={`h-1.5 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-stone-200"}`} /><div className={`mt-1.5 ${i === step ? "font-semibold text-navy" : "text-stone-500"}`}>{s}</div></li>
+            ))}
+          </ol>
+        </nav>
 
         {step === 0 && (
           <div className="space-y-3">
             <p className="font-medium">Which describes you?</p>
-            <Choice active={role === "owner"} onClick={() => setRole("owner")} icon="👤" title="I own or manage the business" note="Create the business account and invite your staff" />
+            <Choice active={role === "owner"} onClick={() => setRole("owner")} icon="👤" title="I own a business or work as a freelancer" note="Create your business or solo workspace" />
             <Choice active={role === "staff"} onClick={() => setRole("staff")} icon="🧑‍💼" title="I work as a cashier or staff member" note="Your owner creates your login" />
             {role === "staff" && (
               <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
@@ -158,10 +166,10 @@ function RegisterForm() {
               <button type="button" role="radio" aria-checked={mode === "own"} onClick={() => { setMode("own"); pickIndustry("custom"); }} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "own" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>I want to build my own</button>
             </div>
             {mode === "type" ? <>
-            <p className="font-medium">What kind of business do you have?</p>
-            <p className="text-sm text-stone-600">This picks the features you start with. You can add or remove any of them on the next step and later in Settings.</p>
+            <p className="font-medium">What kind of business or freelance work do you do?</p>
+            <p className="text-sm text-stone-600">This sets your starting modules and workspace terms. You can add or remove any feature on the next step and later in Settings.</p>
             <div className="max-h-[48vh] space-y-4 overflow-y-auto pr-1">
-              {GROUPS.map((g) => (
+              {INDUSTRY_GROUPS.map((g) => (
                 <div key={g}>
                   <p className="mb-2 text-sm font-semibold text-stone-500">{g}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -217,17 +225,17 @@ function RegisterForm() {
 
         {step === 4 && (
           <div className="space-y-4">
-            <Field label="Business name"><Input value={f.businessName} onChange={set("businessName")} required /></Field>
+            <Field label={isFreelanceIndustry(f.industry) ? "Your freelance practice, studio or trade name" : "Business name"}><Input value={f.businessName} onChange={set("businessName")} required /></Field>
             {f.businessName && (
-              <Field label="Staff login link" hint={slugIssue ?? "Your cashiers and staff sign in here. You can change it later in Settings."}>
+              <Field label={isFreelanceIndustry(f.industry) ? "Workspace login link" : "Staff login link"} hint={slugIssue ?? "Your dedicated sign-in URL. You can change it later in Settings."}>
                 <div className="flex items-center rounded-xl border border-stone-300 bg-white pl-3 text-sm focus-within:border-navy">
                   <span className="shrink-0 text-stone-500">{host}/</span>
-                  <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCapitalize="off" spellCheck={false} aria-label="Link name" />
+                  <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCorrect="off" autoCapitalize="none" spellCheck={false} aria-label="Link name" />
                   <span className="shrink-0 pr-3 text-stone-500">/login</span>
                 </div>
               </Field>
             )}
-            <Field label="Address (printed on receipts)"><Input value={f.address} onChange={set("address")} required /></Field>
+            <Field label={isFreelanceIndustry(f.industry) ? "City or billing address (printed on invoices)" : "Address (printed on receipts)"}><Input value={f.address} onChange={set("address")} required /></Field>
             <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
             <div className="space-y-2">
               <p className="text-sm font-medium">Does your business have its own website?</p>

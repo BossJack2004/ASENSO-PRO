@@ -52,6 +52,96 @@ export function eightPercentTax(grossYtd: Centavos): Centavos {
   return r(Math.max(0, grossYtd - EIGHT_PERCENT_EXEMPTION) * 0.08);
 }
 
+/** 40% Optional Standard Deduction (OSD) leaves 60% of gross receipts taxable for individuals. */
+export function osdTaxableIncome(grossYtd: Centavos): Centavos {
+  return r(Math.max(0, grossYtd) * 0.6);
+}
+
+export function osdIncomeTax(grossYtd: Centavos): Centavos {
+  return graduatedIncomeTax(osdTaxableIncome(grossYtd));
+}
+
+export interface SolePropOption {
+  id: "eight_percent" | "osd" | "itemized";
+  label: string;
+  eligible: boolean;
+  reason?: string;
+  taxableIncome: Centavos;
+  incomeTax: Centavos;
+  percentageTax: Centavos;
+  totalTax: Centavos;
+}
+
+export interface SolePropComparison {
+  eightPercent: SolePropOption;
+  osd: SolePropOption;
+  itemized: SolePropOption;
+  recommended: "eight_percent" | "osd" | "itemized";
+  savingsVsNext: Centavos;
+}
+
+/**
+ * Compares the three BIR tax options for Filipino freelancers and sole
+ * proprietors: 8% flat rate on gross above ₱250k, Graduated + 40% OSD, and
+ * Graduated + Itemized Deductions (receipted expenses + COGS).
+ */
+export function compareSolePropRegimes(
+  grossYtd: Centavos,
+  itemizedDeductions: Centavos,
+  vatRegistered: boolean,
+): SolePropComparison {
+  const gross = Math.max(0, grossYtd);
+  const pctTax = vatRegistered ? 0 : percentageTax(gross);
+  const eightEligible = !vatRegistered && gross <= VAT_THRESHOLD;
+  const eightIncome = eightPercentTax(gross);
+
+  const eightPercent: SolePropOption = {
+    id: "eight_percent",
+    label: "8% flat on gross over ₱250k",
+    eligible: eightEligible,
+    reason: vatRegistered ? "Not available when VAT-registered" : gross > VAT_THRESHOLD ? "Gross exceeds ₱3M VAT threshold" : undefined,
+    taxableIncome: Math.max(0, gross - EIGHT_PERCENT_EXEMPTION),
+    incomeTax: eightIncome,
+    percentageTax: 0,
+    totalTax: eightIncome,
+  };
+
+  const osdTaxable = osdTaxableIncome(gross);
+  const osdIncome = graduatedIncomeTax(osdTaxable);
+  const osd: SolePropOption = {
+    id: "osd",
+    label: "Graduated + 40% OSD (no expense receipts needed)",
+    eligible: true,
+    taxableIncome: osdTaxable,
+    incomeTax: osdIncome,
+    percentageTax: pctTax,
+    totalTax: osdIncome + pctTax,
+  };
+
+  const itemTaxable = Math.max(0, gross - Math.max(0, itemizedDeductions));
+  const itemIncome = graduatedIncomeTax(itemTaxable);
+  const itemized: SolePropOption = {
+    id: "itemized",
+    label: "Graduated + itemized expenses",
+    eligible: true,
+    taxableIncome: itemTaxable,
+    incomeTax: itemIncome,
+    percentageTax: pctTax,
+    totalTax: itemIncome + pctTax,
+  };
+
+  const eligible = [eightPercent, osd, itemized].filter((o) => o.eligible).sort((a, b) => a.totalTax - b.totalTax);
+  const best = eligible[0]!;
+  const second = eligible[1] ?? best;
+  return {
+    eightPercent,
+    osd,
+    itemized,
+    recommended: best.id,
+    savingsVsNext: Math.max(0, second.totalTax - best.totalTax),
+  };
+}
+
 export function corporateIncomeTax(taxable: Centavos, small = true): Centavos {
   const t = Math.max(0, taxable);
   return r(t * (small && t <= 5_000_000_00 ? 0.2 : 0.25));

@@ -34,7 +34,8 @@ export default function ProductsPage() {
   const [form, setForm] = useState<typeof empty>(empty);
   const [catName, setCatName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { branchId } = useMe();
+  const { branchId, profile, modules } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const [detail, setDetail] = useState<any | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [modifiers, setModifiers] = useState<Modifier[]>([]);
@@ -66,7 +67,7 @@ export default function ProductsPage() {
     setForm(
       p
         ? { name: p.name, selling_price: (p.selling_price / 100).toFixed(2), cost_price: (p.cost_price / 100).toFixed(2), category_id: p.category_id ?? "", sku: p.sku ?? "", barcode: p.barcode ?? "", unit: p.unit, min_stock: String(p.min_stock), track_stock: !!p.track_stock, vat_exempt: !!p.vat_exempt, is_ingredient: !!p.is_ingredient, grabfood: cp.grabfood ? (cp.grabfood / 100).toFixed(2) : "", foodpanda: cp.foodpanda ? (cp.foodpanda / 100).toFixed(2) : "", is_service: !!p.is_service, duration_min: p.duration_min ? String(p.duration_min) : "", commission_pct: p.commission_bps ? String(p.commission_bps / 100) : "", rx_required: !!p.rx_required, track_batches: !!p.track_batches, classification: p.classification ?? "" }
-        : empty,
+        : { ...empty, unit: units[0] || "pc", is_service: profile.serviceFirst, track_stock: !profile.serviceFirst },
     );
   };
 
@@ -181,7 +182,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Products" description="Changes reach every terminal at its next sync." actions={<><Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button><Button onClick={() => open()}>Add product</Button></>} />
+      <PageHeader title={profile.nav.products} description={isFreelance ? "Your services, fixed-price packages, and hourly or monthly retainers." : "Changes reach every terminal at its next sync."} actions={<><Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button><Button onClick={() => open()}>Add {profile.terms.itemSingular.toLowerCase()}</Button></>} />
       <div className="grid gap-6 lg:grid-cols-4">
         <Card className="lg:col-span-3">
           <div className="mb-4 flex flex-wrap gap-3">
@@ -209,7 +210,7 @@ export default function ProductsPage() {
 
       <Modal
         open={!!editing}
-        title={editing?.id ? `Edit ${editing.name}` : "New product"}
+        title={editing?.id ? `Edit ${editing.name}` : `New ${profile.terms.itemSingular.toLowerCase()}`}
         onClose={() => setEditing(null)}
         footer={
           <>
@@ -220,41 +221,45 @@ export default function ProductsPage() {
       >
         <Field label="Name"><Input value={form.name} onChange={f("name")} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Selling price (₱, VAT included if VAT-registered)"><Input inputMode="decimal" value={form.selling_price} onChange={f("selling_price")} /></Field>
-          <Field label="Cost (₱)"><Input inputMode="decimal" value={form.cost_price} onChange={f("cost_price")} /></Field>
+          <Field label={isFreelance ? "Rate or package price (₱)" : "Selling price (₱, VAT included if VAT-registered)"}><Input inputMode="decimal" value={form.selling_price} onChange={f("selling_price")} /></Field>
+          <Field label={isFreelance ? "Direct cost / subcontractor (₱)" : "Cost (₱)"}><Input inputMode="decimal" value={form.cost_price} onChange={f("cost_price")} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="GrabFood price (₱, optional)"><Input inputMode="decimal" value={form.grabfood} onChange={f("grabfood")} /></Field>
-          <Field label="foodpanda price (₱, optional)"><Input inputMode="decimal" value={form.foodpanda} onChange={f("foodpanda")} /></Field>
-        </div>
+        {modules.includes("delivery_platforms") && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="GrabFood price (₱, optional)"><Input inputMode="decimal" value={form.grabfood} onChange={f("grabfood")} /></Field>
+            <Field label="foodpanda price (₱, optional)"><Input inputMode="decimal" value={form.foodpanda} onChange={f("foodpanda")} /></Field>
+          </div>
+        )}
         <Field label="Category"><Select value={form.category_id} onChange={f("category_id")}><option value="">None</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label="SKU"><Input value={form.sku} onChange={f("sku")} /></Field>
-          <Field label="Barcode"><Input value={form.barcode} onChange={f("barcode")} /></Field>
+        <div className={`grid grid-cols-1 gap-3 ${isFreelance ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+          <Field label={isFreelance ? "Service code (optional)" : "SKU"}><Input value={form.sku} onChange={f("sku")} /></Field>
+          {!isFreelance && <Field label="Barcode"><Input value={form.barcode} onChange={f("barcode")} /></Field>}
           <Field label="Unit" hint="Pick or type your own"><Input value={form.unit} onChange={f("unit")} list="unit-options" /><datalist id="unit-options">{units.map((u) => <option key={u} value={u} />)}</datalist></Field>
         </div>
-        <Field label="Low-stock alert at"><Input type="number" step="any" value={form.min_stock} onChange={f("min_stock")} /></Field>
+        {form.track_stock && <Field label="Low-stock alert at"><Input type="number" step="any" value={form.min_stock} onChange={f("min_stock")} /></Field>}
         {editing?.id && form.track_stock && <PacksCard productId={editing.id as string} baseUnit={form.unit || "pc"} />}
         <div className="space-y-1 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_stock} onChange={f("track_stock")} /> Track stock</label>
+          {!isFreelance && <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_stock} onChange={f("track_stock")} /> Track stock</label>}
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.vat_exempt} onChange={f("vat_exempt")} /> VAT-exempt item</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_ingredient} onChange={f("is_ingredient")} /> Ingredient (hidden from POS, used in recipes)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_service} onChange={f("is_service")} /> Service (haircut, massage): can be booked and credited to staff</label>
+          {modules.includes("recipes") && <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_ingredient} onChange={f("is_ingredient")} /> Ingredient (hidden from POS, used in recipes)</label>}
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_service} onChange={f("is_service")} /> {isFreelance ? "Service / retainer deliverable" : "Service (haircut, massage, consultation): can be booked and credited to staff"}</label>
         </div>
         {form.is_service && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Duration (minutes)"><Input type="number" min={5} step={5} value={form.duration_min} onChange={f("duration_min")} /></Field>
-            <Field label="Staff commission (%)"><Input type="number" min={0} max={100} step="any" value={form.commission_pct} onChange={f("commission_pct")} /></Field>
+            <Field label="Duration (minutes, optional)"><Input type="number" min={5} step={5} value={form.duration_min} onChange={f("duration_min")} /></Field>
+            {!isFreelance && <Field label="Staff commission (%)"><Input type="number" min={0} max={100} step="any" value={form.commission_pct} onChange={f("commission_pct")} /></Field>}
           </div>
         )}
-        <details className="text-sm">
-          <summary className="cursor-pointer text-stone-700">Pharmacy</summary>
-          <div className="mt-2 space-y-1">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={form.rx_required} onChange={f("rx_required")} /> Prescription required (cashier must enter the Rx reference)</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_batches} onChange={f("track_batches")} /> Track batches and expiry (sell earliest expiry first)</label>
-            <Field label="Classification"><Input value={form.classification} onChange={f("classification")} placeholder="OTC, Rx, Dangerous drug" /></Field>
-          </div>
-        </details>
+        {(profile.archetype === "health" || modules.includes("batches")) && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-stone-700">Pharmacy & batch expiry</summary>
+            <div className="mt-2 space-y-1">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.rx_required} onChange={f("rx_required")} /> Prescription required (cashier must enter the Rx reference)</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_batches} onChange={f("track_batches")} /> Track batches and expiry (sell earliest expiry first)</label>
+              <Field label="Classification"><Input value={form.classification} onChange={f("classification")} placeholder="OTC, Rx, Dangerous drug" /></Field>
+            </div>
+          </details>
+        )}
         <div className="border-t border-stone-200 pt-3">
           <div className="mb-2 text-sm font-medium">Photos</div>
           {!editing?.id ? (

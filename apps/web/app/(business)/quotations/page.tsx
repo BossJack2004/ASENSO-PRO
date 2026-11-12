@@ -24,7 +24,8 @@ const TONE: Record<string, "neutral" | "good" | "warn" | "bad"> = { draft: "neut
  */
 function Quotations() {
   const { branchId, prompt } = useBranchRequired();
-  const { modules } = useMe();
+  const { modules, profile } = useMe();
+  const isFreelance = profile.archetype === "freelance";
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
@@ -34,7 +35,7 @@ function Quotations() {
   const [sel, setSel] = useState<string | null>(null);
   const one = useApi<any>(sel ? `/quotations/${sel}` : null);
   const [making, setMaking] = useState(false);
-  const [form, setForm] = useState({ name: "", contact: "", email: "", valid: manilaToday(15), discount: "", terms: "50% down payment, balance on delivery.", notes: "" });
+  const [form, setForm] = useState({ name: "", contact: "", email: "", valid: manilaToday(15), discount: "", terms: profile.terms.defaultQuoteTerms, notes: "" });
   const [lines, setLines] = useState<PickLine[]>([]);
   const [book, setBook] = useState<{ title: string; date: string; time: string; venue: string; pax: string; deposit: string; method: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,26 +78,26 @@ function Quotations() {
   const open = x && ["draft", "sent", "accepted"].includes(x.status) && x.shown_status !== "expired";
   return (
     <div className="space-y-4">
-      <PageHeader title="Quotations" description="Send a quote the customer can accept online, then sell it or schedule the work." actions={<Button onClick={() => { setMaking(true); setError(null); }}>New quotation</Button>} />
+      <PageHeader title={profile.nav.quotations} description={isFreelance ? "Send a client proposal link they can approve online, then convert it into a project or invoice." : "Send a quote the customer can accept online, then sell it or schedule the work."} actions={<Button onClick={() => { setForm((prev) => ({ ...prev, terms: prev.terms || profile.terms.defaultQuoteTerms })); setMaking(true); setError(null); }}>{isFreelance ? "New proposal" : "New quotation"}</Button>} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Waiting for answer" value={d ? peso(d.totals.pending) : "…"} />
-        <Stat label="Accepted, not yet done" value={d ? peso(d.totals.accepted) : "…"} note={d ? `${d.totals.accepted_count ?? 0} quotation(s)` : undefined} />
+        <Stat label="Accepted, not yet billed" value={d ? peso(d.totals.accepted) : "…"} note={d ? `${d.totals.accepted_count ?? 0} approved` : undefined} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {[["open", "Open"], ["accepted", "Accepted"], ["converted", "Done"], ["declined", "Declined"], ["all", "All"]].map(([id, label]) => <button key={id} onClick={() => setStatus(id)} className={`rounded-full px-3 py-1.5 text-sm ${status === id ? "bg-navy text-white" : "border border-stone-300"}`}>{label}</button>)}
         <Input className="w-full md:ml-auto md:w-72" placeholder="Number, name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <Table rows={d?.quotations} onRowClick={(r: any) => setSel(r.id)} empty="No quotations here." columns={[
-        { key: "number", header: "Quote" },
-        { key: "customer_name", header: "Customer" },
+      <Table rows={d?.quotations} onRowClick={(r: any) => setSel(r.id)} empty={`No ${profile.nav.quotations.toLowerCase()} here.`} columns={[
+        { key: "number", header: isFreelance ? "Proposal" : "Quote" },
+        { key: "customer_name", header: profile.terms.customerSingular },
         { key: "total", header: "Total", align: "right", render: (r: any) => peso(r.total) },
         { key: "status_label", header: "Status", render: (r: any) => <Badge tone={TONE[r.shown_status]}>{r.status_label}</Badge> },
         { key: "valid_until", header: "Valid until" },
       ]} />
 
-      <Modal open={making} title="New quotation" onClose={() => setMaking(false)} footer={<Button onClick={save}>Save quotation</Button>}>
+      <Modal open={making} title={isFreelance ? "New proposal" : "New quotation"} onClose={() => setMaking(false)} footer={<Button onClick={save}>{isFreelance ? "Save proposal" : "Save quotation"}</Button>}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Customer"><Input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label={profile.terms.customerSingular}><Input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Mobile number"><Input inputMode="tel" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
           <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
           <Field label="Valid until"><Input type="date" value={form.valid} onChange={(e) => setForm({ ...form, valid: e.target.value })} /></Field>
@@ -111,11 +112,11 @@ function Quotations() {
         <ErrorText>{error}</ErrorText>
       </Modal>
 
-      <Modal open={!!sel} title={x ? `${x.number} · ${x.customer_name}` : "Quotation"} onClose={() => { setSel(null); setBook(null); }} footer={x && (
+      <Modal open={!!sel} title={x ? `${x.number} · ${x.customer_name}` : (isFreelance ? "Proposal" : "Quotation")} onClose={() => { setSel(null); setBook(null); }} footer={x && (
         <>
           <Button variant="secondary" onClick={() => window.open(`/quotations/${x.id}/print`, "_blank")}>Print or PDF</Button>
           {open && <Button variant="secondary" onClick={() => send(x)}>Send link</Button>}
-          {open && <Button onClick={() => router.push(`/pos?quote=${x.id}`)}>Sell now</Button>}
+          {open && <Button onClick={() => router.push(`/pos?quote=${x.id}`)}>{isFreelance ? "Invoice now" : "Sell now"}</Button>}
         </>
       )}>
         {!x ? <Skeleton className="h-40" /> : (
@@ -128,8 +129,8 @@ function Quotations() {
               <div className="flex flex-wrap gap-2">
                 {x.status !== "accepted" && <Button variant="ghost" onClick={() => setStat("accepted")}>Mark accepted</Button>}
                 <Button variant="ghost" onClick={() => setStat("declined")}>Declined</Button>
-                {modules.includes("job_orders") && <Button variant="ghost" onClick={toJob}>Make job order</Button>}
-                {modules.includes("event_bookings") && <Button variant="ghost" onClick={() => setBook({ title: "", date: "", time: "", venue: "", pax: "", deposit: "", method: "cash" })}>Book the event</Button>}
+                {modules.includes("job_orders") && <Button variant="ghost" onClick={toJob}>{isFreelance ? "Start project" : "Make job order"}</Button>}
+                {modules.includes("event_bookings") && <Button variant="ghost" onClick={() => setBook({ title: "", date: "", time: "", venue: "", pax: "", deposit: "", method: isFreelance ? "bank_transfer" : "cash" })}>{isFreelance ? "Schedule shoot / gig" : "Book the event"}</Button>}
               </div>
             )}
             {book && (
