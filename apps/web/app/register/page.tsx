@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { INDUSTRIES, slugify, slugProblem } from "@precodes/core";
+import { INDUSTRIES, INDUSTRY_BY_ID, TOOL_IDS, availableTabs, slugify, slugProblem, type TabId } from "@precodes/core";
+import { FeaturePicker, ScreenPicker } from "@/components/feature-picker";
 import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
@@ -14,7 +15,18 @@ const ICONS: Record<string, string> = {
 };
 const GROUPS = ["Stores", "Food and drinks", "Services", "Health", "Stay", "Other"] as const;
 const MODES = { standalone_tablet: "One tablet or phone", tablet_with_printer: "Tablet with receipt printer", desktop: "Desktop or laptop", multi_terminal: "Several counters, one branch", multi_branch: "Several branches" };
-const STEPS = ["You", "Business", "Details", "Account"];
+const STEPS = ["You", "Business", "Features", "Setup", "Details", "Account"];
+const LAST = STEPS.length - 1;
+const Q = {
+  branches: { q: "How many branches?", a: [["1", "One"], ["2-3", "2 to 3"], ["4+", "4 or more"]] },
+  staff: { q: "How many people work with you?", a: [["0", "Just me"], ["1-5", "1 to 5"], ["6-20", "6 to 20"], ["20+", "More than 20"]] },
+  focus: { q: "What do you want to fix first?", a: [["sales", "Selling faster"], ["stock", "Knowing my stock"], ["staff", "Staff and payroll"], ["money", "Profit and taxes"], ["all", "All of it"]] },
+} as const;
+const MULTI = {
+  sellHow: { q: "How do you sell?", a: [["counter", "At the counter"], ["tables", "At tables"], ["delivery", "Delivery apps"], ["online", "Online or chat orders"], ["booking", "By booking or appointment"]] },
+  devices: { q: "What will you use?", a: [["android", "Android tablet or phone"], ["ipad", "iPad or iPhone"], ["windows", "Windows computer"], ["mac", "Mac"], ["browser", "Just a browser"]] },
+  payments: { q: "How do customers pay?", a: [["cash", "Cash"], ["gcash", "GCash"], ["maya", "Maya"], ["card", "Card"], ["credit", "Utang or credit"]] },
+} as const;
 
 function Choice({ active, onClick, icon, title, note }: { active: boolean; onClick: () => void; icon: string; title: string; note?: string }) {
   return (
@@ -40,6 +52,30 @@ function RegisterForm() {
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
   const [hasSite, setHasSite] = useState<boolean>(false);
+  const [mode, setMode] = useState<"type" | "own">("type");
+  // Features and tablet screens. Filled from the kind of business, or picked one by one.
+  const [features, setFeatures] = useState<string[]>([...TOOL_IDS]);
+  const [tabs, setTabs] = useState<TabId[]>([]);
+  const [setup, setSetup] = useState<Record<string, string | string[]>>({ branches: "1", staff: "1-5", focus: "all", sellHow: ["counter"], devices: ["android"], payments: ["cash", "gcash"] });
+  const pickIndustry = (id: string) => {
+    setF({ ...f, industry: id });
+    const mods = [...(INDUSTRY_BY_ID[id]?.modules ?? []), ...TOOL_IDS];
+    setFeatures(mods);
+    setTabs(availableTabs(mods));
+  };
+  // Answers that imply a feature switch it on, so the setup matches what the owner said.
+  const applyAnswers = () => {
+    const add = new Set(features);
+    const sell = setup.sellHow as string[];
+    if (sell.includes("tables")) { add.add("tables"); add.add("kitchen_tickets"); add.add("split_bill"); }
+    if (sell.includes("delivery")) add.add("delivery_platforms");
+    if (sell.includes("booking")) add.add("appointments");
+    if (setup.branches !== "1") add.add("transfers");
+    if (setup.staff !== "0") { add.add("staff_hr"); add.add("payroll"); }
+    const next = [...add];
+    setFeatures(next);
+    setTabs((t) => { const av = availableTabs(next); return [...t.filter((x) => av.includes(x)), ...av.filter((x) => !t.includes(x))]; });
+  };
   const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "", slug: "" });
   // Follows the business name until the owner types their own.
   const [slugEdited, setSlugEdited] = useState(false);
@@ -53,19 +89,23 @@ function RegisterForm() {
   const canNext = [
     role === "owner",
     !!f.industry && (f.industry !== "custom" || f.industryLabel.trim().length >= 2),
+    true,
+    true,
     !!f.businessName.trim() && !slugIssue && !!f.address.trim() && !!f.contactNumber.trim() && (!hasSite || /^https?:\/\/[^\s.]+\.\S+$/i.test(normalizedWebsite)),
     !!f.ownerName.trim() && (!!googleToken || (f.email.includes("@") && f.password.length >= 8)),
   ][step];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (step < 3) {
-      if (canNext) setStep(step + 1);
+    if (step < LAST) {
+      if (!canNext) return;
+      if (step === 3) applyAnswers();
+      setStep(step + 1);
       return;
     }
     setBusy(true);
     setError(null);
-    const body = { ...f, slug: slug || undefined, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? normalizedWebsite : undefined, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
+    const body = { ...f, slug: slug || undefined, industryLabel: f.industry === "custom" ? f.industryLabel.trim() : undefined, tin: f.tin || undefined, licenseKey: f.licenseKey || undefined, website: hasSite ? normalizedWebsite : undefined, modules: features.filter((x) => !TOOL_IDS.includes(x)), tools: features.filter((x) => TOOL_IDS.includes(x)), tabs, setup, ...(googleToken ? { googleToken, email: undefined, password: undefined } : {}) };
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
@@ -77,7 +117,7 @@ function RegisterForm() {
       <form onSubmit={submit} className="w-full space-y-5">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-navy">Start your 14-day free trial</h1>
-          <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Four short steps. No credit card."}</p>
+          <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Six short steps. Every feature is open for 14 days. No credit card."}</p>
         </div>
         {step === 0 && !googleToken && googleOn && (
           <>
@@ -106,18 +146,24 @@ function RegisterForm() {
 
         {step === 1 && (
           <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1" role="radiogroup" aria-label="How to set up">
+              <button type="button" role="radio" aria-checked={mode === "type"} onClick={() => setMode("type")} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "type" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>Pick my kind of business</button>
+              <button type="button" role="radio" aria-checked={mode === "own"} onClick={() => { setMode("own"); pickIndustry("custom"); }} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "own" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>I want to build my own</button>
+            </div>
+            {mode === "type" ? <>
             <p className="font-medium">What kind of business do you have?</p>
-            <p className="text-sm text-stone-600">This picks the screens you start with. You can switch features on or off later in Settings.</p>
-            <div className="max-h-[52vh] space-y-4 overflow-y-auto pr-1">
+            <p className="text-sm text-stone-600">This picks the features you start with. You can add or remove any of them on the next step and later in Settings.</p>
+            <div className="max-h-[48vh] space-y-4 overflow-y-auto pr-1">
               {GROUPS.map((g) => (
                 <div key={g}>
                   <p className="mb-2 text-sm font-semibold text-stone-500">{g}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {INDUSTRIES.filter((i) => i.group === g).map((i) => <Choice key={i.id} active={f.industry === i.id} onClick={() => setF({ ...f, industry: i.id })} icon={ICONS[i.id] ?? "🏪"} title={i.label} note={i.note} />)}
+                    {INDUSTRIES.filter((i) => i.group === g).map((i) => <Choice key={i.id} active={f.industry === i.id} onClick={() => pickIndustry(i.id)} icon={ICONS[i.id] ?? "🏪"} title={i.label} note={i.note} />)}
                   </div>
                 </div>
               ))}
             </div>
+            </> : <p className="text-sm text-stone-600">Name your business type, then pick exactly what you need on the next step.</p>}
             {f.industry === "custom" && (
               <div className="ap-fade">
                 <Field label="What kind of business is it?" hint="For example: ukay-ukay, rice dealer, gym, events supply"><Input value={f.industryLabel} onChange={set("industryLabel")} autoFocus maxLength={60} /></Field>
@@ -130,6 +176,39 @@ function RegisterForm() {
         )}
 
         {step === 2 && (
+          <div className="space-y-5">
+            <div>
+              <p className="font-medium">What do you need?</p>
+              <p className="text-sm text-stone-600">Tap to add or remove. All of these are open during the 14-day trial.</p>
+            </div>
+            <FeaturePicker on={features} setOn={(ids) => { setFeatures(ids); setTabs((t) => { const av = availableTabs(ids); return [...t.filter((x) => av.includes(x)), ...av.filter((x) => !t.includes(x))]; }); }} />
+            <div>
+              <p className="font-medium">Screens on your tablet</p>
+              <p className="mb-2 text-sm text-stone-600">Tap to show or hide, and use the arrows to order them. Sell and Settings always stay.</p>
+              <ScreenPicker modules={features} tabs={tabs.length ? tabs : availableTabs(features)} setTabs={setTabs} />
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-5">
+            <p className="text-sm text-stone-600">A few questions so the dashboard starts the way you work. Skip any you are not sure of.</p>
+            {(Object.keys(Q) as (keyof typeof Q)[]).map((k) => (
+              <div key={k}>
+                <p className="mb-2 text-sm font-medium">{Q[k].q}</p>
+                <div className="flex flex-wrap gap-2">{Q[k].a.map(([v, l]) => <button key={v} type="button" aria-pressed={setup[k] === v} onClick={() => setSetup({ ...setup, [k]: v })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${setup[k] === v ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>)}</div>
+              </div>
+            ))}
+            {(Object.keys(MULTI) as (keyof typeof MULTI)[]).map((k) => (
+              <div key={k}>
+                <p className="mb-2 text-sm font-medium">{MULTI[k].q} <span className="font-normal text-stone-500">Pick all that apply.</span></p>
+                <div className="flex flex-wrap gap-2">{MULTI[k].a.map(([v, l]) => { const cur = setup[k] as string[]; const on = cur.includes(v); return <button key={v} type="button" aria-pressed={on} onClick={() => setSetup({ ...setup, [k]: on ? cur.filter((x) => x !== v) : [...cur, v] })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>; })}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {step === 4 && (
           <div className="space-y-4">
             <Field label="Business name"><Input value={f.businessName} onChange={set("businessName")} required /></Field>
             {f.businessName && (
@@ -159,7 +238,7 @@ function RegisterForm() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 5 && (
           <div className="space-y-4">
             <Field label="Your full name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
             {googleToken ? (
@@ -179,7 +258,7 @@ function RegisterForm() {
         <ErrorText>{error}</ErrorText>
         <div className="flex gap-2">
           {step > 0 && <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>Back</Button>}
-          <Button type="submit" disabled={busy || !canNext} className="flex-1">{step < 3 ? "Continue" : busy ? "Creating…" : "Create account"}</Button>
+          <Button type="submit" disabled={busy || !canNext} className="flex-1">{step < LAST ? "Continue" : busy ? "Creating…" : "Create account"}</Button>
         </div>
         <p className="text-sm text-stone-600">Already have an account? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
       </form>

@@ -18,7 +18,7 @@ env.OUTBOUND_FETCH = (async (input: RequestInfo | URL, init?: RequestInit) => {
   outbound.push({ url, body, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
   const j = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
   if (url.startsWith("https://api.brevo.com")) return brevoFails ? j({ message: "Key not found" }, 401) : j({ messageId: `<m${outbound.length}@brevo>` }, 201);
-  if (url.includes("hit-pay.com/v1/payment-requests")) return j({ id: "hp-req-1", url: "https://securecheckout.sandbox.hit-pay.com/pay/hp-req-1", status: "pending" }, 201);
+  if (url.includes("hit-pay.com/v1/payment-requests")) { const rid = `hp-req-${outbound.length}`; return j({ id: rid, url: `https://securecheckout.sandbox.hit-pay.com/pay/${rid}`, status: "pending" }, 201); }
   if (url === "https://oauth2.googleapis.com/token") {
     const code = new URLSearchParams(body).get("code");
     const claims = code === "new-user" ? { sub: "g-new", email: "newowner@gmail.com", name: "Nora Diaz" } : { sub: "g-ana", email: "ana@shop.ph", name: "Ana" };
@@ -142,7 +142,7 @@ test("password reset by email: one use, signs out old sessions", async () => {
 test("HitPay: checkout, signed webhook activates a new license once", async () => {
   const plans = await call("GET", "/api/v1/billing/plans", undefined, ownerToken);
   assert.equal(plans.data.onlinePayment, true);
-  const starter = plans.data.plans.find((p: any) => p.code === "starter");
+  const starter = plans.data.plans.find((p: any) => p.code === "tindahan");
   const co = await call("POST", "/api/v1/billing/checkout", { planId: starter.id }, ownerToken);
   assert.equal(co.status, 201, JSON.stringify(co.data));
   assert.match(co.data.url, /hit-pay\.com/);
@@ -165,7 +165,7 @@ test("HitPay: checkout, signed webhook activates a new license once", async () =
   assert.equal((await hook(payload, sig)).data.duplicate, true, "HitPay retries do not make a second license");
 
   const lic = await call("GET", "/api/v1/licenses/current", undefined, ownerToken);
-  assert.equal(lic.data.plan_code, "starter");
+  assert.equal(lic.data.plan_code, "tindahan");
   assert.equal(lic.data.status, "active");
   const pays = await call("GET", "/api/v1/billing/payments", undefined, ownerToken);
   assert.equal(pays.data[0].status, "completed");
@@ -283,4 +283,58 @@ test("admin suite: revenue, trials, announcements, usage, PTU and tax tracker, V
   assert.equal(mine.data[0].status, "submitted");
   assert.equal(mine.data[0].reference, "OCN-123");
   assert.equal((await call("GET", "/api/v1/provider/compliance", undefined, O)).status, 403);
+});
+
+test("plans: change any time, add-ons, prorated upgrade, scheduled downgrade, features by plan", async () => {
+  const r = await call("POST", "/api/v1/auth/register", { email: "plans@shop.ph", password: "plans-pass-1", businessName: "Plan Shop", ownerName: "Pia", contactNumber: "1", address: "QC", businessType: "retail", setup: { branches: "1", staff: "6-20", sellHow: ["counter", "tables"], devices: ["android"], payments: ["cash", "gcash"], focus: "staff" }, modules: ["tables", "kitchen_tickets"] });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const O = r.data.accessToken;
+  const pub = await call("GET", "/api/v1/public/plans");
+  assert.equal(pub.data.plans.length, 5);
+  // During the trial everything is open.
+  let s = await call("GET", "/api/v1/billing/summary", undefined, O);
+  assert.equal(s.data.trial, true);
+  assert.ok(s.data.allowed.includes("payroll"));
+  assert.equal((await call("GET", "/api/v1/payroll/runs", undefined, O)).status, 200);
+  // Owner's choices from sign-up are saved.
+  const feats = await call("GET", "/api/v1/business/features", undefined, O);
+  assert.ok(feats.data.items.find((i: any) => i.id === "tables").on);
+  // Quote: Negosyo + 5 users + 1 device = 677.
+  const q = await call("POST", "/api/v1/billing/quote", { plan: "negosyo", addons: { users5: 1, device: 1 } }, O);
+  assert.equal(q.data.quote.total, 67700);
+  assert.equal(q.data.dueNow, 67700);
+  assert.equal((await call("POST", "/api/v1/billing/quote", { plan: "asenso", addons: { payroll: 1 } }, O)).status, 400);
+  // Pay for Negosyo; the webhook applies plan and add-ons.
+  const ch = await call("POST", "/api/v1/billing/change", { plan: "negosyo", addons: { users5: 1, device: 1 } }, O);
+  assert.equal(ch.status, 201, JSON.stringify(ch.data));
+  const pay = (id: string, amount: number) => {
+    const body = JSON.stringify({ id: "x", reference_number: id, status: "completed", amount: (amount / 100).toFixed(2), payments: [{ id: `hp-${id}` }] });
+    return hmacHex("hp-salt-0001", body).then((sig) => call("POST", "/api/v1/billing/webhooks/hitpay", body, undefined, { "hitpay-signature": sig }));
+  };
+  assert.equal((await pay(ch.data.paymentId, ch.data.amount)).status, 200);
+  s = await call("GET", "/api/v1/billing/summary", undefined, O);
+  assert.equal(s.data.current.plan, "negosyo");
+  assert.equal(s.data.current.limits.users, 15);
+  assert.equal(s.data.current.limits.devices, 4);
+  assert.equal(s.data.trial, false);
+  // Payroll is not in Negosyo: the API says so; adding the payroll add-on is a prorated upgrade.
+  const blocked = await call("GET", "/api/v1/payroll/runs", undefined, O);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.data.error.code, "plan_feature");
+  const up = await call("POST", "/api/v1/billing/quote", { plan: "negosyo", addons: { users5: 1, device: 1, payroll: 1 } }, O);
+  assert.ok(up.data.dueNow > 0 && up.data.dueNow <= 14900, `prorated ${up.data.dueNow}`);
+  const ch2 = await call("POST", "/api/v1/billing/change", { plan: "negosyo", addons: { users5: 1, device: 1, payroll: 1 } }, O);
+  await pay(ch2.data.paymentId, ch2.data.amount);
+  assert.equal((await call("GET", "/api/v1/payroll/runs", undefined, O)).status, 200);
+  const after = await call("GET", "/api/v1/billing/summary", undefined, O);
+  assert.equal(after.data.current.expiresAt, s.data.current.expiresAt, "mid-period upgrade keeps the end date");
+  // A cheaper choice waits for the renewal.
+  const down = await call("POST", "/api/v1/billing/change", { plan: "tindahan" }, O);
+  assert.equal(down.data.scheduled, true);
+  assert.equal((await call("GET", "/api/v1/billing/summary", undefined, O)).data.pending.plan, "tindahan");
+  // Owner hides a tool; the API follows.
+  const on = (await call("GET", "/api/v1/business/features", undefined, O)).data.items.filter((i: any) => i.on && i.id !== "expenses").map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on }, O)).status, 200);
+  assert.equal((await call("GET", "/api/v1/expenses", undefined, O)).data.error.code, "feature_off");
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "delivery_platforms"] }, O)).status, 403);
 });

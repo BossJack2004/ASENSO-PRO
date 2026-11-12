@@ -166,3 +166,13 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 | `announcements`, `announcement_dismissals` | Messages from Precodes on business dashboards, and who closed them |
 | `compliance_cases` | PTU, tax filing and BIR registration work Precodes does for a business |
 | `admin_alerts` | Every alert sent to the admin and by which channel |
+
+
+## Migration 0017
+
+| Change | Purpose |
+|---|---|
+| New `subscription_plans` rows | libre, tindahan, negosyo, asenso, pro and their yearly versions. The trial gets Pro limits; starter, growth and business_yearly are no longer sold |
+| `license_keys.addons` | Add-ons bought with the license |
+| `payments.details` | Plan, period, add-ons and end date for a plan change |
+| `businesses.setup_answers`, `hidden_tools`, `pending_plan` | Sign-up answers, tools the owner switched off, a cheaper plan waiting for renewal |

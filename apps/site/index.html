@@ -207,6 +207,38 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 }
 @media(max-width:720px){.fx-panel{grid-template-columns:1fr;gap:24px}.fx-panel h3{font-size:26px}}
 
+
+/* Pricing */
+#pricing{background:#fff}
+.pr-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+.pr-toggle{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--page);border-radius:12px;padding:4px}
+.pr-toggle button{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:9px;padding:10px 16px;background:none;color:var(--slate);cursor:pointer}
+.pr-toggle button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(2,32,95,.15)}
+.pr-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+@media(max-width:1060px){.pr-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -28px;padding:4px 28px 10px}.pr-card{flex:0 0 260px;scroll-snap-align:start}}
+@media(max-width:420px){.pr-grid{margin:0 -20px;padding:4px 20px 10px}}
+.pr-card{border:1.5px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;background:#fff}
+.pr-card.pop{border-color:var(--ink);box-shadow:0 18px 40px -26px rgba(2,32,95,.6)}
+.pr-card h3{font-size:22px;letter-spacing:-.01em}
+.pr-card .who{font-size:14px;color:var(--slate);min-height:2.6em}
+.pr-price{font-size:34px;font-weight:800;letter-spacing:-.03em;margin:12px 0 2px;font-variant-numeric:tabular-nums}
+.pr-price small{font-size:15px;font-weight:500;color:var(--slate)}
+.pr-lim{font-size:14px;color:var(--slate);margin-bottom:14px}
+.pr-card ul{list-style:none;display:grid;gap:7px;align-content:start;font-size:15px;margin-bottom:18px;flex:1}
+.pr-card li{padding-left:20px;position:relative}
+.pr-card li:before{content:"";position:absolute;left:0;top:.6em;width:10px;height:3px;border-radius:2px;background:var(--mango)}
+.pr-card .btn{text-align:center}
+.pr-tag{display:inline-block;font-size:12px;font-weight:800;background:#FFE6D6;color:#9a3a00;border-radius:999px;padding:3px 10px;margin-left:6px;vertical-align:middle}
+.pr-more{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-top:22px}
+@media(max-width:860px){.pr-more{grid-template-columns:1fr}}
+.pr-box{background:var(--page);border-radius:18px;padding:20px}
+.pr-box h3{font-size:19px;margin-bottom:10px}
+.pr-box table{width:100%;border-collapse:collapse;font-size:15px}
+.pr-box td{padding:7px 0;border-bottom:1px solid var(--line)}
+.pr-box tr:last-child td{border:0}
+.pr-box td:last-child{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pr-box p{font-size:15px;color:var(--slate);margin-bottom:12px}
+
 /* Devices and downloads: a 3D stage that opens up as you scroll */
 #devices{background:var(--ink);color:#fff;border:0;overflow:hidden;padding:96px 0 110px}
 #devices h2{color:#fff}
@@ -285,6 +317,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <nav>
     <a class="hide-sm" href="#features">Features</a>
     <a class="hide-sm" href="#devices">Download</a>
+    <a class="hide-sm" href="#pricing">Pricing</a>
     <a class="hide-sm" href="#businesses">Businesses</a>
     <a class="hide-sm" href="#faq">Questions</a>
     <a data-app="/login" href="/login">Log in</a>
@@ -479,6 +512,20 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   </div>
 </div></section>
 
+
+<section id="pricing" aria-labelledby="pricing-title"><div class="wrap">
+  <div class="pr-top">
+    <div><h2 id="pricing-title">Every feature free for 14 days, then pick a plan</h2><p class="intro" style="margin:0">No credit card to start. Change plan or add more any time from your dashboard.</p></div>
+    <div class="pr-toggle" role="group" aria-label="Billing period"><button type="button" aria-pressed="true" data-p="m">Monthly</button><button type="button" aria-pressed="false" data-p="y">Yearly, 2 months free</button></div>
+  </div>
+  <div class="pr-grid"><div class="pr-card"><h3>Libre</h3><p class="who">Starting out, one seller</p><p class="pr-price" data-m="0">₱0<small> forever</small></p><p class="pr-lim">1 device, 1 user</p><ul><li>Point of sale and receipts</li><li>Products and basic stock</li><li>30 days of sales history</li></ul><a class="btn btn-line" href="https://app.asensopro.com/register">Start free</a></div><div class="pr-card"><h3>Tindahan</h3><p class="who">Small store with 1 or 2 helpers</p><p class="pr-price" data-m="199">₱199<small>/month</small></p><p class="pr-lim">1 branch, 2 devices, 3 users</p><ul><li>Everything in Libre</li><li>Expenses and owner dashboard</li><li>Barcodes, sizes, add-ons, wholesale</li></ul><a class="btn btn-line" href="https://app.asensopro.com/register">Start free trial</a></div><div class="pr-card pop"><h3>Negosyo<span class="pr-tag">Most picked</span></h3><p class="who">Carinderia, cafe, salon with staff</p><p class="pr-price" data-m="499">₱499<small>/month</small></p><p class="pr-lim">1 branch, 3 devices, 10 users</p><ul><li>Everything in Tindahan</li><li>Tables, kitchen screen, bookings, rooms</li><li>Staff schedules, attendance, leave</li></ul><a class="btn btn-go" href="https://app.asensopro.com/register">Start free trial</a></div><div class="pr-card"><h3>Asenso</h3><p class="who">Growing business</p><p class="pr-price" data-m="999">₱999<small>/month</small></p><p class="pr-lim">3 branches, 10 devices, 30 users</p><ul><li>Everything in Negosyo</li><li>Payroll with SSS, PhilHealth, Pag-IBIG</li><li>Taxes, price calculator, supplier orders, your own brand</li></ul><a class="btn btn-line" href="https://app.asensopro.com/register">Start free trial</a></div><div class="pr-card"><h3>Pro</h3><p class="who">Many branches</p><p class="pr-price" data-m="1999">₱1,999<small>/month</small></p><p class="pr-lim">10 branches, 30 devices, unlimited users</p><ul><li>Everything in Asenso</li><li>GrabFood and foodpanda inbox</li><li>Priority support</li></ul><a class="btn btn-line" href="https://app.asensopro.com/register">Start free trial</a></div></div>
+  <div class="pr-more">
+    <div class="pr-box"><h3>Add only what you need</h3><p>A Negosyo with 15 staff and 4 devices pays ₱499 + ₱79 + ₱99 = ₱677 a month. If add-ons ever cost more than the next plan, the dashboard tells you.</p>
+      <table><tr><td>5 more users</td><td>₱79/mo</td></tr><tr><td>1 more device</td><td>₱99/mo</td></tr><tr><td>1 more branch, with a device</td><td>₱199/mo</td></tr><tr><td>Payroll on Tindahan or Negosyo</td><td>₱149/mo</td></tr></table></div>
+    <div class="pr-box"><h3>Custom</h3><p>For chains and franchises, or anything Pro does not cover: more branches, your own modules, setup and training on site, and help with your POS Permit to Use and tax filing.</p><a class="btn btn-go" href="#contact">Talk to us</a></div>
+  </div>
+</div></section>
+
 <section id="businesses"><div class="wrap">
   <h2>Tell us your business and the right screens turn on</h2>
   <p class="intro">You answer this once when you sign up. You can turn any feature on or off later in Settings.</p>
@@ -531,7 +578,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 <section id="faq"><div class="wrap faq">
   <h2>Questions</h2>
-  <details><summary>What happens after the 14 days?</summary><p>Selling pauses until you enter a license key. Your products, sales and reports stay saved and you can still open them. Once the key is active, every device sells again.</p></details>
+  <details><summary>What happens after the 14 days?</summary><p>Pick a plan, including the free Libre plan, and keep going. Features your plan does not include are hidden, not deleted, and come back when you upgrade. Your products, sales and reports stay saved.</p></details>
+  <details><summary>Can I change plans later?</summary><p>Yes, any time, from Subscription in your dashboard. An upgrade starts right away and you pay only for the days left in your period. A cheaper plan starts when your paid period ends.</p></details>
   <details><summary>What do I need to buy?</summary><p>An Android tablet or phone is enough. AsensoPro also runs on iPad and in a web browser, and works with common Bluetooth and USB receipt printers, barcode scanners and cash drawers.</p></details>
   <details><summary>Is AsensoPro BIR-accredited?</summary><p>Not yet. The invoice already follows the BIR layout, with the seller details, the VAT breakdown, senior and PWD fields and the provider block at the bottom, and the system keeps invoice numbers in sequence, the electronic journal and X and Z readings. The accreditation and permit numbers print once the BIR issues them. Until then, ask your accountant how to register your POS, and we will help with the technical requirements.</p></details>
   <details><summary>Does it replace my accountant?</summary><p>No. AsensoPro keeps the records and estimates what each return will come to, so your accountant spends less time collecting numbers. A licensed CPA still reviews and files.</p></details>
@@ -631,6 +679,22 @@ document.getElementById('f').addEventListener('submit', function (e) {
     t.addEventListener('keydown', function (e) {
       var d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
       if (!d) return; e.preventDefault(); select(tabs[(i + d + tabs.length) % tabs.length], true);
+    });
+  });
+})();
+
+// Pricing: monthly or yearly (ten months for a year).
+(function () {
+  var btns = document.querySelectorAll('.pr-toggle button');
+  Array.prototype.forEach.call(btns, function (b) {
+    b.addEventListener('click', function () {
+      var yearly = b.dataset.p === 'y';
+      Array.prototype.forEach.call(btns, function (x) { x.setAttribute('aria-pressed', x === b); });
+      Array.prototype.forEach.call(document.querySelectorAll('.pr-price'), function (el) {
+        var m = Number(el.dataset.m);
+        if (!m) return;
+        el.innerHTML = '₱' + (yearly ? m * 10 : m).toLocaleString('en-PH') + '<small>' + (yearly ? '/year' : '/month') + '</small>';
+      });
     });
   });
 })();

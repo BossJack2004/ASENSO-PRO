@@ -64,9 +64,12 @@ test("device registration returns a license token the device can verify offline"
   const payload = await verifyLicense(r.data.licenseToken, publicKey);
   assert.equal(payload.tenantId, biz.tenantId);
   assert.equal(payload.deviceId, deviceId);
-  // Trial plan allows one terminal.
+  // Limits come from the license; a one-device plan refuses a second device and says how to add one.
+  d1.db.exec(`UPDATE license_keys SET max_terminals = 1 WHERE tenant_id = '${biz.tenantId}'`);
   const second = await call("POST", "/api/v1/devices", { branchId: biz.branchId, name: "Second", platform: "android", hardwareFingerprint: "android-other" }, T);
   assert.equal(second.status, 403);
+  assert.equal(second.data.error.code, "plan_limit");
+  d1.db.exec(`UPDATE license_keys SET max_terminals = 30 WHERE tenant_id = '${biz.tenantId}'`);
 });
 
 test("products, recipe ingredients and stock in", async () => {
@@ -239,13 +242,16 @@ test("staff roles: cashier is limited, manager approves by PIN", async () => {
   const roles = await call("GET", "/api/v1/roles", undefined, T);
   const cashierRole = roles.data.find((r: any) => r.system_role === "cashier").id;
   const mgrRole = roles.data.find((r: any) => r.system_role === "branch_manager").id;
-  // Trial plan allows 3 users: owner + 2.
+  // A license for 3 users: owner + 2.
+  d1.db.exec(`UPDATE license_keys SET max_users = 3 WHERE tenant_id = '${biz.tenantId}'`);
   const c = await call("POST", "/api/v1/users", { email: "cashier@nena.ph", fullName: "Juan Cashier", password: "cashier-pass-1", roleId: cashierRole, branchIds: [biz.branchId], pin: "1111" }, T);
   assert.equal(c.status, 201, JSON.stringify(c.data));
   const m = await call("POST", "/api/v1/users", { email: "mgr@nena.ph", fullName: "Maria Manager", password: "manager-pass-1", roleId: mgrRole, branchIds: [biz.branchId], pin: "4321" }, T);
   managerId = m.data.id;
   const over = await call("POST", "/api/v1/users", { email: "extra@nena.ph", fullName: "Extra", password: "extra-pass-1", roleId: cashierRole, branchIds: [biz.branchId] }, T);
   assert.equal(over.status, 403, "plan user limit enforced");
+  assert.equal(over.data.error.code, "plan_limit");
+  d1.db.exec(`UPDATE license_keys SET max_users = 100000 WHERE tenant_id = '${biz.tenantId}'`);
 
   const login = await call("POST", "/api/v1/auth/login", { email: "cashier@nena.ph", password: "cashier-pass-1", business: slugOf(d1, "cashier@nena.ph") });
   assert.equal(login.status, 200);

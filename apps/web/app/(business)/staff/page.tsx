@@ -9,7 +9,7 @@ import { useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, statusTone, useToast } from "@/components/ui";
 
 export default function StaffPage() {
-  const { branches, can, me } = useMe();
+  const { branches, can, me, modules } = useMe();
   const toast = useToast();
   const users = useApi<any[]>("/users");
   const roles = useApi<any[]>("/roles");
@@ -78,6 +78,12 @@ export default function StaffPage() {
 
   return (
     <div className="space-y-6">
+      {me?.isOwner && !modules.includes("payroll") && (users.data?.filter((u: any) => u.status === "active").length ?? 0) > 1 && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-navy"><b>You have {users.data!.filter((u: any) => u.status === "active").length - 1} staff now.</b> Turn on Payroll to make payslips with SSS, PhilHealth, Pag-IBIG and tax from their time records.</p>
+          <a href="/features" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-navy px-4 font-semibold text-white">Turn on Payroll</a>
+        </div>
+      )}
       <PageHeader title="Staff & roles" description="Press Access on a person to choose what they can use, by dragging features on or off. The server checks it on every request and every terminal." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
       <Card title="Staff">
         <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link><Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button><Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />

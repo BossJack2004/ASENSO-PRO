@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 
 /** Owner and manager overview: today, the last 7 days, branches, and things that need attention. */
 export default function Overview() {
-  const { me, branchId, branches, can } = useMe();
+  const { me, branchId, branches, can, modules } = useMe();
   const router = useRouter();
   const biz = useApi("/businesses/me");
   // Cashiers land on the sell screen; owners and managers see this overview.
@@ -37,7 +37,7 @@ export default function Overview() {
     <div className="space-y-6">
       <PageHeader title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`} description={`${biz.data?.name ?? ""}${branchId ? `, ${branchName(branchId)}` : ""}. Figures are for today, ${today}, Manila time.`} actions={can("pos.sell") ? <Link href="/pos" className="rounded-md bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900">Open the sell screen</Link> : undefined} />
       {can("settings.manage") || can("subscriptions.manage") ? <SetupChecklist businessType={biz.data?.business_type} /> : null}
-      {can("reports.financial") ? <OwnerInsights /> : <>
+      {can("reports.financial") && modules.includes("reports_pro") ? <OwnerInsights /> : <>
       {!week.data && <StatSkeleton />}
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Stat label="Sales today" value={peso(todayRow?.total_sales ?? 0)} note={`${todayRow?.transactions ?? 0} transactions`} />

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { api, useApi } from "@/lib/api";
 import { label, manilaTime, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
+import { PlanBuilder } from "@/components/plan-builder";
 import { Badge, Button, Card, ErrorText, Field, Input, PageHeader, Skeleton, Stat, StatSkeleton, Table } from "@/components/ui";
 
 function Subscription() {
@@ -14,7 +15,6 @@ function Subscription() {
   const returned = params.get("payment");
   const lic = useApi("/licenses/current");
   const ob = useApi("/onboarding");
-  const plans = useApi<{ onlinePayment: boolean; plans: any[] }>(owner ? "/billing/plans" : null);
   const pays = useApi<any[]>(owner ? "/billing/payments" : null);
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -51,18 +51,6 @@ function Subscription() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [returned]);
-
-  const pay = async (planId: string) => {
-    setBusy(planId);
-    setError(null);
-    try {
-      const r = await api("/billing/checkout", { body: { planId } });
-      window.location.href = r.url;
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(null);
-    }
-  };
 
   const activate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,36 +92,9 @@ function Subscription() {
 
       {owner && (
         <section>
-          <h2 className="mb-3 text-lg font-bold text-navy">Plans</h2>
-          {!plans.data ? (
-            <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}</div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {plans.data.plans.map((p) => {
-                const isCurrent = !ob.data?.trial && current === p.code && !ob.data?.locked;
-                return (
-                  <div key={p.id} className={`flex flex-col rounded-2xl border bg-white p-5 transition ${isCurrent ? "border-navy ring-1 ring-navy" : "border-stone-200/80 hover:-translate-y-0.5 hover:shadow-lg"}`}>
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-bold text-navy">{p.name}</h3>
-                      {isCurrent && <Badge tone="good">Current</Badge>}
-                    </div>
-                    <div className="mt-3 text-3xl font-bold tracking-tight text-navy">{peso(p.price)}<span className="text-base font-medium text-stone-500">/{p.billing_period === "yearly" ? "year" : "month"}</span></div>
-                    <ul className="mt-4 flex-1 space-y-1.5 text-sm text-stone-600">
-                      <li>{p.max_branches} branch{p.max_branches === 1 ? "" : "es"}</li>
-                      <li>{p.max_terminals} tablet or counter{p.max_terminals === 1 ? "" : "s"}</li>
-                      <li>{p.max_users} staff logins</li>
-                    </ul>
-                    {plans.data!.onlinePayment ? (
-                      <Button className="mt-5 min-h-12 w-full" disabled={!!busy} onClick={() => pay(p.id)}>{busy === p.id ? "Opening HitPay…" : isCurrent ? "Renew" : "Pay and activate"}</Button>
-                    ) : (
-                      <p className="mt-5 text-xs text-stone-500">Online payment is not on yet. Contact Precodes IT Solutions at hello@asensopro.com for a license key.</p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {plans.data?.onlinePayment && <p className="mt-3 text-xs text-stone-500">Payments go through HitPay: GCash, Maya, GrabPay, cards and online banking. The plan activates as soon as HitPay confirms.</p>}
+          <h2 className="mb-1 text-lg font-bold text-navy">Change plan or add more</h2>
+          <p className="mb-3 text-sm text-stone-600">Switch any time. Upgrades start now and you pay only for the days left. A cheaper plan starts when your paid period ends. Payments go through HitPay: GCash, Maya, cards and online banking.</p>
+          <PlanBuilder onChanged={() => { lic.reload(); ob.reload(); pays.reload(); }} />
         </section>
       )}
 
