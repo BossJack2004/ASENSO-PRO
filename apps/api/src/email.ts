@@ -27,6 +27,7 @@ type Templates = {
   payment_received: { name: string; business: string; plan: string; amount: string; reference: string; until: string };
   password_reset: { name: string; minutes: number };
   staff_invite: { name: string; business: string; role: string; email: string; tempPassword: string; branches: string; by: string; loginUrl: string };
+  support_reply: { name: string; subject: string; body: string; url: string };
   staff_password: { name: string; business: string; email: string; tempPassword: string; by: string; loginUrl: string };
   test: Record<string, never>;
 };
@@ -61,6 +62,14 @@ function render<T extends TemplateName>(t: T, d: Templates[T], web: string): { s
         subject: `Your ${x.business} account on AsensoPro`,
         text: `Hi ${x.name}, ${x.by} made your account at ${x.business}. Role: ${x.role}. Branch: ${x.branches}. Sign in at ${x.loginUrl} (your ${x.business} login page) with ${x.email} and the temporary password ${x.tempPassword}. You will choose your own password after signing in.`,
         html: layout(`Welcome to ${esc(x.business)}`, p(`Hi ${esc(x.name)}, ${esc(x.by)} made your AsensoPro account.`) + p(`Role: <b>${esc(x.role)}</b><br>Branch: <b>${esc(x.branches)}</b>`) + p(`Email: <b>${esc(x.email)}</b><br>Temporary password: <b style="font-family:monospace;font-size:16px">${esc(x.tempPassword)}</b>`) + p(`Always sign in at your ${esc(x.business)} login page: <a href="${esc(x.loginUrl)}">${esc(x.loginUrl.replace(/^https?:\/\//, ""))}</a>. The main AsensoPro login is for owners only.`) + p("After you sign in, you will be asked to choose your own password. On My work you can see your schedule, time record, leave and payslips."), { label: "Open my login page", url: x.loginUrl }),
+      };
+    }
+    case "support_reply": {
+      const x = d as Templates["support_reply"];
+      return {
+        subject: `Re: ${x.subject}`,
+        text: `Hi ${x.name}, Precodes support replied to your ticket "${x.subject}":\n\n${x.body}\n\nReply at ${x.url}`,
+        html: layout(`Reply to "${esc(x.subject)}"`, p(`Hi ${esc(x.name)}, Precodes support replied:`) + `<blockquote style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #FC5E00;background:#F2F4F8;white-space:pre-wrap">${esc(x.body)}</blockquote>`, { label: "Open the ticket", url: x.url }),
       };
     }
     case "staff_password": {

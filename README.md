@@ -24,7 +24,7 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 |---|---|---|
 | Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 37 tests, shared fixtures | `packages/core` |
 | Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 66 end-to-end tests | `apps/api` |
+| Cloud API on Cloudflare Workers + D1 + R2, 219 endpoints | Done, 67 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
 | Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
 | Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked, screens checked in a preview harness | `apps/web` |
@@ -98,6 +98,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/guides/admin-console.md](docs/guides/admin-console.md) | For Precodes: every admin screen, business details, demo requests, ticket replies, team |
 | [docs/guides/staff-and-payroll.md](docs/guides/staff-and-payroll.md) | For owners: staff accounts and passwords, schedules, time in and out, DTR, leave, payroll, payslips, My work for staff |
 | [docs/guides/business-login-link.md](docs/guides/business-login-link.md) | Each business's own staff login page, link name, logo and colors, and who signs in where |
 | [docs/guides/owner-insights-and-tax.md](docs/guides/owner-insights-and-tax.md) | For owners: live dashboard and how each number is worked out, expense tracker, price calculator, taxes page |

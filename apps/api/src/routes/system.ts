@@ -1,5 +1,6 @@
 import { all, first, stmt, uuid, nowIso } from "../db.js";
 import { d1Bucket } from "../d1-bucket.js";
+import { thread } from "./provider-tools.js";
 import { badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { sha256Hex, redact } from "../crypto.js";
 import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.js";
@@ -149,9 +150,11 @@ export function registerSystemRoutes(r: Router<Ctx>) {
     if (!t) throw notFound("ticket");
     const granted = !!t.access_granted_until && Date.parse(t.access_granted_until) > Date.now();
     await auditStmt(ctx, "provider.support_ticket_viewed", { tenantId: t.tenant_id, type: "support_ticket", id: p.id, after: { granted } }).run();
-    if (!granted) return json({ ...t, diagnostics: null, syncLogs: null, note: "the business has not granted access to diagnostics" });
+    const messages = await thread(ctx, p.id);
+    if (!granted) return json({ ...t, messages, diagnostics: null, syncLogs: null, note: "the business has not granted access to diagnostics" });
     return json({
       ...t,
+      messages,
       syncLogs: await all(ctx.db, "SELECT level, entity, message, created_at FROM sync_logs WHERE tenant_id = ? AND (? IS NULL OR device_id = ?) ORDER BY created_at DESC LIMIT 100", t.tenant_id, t.device_id, t.device_id),
       device: t.device_id ? await first(ctx.db, "SELECT terminal_code, platform, app_version, status, last_seen_at FROM registered_devices WHERE id = ?", t.device_id) : null,
     });

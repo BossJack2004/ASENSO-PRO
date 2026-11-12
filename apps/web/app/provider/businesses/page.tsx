@@ -99,6 +99,9 @@ export default function ProviderBusinesses() {
               <dt className="text-stone-500">Size</dt><dd className="col-span-2">{sel.branches} branch(es), {sel.terminals} terminal(s)</dd>
               <dt className="text-stone-500">Joined</dt><dd className="col-span-2">{manilaTime(sel.created_at)}</dd>
             </dl>
+            <Link href={`/provider/businesses/${sel.tenant_id}`} className="flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-4 text-sm font-semibold text-navy">
+              Full details: staff, devices, sales, tickets, payments
+            </Link>
             {can("provider.builder.manage") && (
               <Link href={`/provider/businesses/${sel.tenant_id}/builder`} className="flex min-h-11 items-center justify-center rounded-xl bg-navy px-4 text-sm font-semibold text-white">
                 Open Business Builder: features, tabs, white label

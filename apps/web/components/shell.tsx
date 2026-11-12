@@ -90,6 +90,7 @@ const PROVIDER_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/provider/devices", label: "Devices", any: ["provider.devices.manage"] },
       { href: "/provider/monitoring", label: "Integrations & sync", any: ["provider.monitoring.view"] },
       { href: "/provider/support", label: "Support tickets", any: ["provider.support.manage"] },
+      { href: "/provider/demo-requests", label: "Demo requests", any: ["provider.businesses.view"] },
       { href: "/provider/payments", label: "Payments", any: ["provider.licenses.manage"] },
       { href: "/provider/admin", label: "Staff & app versions", any: ["provider.staff.manage", "provider.versions.manage"] },
       { href: "/provider/settings", label: "Settings & API keys", any: ["provider.settings.manage"] },

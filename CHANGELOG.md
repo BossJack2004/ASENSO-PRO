@@ -2,6 +2,21 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.22.0 - 2026-11-12
+
+### Added
+- Admin console check: one API test opens every admin endpoint (overview, businesses, licenses, plans, devices, monitoring, tickets, payments, settings, audit, templates, emails, demo requests, staff, app versions). All answer.
+- Business details page for Precodes: contact, license and days left, 30-day sales totals, sync errors, branches, staff, devices, tickets, payments, staff login link. Each view is audited.
+- Demo requests page with follow-up status and notes, a menu entry, and a count on the Overview.
+- Support replies both ways: Precodes replies (emailed with the new `support_reply` template) and businesses reply on their Support page. A business reply reopens the ticket.
+- Precodes team list with 2FA status and last sign-in; disable or enable a staff member (sessions end on disable).
+- Migration 0015, `docs/guides/admin-console.md`. Tests: API 67.
+
+### Fixed
+- The website demo form saved leads that no screen showed.
+- Support tickets had no way to answer the business, and the business list had no detail view.
+- Precodes staff could be added but not listed or disabled.
+
 ## 0.21.0 - 2026-11-11
 
 Documents commit `0ebdef0` (pushed straight to main, no pull request).
