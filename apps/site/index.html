@@ -60,16 +60,24 @@ header.stuck{border-color:var(--line)}
 @media(max-width:820px){.bar nav .hide-sm{display:none}.bar nav{gap:16px}}
 @media(max-width:420px){.brand span span{display:none}.brand img{width:40px;height:40px}.brand b{font-size:20px}.btn{padding:10px 14px;font-size:15px}.bar nav{gap:12px;font-size:15px}.wrap{padding:0 20px}.fx-tabs{margin:0 -20px!important;padding:0 20px 6px!important}}
 
-.hero{display:grid;grid-template-columns:1fr 360px;gap:72px;padding-top:56px;padding-bottom:96px;align-items:start}
-@media(max-width:960px){.hero{grid-template-columns:1fr;gap:48px;padding-top:32px}}
+.hero{display:grid;grid-template-columns:1fr 360px;gap:64px;padding-block:44px 56px;align-items:safe center}
+@media(max-width:960px){.hero{grid-template-columns:1fr;gap:40px;padding-block:28px 48px}}
 h1{font-size:clamp(40px,6.2vw,80px);line-height:.96;letter-spacing:-.045em;font-weight:800;font-variation-settings:"opsz" 96;max-width:11ch}
-.hero p.lead{font-size:21px;color:var(--slate);margin:26px 0 32px;max-width:52ch}
-.actions{display:flex;gap:12px;flex-wrap:wrap}
-.fine{font-size:15px;color:var(--slate);margin-top:16px}
-.covers{list-style:none;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:10px 34px;margin-top:44px;padding-top:28px;border-top:1px solid var(--line);font-size:16px}
+.hero p.lead{font-size:21px;color:var(--slate);margin:22px 0 26px;max-width:52ch}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:safe center}
+.fine{font-size:15px;color:var(--slate);margin-block-start:12px}
+.covers{list-style:none;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:10px 32px;margin-block-start:28px;padding-block-start:22px;border-top:1px solid var(--line);font-size:16px}
 .covers li{display:flex;align-items:center;gap:10px;font-weight:600}
 .covers svg{width:20px;height:20px;flex:none;color:var(--mango)}
 @media(max-width:560px){.covers{grid-template-columns:repeat(2,auto);gap:10px 22px;font-size:15px}}
+.hero-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));grid-auto-rows:auto 1fr;gap:12px;margin-block-start:24px}
+.hero-card{grid-row:span 2;display:grid;grid-template-rows:auto 1fr;grid-template-rows:subgrid;row-gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.hero-card b{font-size:15px;color:var(--ink);letter-spacing:-.01em;line-height:1.25}
+.hero-card span{font-size:13.5px;color:var(--slate);line-height:1.42}
+.hero-shops{display:flex;flex-wrap:wrap;flex-wrap:balance;align-items:safe center;gap:8px;margin-block-start:16px}
+.hero-shops small{font-size:13.5px;font-weight:700;color:var(--slate);margin-inline-end:2px}
+.hero-shops a{font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 11px;transition:border-color .15s,background .15s}
+.hero-shops a:hover{border-color:var(--ink);background:#fff}
 
 /* Receipt printer. The body is real CSS 3D; the paper only moves with
    transform, so the animation stays on the compositor and does not lag. */
@@ -85,9 +93,9 @@ h1{font-size:clamp(40px,6.2vw,80px);line-height:.96;letter-spacing:-.045em;font-
 .p-name em{font-style:normal;color:var(--mango)}
 .p-led{position:absolute;right:24px;top:21px;width:9px;height:9px;border-radius:50%;background:#35d07f;box-shadow:0 0 0 3px rgba(53,208,127,.2)}
 .p-btn{position:absolute;right:46px;top:18px;width:26px;height:14px;border-radius:7px;background:#22386f;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
-.feed{position:relative;z-index:3;margin:-13px 30px 0;overflow:hidden;padding-bottom:26px}
+.feed{position:relative;z-index:3;margin:-13px 30px 0;overflow:clip;padding-bottom:16px}
 .feed:before{content:"";position:absolute;z-index:1;left:0;right:0;top:0;height:22px;background:linear-gradient(rgba(2,7,20,.38),transparent);pointer-events:none}
-.receipt{font-family:"IBM Plex Mono",monospace;font-size:11.5px;line-height:1.5;background:linear-gradient(180deg,#f3f1ea 0,#fffefb 46px);color:#1d1d1d;padding:22px 16px 30px;position:relative;
+.receipt{font-family:"IBM Plex Mono",monospace;font-size:10.8px;line-height:1.35;background:linear-gradient(180deg,#f3f1ea 0,#fffefb 46px);color:#1d1d1d;padding:16px 15px 22px;position:relative;
   -webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 0,transparent 5px,#000 5.5px) bottom left/10px 8px repeat-x;
   mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 0,transparent 5px,#000 5.5px) bottom left/10px 8px repeat-x}
 .sheet{will-change:transform;filter:drop-shadow(0 14px 12px rgba(20,35,60,.2))}
@@ -95,20 +103,20 @@ h1{font-size:clamp(40px,6.2vw,80px);line-height:.96;letter-spacing:-.045em;font-
 .receipt .r{display:flex;justify-content:space-between;gap:8px}
 .receipt .r span:last-child{text-align:right;white-space:nowrap}
 .receipt .sub{padding-left:1.6em;color:#555}
-.receipt hr{border:0;border-top:1px dashed #9aa0a6;margin:8px 0}
-.receipt .big{font-size:14.5px;font-weight:600}
+.receipt hr{border:0;border-top:1px dashed #9aa0a6;margin:5px 0}
+.receipt .big{font-size:13.8px;font-weight:600}
 .receipt b{font-weight:600}
 .receipt .fill{flex:1;border-bottom:1px solid #9aa0a6;margin:0 0 3px 6px}
-.receipt .sm{font-size:10.5px;color:#444}
+.receipt .sm{font-size:9.8px;line-height:1.3;color:#444}
 @media (prefers-reduced-motion:no-preference){
   .rig.printing .sheet{animation:feed 5.2s steps(70,end) both}
   .rig.printing .p-led{animation:led .45s steps(2,end) infinite}
   @keyframes feed{from{transform:translateY(-101%)}to{transform:none}}
   @keyframes led{50%{background:#fc5e00;box-shadow:0 0 0 3px rgba(252,94,0,.25)}}
 }
-.again{display:block;margin:6px auto 0;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 18px;cursor:pointer}
+.again{display:block;margin:4px auto 0;font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer}
 .again:hover{border-color:var(--ink)}
-.note{font-size:14px;color:var(--slate);margin:14px auto 0;max-width:360px;text-align:center}
+.note{font-size:13px;line-height:1.4;color:var(--slate);margin:10px auto 0;max-width:340px;text-align:center}
 
 section{scroll-margin-top:72px;padding:88px 0;border-top:1px solid var(--line)}
 h2{font-size:clamp(32px,4vw,48px);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin-bottom:18px;max-width:20ch}
@@ -346,6 +354,21 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     </div>
     <p class="fine">No credit card. Set up for your kind of business in one afternoon.</p>
     <ul class="covers" aria-label="What AsensoPro covers"><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Point of sale</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Stock and suppliers</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Bookings and rooms</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Staff and payroll</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>Expenses and profit</li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>BIR tax estimates</li></ul>
+    <div class="hero-cards" aria-label="How AsensoPro runs at the counter">
+      <div class="hero-card"><b>Works through brownouts</b><span>Saves each sale on the device first, then syncs once the internet comes back.</span></div>
+      <div class="hero-card"><b>Any counter device</b><span>Runs on web, Android, iPad, Windows and macOS with USB or Bluetooth printers.</span></div>
+      <div class="hero-card"><b>PH tax &amp; payroll rules</b><span>12% VAT, 20% Senior/PWD split, X/Z readings, SSS, PhilHealth and Pag-IBIG.</span></div>
+    </div>
+    <div class="hero-shops" aria-label="Business types supported">
+      <small>Built for:</small>
+      <a href="#businesses">Sari-sari &amp; Grocery</a>
+      <a href="#businesses">Restaurant &amp; Cafe</a>
+      <a href="#businesses">Fast Food</a>
+      <a href="#businesses">Salon, Spa &amp; Clinic</a>
+      <a href="#businesses">Pharmacy</a>
+      <a href="#businesses">Hardware &amp; Auto</a>
+      <a href="#businesses">Hotel &amp; Resort</a>
+    </div>
   </div>
 
   <div>
