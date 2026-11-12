@@ -23,28 +23,45 @@ export default function Overview() {
   const { me, branchId, branches, can, modules, profile, industryText, isProvider } = useMe();
   const router = useRouter();
   const readyTenant = Boolean(me && !isProvider);
-  const biz = useApi(readyTenant ? "/businesses/me" : null);
-  const isFreelance = profile.archetype === "freelance";
-  // Provider admins go to the provider console; cashiers land on the sell screen.
-  const cashierOnly = readyTenant && can("pos.sell") && !can("reports.branch") && !can("reports.financial");
+  const canViewOverview = can("reports.branch") || can("reports.financial");
+  const staffLanding = !readyTenant || canViewOverview
+    ? null
+    : can("pos.sell")
+      ? "/pos"
+      : can("kitchen.view") && ["kitchen_tickets", "order_queue", "tables"].some((m) => modules.includes(m))
+        ? "/kitchen"
+        : can("tables.serve") && modules.includes("tables")
+          ? "/tables"
+          : can("appointments.manage") && modules.includes("appointments")
+            ? "/appointments"
+            : can("stays.manage") && modules.includes("rooms")
+              ? "/rooms"
+              : can("inventory.view")
+                ? "/inventory"
+                : "/me";
   useEffect(() => {
     if (isProvider) {
       router.replace(me?.user.has_2fa ? "/provider" : "/account");
       return;
     }
-    if (cashierOnly) router.replace("/pos");
-  }, [isProvider, me?.user.has_2fa, cashierOnly, router]);
+    if (staffLanding) router.replace(staffLanding);
+  }, [isProvider, me?.user.has_2fa, staffLanding, router]);
+  const activeOverview = readyTenant && canViewOverview;
+  const biz = useApi(activeOverview ? "/businesses/me" : null);
+  const isFreelance = profile.archetype === "freelance";
   const today = manilaToday();
   const weekAgo = manilaToday(-6);
-  const fin = useApi(readyTenant && can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
-  const week = useApi<any[]>(readyTenant ? `/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}` : null);
-  const byBranch = useApi<any[]>(readyTenant && branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
-  const lic = useApi(readyTenant ? "/licenses/current" : null);
-  const orders = useApi<any[]>(readyTenant && can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
-  const shifts = useApi<any[]>(readyTenant && can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
-  const quotes = useApi<any>(readyTenant && isFreelance && modules.includes("quotations") ? "/quotations?status=open" : null);
-  const jobs = useApi<any>(readyTenant && isFreelance && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
-  const unpaid = useApi<any>(readyTenant && isFreelance && modules.includes("credit") ? "/palista" : null);
+  const fin = useApi(activeOverview && can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
+  const week = useApi<any[]>(activeOverview && can("reports.branch") ? `/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}` : null);
+  const byBranch = useApi<any[]>(activeOverview && can("reports.branch") && branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
+  const lic = useApi(activeOverview ? "/licenses/current" : null);
+  const orders = useApi<any[]>(activeOverview && can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
+  const shifts = useApi<any[]>(activeOverview && can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
+  const quotes = useApi<any>(activeOverview && isFreelance && can("pos.sell") && modules.includes("quotations") ? "/quotations?status=open" : null);
+  const jobs = useApi<any>(activeOverview && isFreelance && can("pos.sell") && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
+  const unpaid = useApi<any>(activeOverview && isFreelance && can("customers.manage") && modules.includes("credit") ? "/palista" : null);
+
+  if (!activeOverview) return <StatSkeleton />;
 
   const todayRow = week.data?.find((r) => r.bucket === today);
   const max = Math.max(1, ...(week.data ?? []).map((r) => r.total_sales));

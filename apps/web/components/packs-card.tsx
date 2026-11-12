@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { peso, toCentavos } from "@/lib/format";
+import { useMe } from "@/components/me";
 import { Button, Field, Input, useToast } from "@/components/ui";
 
 /**
@@ -19,6 +20,8 @@ import { Button, Field, Input, useToast } from "@/components/ui";
  * pack adds base units.
  */
 export function PacksCard({ productId, baseUnit }: { productId: string; baseUnit: string }) {
+  const { can } = useMe();
+  const canManage = can("products.manage");
   const packs = useApi<any[]>(`/products/${productId}/packs`);
   const toast = useToast();
   const [form, setForm] = useState({ unit: "", factor: "", price: "", barcode: "" });
@@ -35,13 +38,17 @@ export function PacksCard({ productId, baseUnit }: { productId: string; baseUnit
       <b className="text-sm">Packs (sack, tray, case, bale)</b>
       <p className="text-xs text-stone-500">Sell or receive this product in a bigger unit. Stock stays in {baseUnit}.</p>
       {packs.data?.length ? <ul className="text-sm">{packs.data.map((p) => <li key={p.id}>1 {p.unit} = {p.factor} {baseUnit} · {peso(p.selling_price)}{p.barcode ? ` · ${p.barcode}` : ""}</li>)}</ul> : null}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Field label="Pack name"><Input placeholder="sack" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
-        <Field label={`How many ${baseUnit}`}><Input inputMode="decimal" placeholder="50" value={form.factor} onChange={(e) => setForm({ ...form, factor: e.target.value })} /></Field>
-        <Field label="Pack price (₱)"><Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></Field>
-        <Field label="Barcode (optional)"><Input value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} /></Field>
-      </div>
-      <Button variant="secondary" disabled={!form.unit.trim() || !(Number(form.factor) > 0) || !toCentavos(form.price)} onClick={add}>Add pack</Button>
+      {canManage && (
+        <>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <Field label="Pack name"><Input placeholder="sack" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
+            <Field label={`How many ${baseUnit}`}><Input inputMode="decimal" placeholder="50" value={form.factor} onChange={(e) => setForm({ ...form, factor: e.target.value })} /></Field>
+            <Field label="Pack price (₱)"><Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></Field>
+            <Field label="Barcode (optional)"><Input value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} /></Field>
+          </div>
+          <Button variant="secondary" disabled={!form.unit.trim() || !(Number(form.factor) > 0) || !toCentavos(form.price)} onClick={add}>Add pack</Button>
+        </>
+      )}
     </div>
   );
 }

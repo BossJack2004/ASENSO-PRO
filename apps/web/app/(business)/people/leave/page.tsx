@@ -17,7 +17,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select
 
 /** Leave approvals, leave types and the holiday calendar. */
 export default function LeavePage() {
-  const { can } = useMe();
+  const { can, me } = useMe();
   const toast = useToast();
   const [status, setStatus] = useState("pending");
   const reqs = useApi<any[]>(`/people/leave${qs({ status })}`);
@@ -85,7 +85,7 @@ export default function LeavePage() {
       >
         <Table
           rows={reqs.data}
-          onRowClick={(r) => r.status === "pending" && (setSel(r), setNote(""))}
+          onRowClick={(r) => r.status === "pending" && (me?.isOwner || r.user_id !== me?.user.id) && (setSel(r), setNote(""))}
           empty={status === "pending" ? "No leave waiting for approval." : "Nothing here."}
           columns={[
             { key: "full_name", header: "Name", render: (r) => <span className="font-medium">{r.full_name}</span> },

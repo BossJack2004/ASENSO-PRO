@@ -80,7 +80,7 @@ export default function StaffPage() {
     }
   };
 
-  const assignable = roles.data?.filter((r) => r.system_role !== "owner") ?? [];
+  const assignable = roles.data?.filter((r) => r.system_role !== "owner" && (me?.isOwner || r.system_role !== "branch_manager")) ?? [];
   // Group permission codes by their first segment for the editor.
   const groups = PERMISSIONS.reduce<Record<string, (typeof PERMISSIONS)[number][]>>((g, p) => ((g[p.split(".")[0]] ??= []).push(p), g), {});
 
@@ -94,7 +94,7 @@ export default function StaffPage() {
       )}
       <PageHeader title="Staff & roles" description="Press Access on a person to choose what they can use, by dragging features on or off. The server checks it on every request and every terminal." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
       <Card title="Staff">
-        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link><Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button><Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
+        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link>{(me?.isOwner || !r.roles.includes("Branch Manager")) && <Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button>}<Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
       </Card>
       {can("roles.manage") && (
         <Card title="Roles" actions={<Button variant="secondary" onClick={() => openRole()}>New role</Button>}>

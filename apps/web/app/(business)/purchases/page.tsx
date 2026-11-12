@@ -11,15 +11,18 @@
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { label, manilaTime, peso, toCentavos } from "@/lib/format";
-import { useBranchRequired } from "@/components/me";
+import { useBranchRequired, useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, statusTone, useToast } from "@/components/ui";
 
 export default function PurchasesPage() {
   const { branchId, prompt } = useBranchRequired();
+  const { can } = useMe();
+  const canSuppliers = can("suppliers.manage");
+  const canPurchases = can("purchases.manage");
   const toast = useToast();
   const suppliers = useApi<any[]>("/suppliers");
-  const pos = useApi<any[]>("/purchases");
-  const products = useApi<{ items: any[] }>("/products?limit=500");
+  const pos = useApi<any[]>(canPurchases ? "/purchases" : null);
+  const products = useApi<{ items: any[] }>(canPurchases ? "/products?limit=500" : null);
   const [supOpen, setSupOpen] = useState(false);
   const [sup, setSup] = useState({ name: "", contact_person: "", contact_number: "", email: "", tin: "" });
   const [poOpen, setPoOpen] = useState(false);
@@ -82,11 +85,13 @@ export default function PurchasesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Suppliers & purchases" description="Received stock enters the inventory ledger and updates product cost." actions={<><Button variant="secondary" onClick={() => setSupOpen(true)}>Add supplier</Button>{branchId && <Button onClick={() => setPoOpen(true)}>New purchase order</Button>}</>} />
+      <PageHeader title="Suppliers & purchases" description="Received stock enters the inventory ledger and updates product cost." actions={<>{canSuppliers && <Button variant="secondary" onClick={() => setSupOpen(true)}>Add supplier</Button>}{branchId && canPurchases && <Button onClick={() => setPoOpen(true)}>New purchase order</Button>}</>} />
       {prompt}
-      <Card title="Purchase orders">
-        <Table rows={pos.data} onRowClick={(r) => r.status !== "received" && r.status !== "cancelled" && openReceive(r)} columns={[{ key: "po_number", header: "PO" }, { key: "supplier_name", header: "Supplier" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{label(r.status)}</Badge> }, { key: "created_at", header: "Created", render: (r) => manilaTime(r.created_at) }, { key: "total_cost", header: "Total", align: "right", render: (r) => peso(r.total_cost) }]} />
-      </Card>
+      {canPurchases && (
+        <Card title="Purchase orders">
+          <Table rows={pos.data} onRowClick={(r) => r.status !== "received" && r.status !== "cancelled" && openReceive(r)} columns={[{ key: "po_number", header: "PO" }, { key: "supplier_name", header: "Supplier" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{label(r.status)}</Badge> }, { key: "created_at", header: "Created", render: (r) => manilaTime(r.created_at) }, { key: "total_cost", header: "Total", align: "right", render: (r) => peso(r.total_cost) }]} />
+        </Card>
+      )}
       <Card title="Suppliers">
         <Table rows={suppliers.data} columns={[{ key: "name", header: "Name" }, { key: "contact_person", header: "Contact" }, { key: "contact_number", header: "Phone" }, { key: "email", header: "Email" }, { key: "tin", header: "TIN" }]} />
       </Card>

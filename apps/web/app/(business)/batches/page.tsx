@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { manilaToday } from "@/lib/format";
-import { useBranchRequired } from "@/components/me";
+import { useBranchRequired, useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, useToast } from "@/components/ui";
 
 /**
@@ -20,10 +20,12 @@ import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select
  */
 export default function BatchesPage() {
   const { branchId, prompt } = useBranchRequired();
+  const { can } = useMe();
+  const canAdjust = can("inventory.adjust");
   const toast = useToast();
   const [days, setDays] = useState("90");
   const list = useApi<any[]>(branchId ? `/inventory/batches${qs({ branchId, expiringWithinDays: days === "all" ? null : days, withStock: 1 })}` : null);
-  const products = useApi<{ items: any[] }>("/products?limit=500");
+  const products = useApi<{ items: any[] }>(canAdjust ? "/products?limit=500" : null);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ productId: "", batchNo: "", expiryDate: "", quantity: "" });
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export default function BatchesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Batches & expiry" description="Stock is sold from the batch that expires first. Expired batches are never sold; dispose of them here." actions={<Button onClick={() => setOpen(true)}>Receive batch</Button>} />
+      <PageHeader title="Batches & expiry" description="Stock is sold from the batch that expires first. Expired batches are never sold; dispose of them here." actions={canAdjust ? <Button onClick={() => setOpen(true)}>Receive batch</Button> : undefined} />
       <Card>
         <div className="mb-4 w-56"><Select value={days} onChange={(e) => setDays(e.target.value)}><option value="30">Expiring within 30 days</option><option value="90">Expiring within 90 days</option><option value="180">Within 180 days</option><option value="all">All batches with stock</option></Select></div>
         <Table
@@ -63,7 +65,7 @@ export default function BatchesPage() {
             { key: "batch_no", header: "Batch" },
             { key: "expiry_date", header: "Expiry", render: (b) => <>{b.expiry_date} {b.expired ? <Badge tone="bad">expired</Badge> : daysLeft(b.expiry_date) <= 30 ? <Badge tone="warn">{daysLeft(b.expiry_date)} days</Badge> : null}</> },
             { key: "remaining", header: "In stock", align: "right", render: (b) => `${b.remaining} ${b.unit}` },
-            { key: "x", header: "", render: (b) => (b.expired ? <Button variant="danger" onClick={() => dispose(b)}>Dispose</Button> : null) },
+            { key: "x", header: "", render: (b) => (b.expired && canAdjust ? <Button variant="danger" onClick={() => dispose(b)}>Dispose</Button> : null) },
           ]}
         />
       </Card>

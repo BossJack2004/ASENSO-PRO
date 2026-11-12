@@ -282,10 +282,10 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     return json({ deviceId: id, terminalCode: code, licenseToken: token }, 201);
   });
 
-  /** Owners see every terminal. Staff who run readings see their branches' terminals. */
+  /** Owners see every terminal. Staff who sell, operate shifts, or run readings see their branches' terminals. */
   r.get("/api/v1/devices", async (_req, ctx) => {
     const a = requireTenant(ctx);
-    if (!hasAny(a, "devices.manage", "readings.x")) throw forbidden();
+    if (!hasAny(a, "devices.manage", "readings.x", "pos.sell", "shifts.operate")) throw forbidden();
     const f = a.permissions.has("devices.manage") ? { sql: "1=1", params: [] as string[] } : branchFilter(a);
     return json(await all(ctx.db, `SELECT id, branch_id, terminal_code, name, platform, app_version, status, last_seen_at, created_at FROM registered_devices WHERE tenant_id = ? AND ${f.sql} ORDER BY created_at`, a.tenantId, ...f.params));
   });

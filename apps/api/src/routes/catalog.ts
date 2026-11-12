@@ -7,8 +7,8 @@
  */
 
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
-import { badRequest, conflict, json, notFound, readJson, v, type Router } from "../http.js";
-import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
+import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
+import { assertBranch, auditStmt, changeFeedStmt, hasAny, requireTenant, type Ctx } from "../context.js";
 import { ledgerStatements } from "../ledger.js";
 
 const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices", "is_service", "duration_min", "commission_bps", "track_batches", "rx_required", "classification"] as const;
@@ -414,7 +414,8 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
 
   // Suppliers
   r.get("/api/v1/suppliers", async (_req, ctx) => {
-    const a = requireTenant(ctx, "suppliers.manage");
+    const a = requireTenant(ctx);
+    if (!hasAny(a, "suppliers.manage", "purchases.manage")) throw forbidden();
     return json(await all(ctx.db, "SELECT * FROM suppliers WHERE tenant_id = ? AND archived_at IS NULL ORDER BY name", a.tenantId));
   });
   r.post("/api/v1/suppliers", async (req, ctx) => {

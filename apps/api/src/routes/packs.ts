@@ -17,8 +17,8 @@
  * product (see packToBase, used by stock movements).
  */
 import { all, first, stmt, uuid, nowIso } from "../db.js";
-import { badRequest, json, notFound, readJson, v, type Router } from "../http.js";
-import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
+import { badRequest, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
+import { auditStmt, changeFeedStmt, hasAny, requireTenant, type Ctx } from "../context.js";
 
 /** If productId is a pack, the base product and how many base units are in one pack. */
 export async function packToBase(ctx: Ctx, tenantId: string, productId: string): Promise<{ baseId: string; factor: number } | null> {
@@ -30,7 +30,8 @@ export async function packToBase(ctx: Ctx, tenantId: string, productId: string):
 
 export function registerPacks(r: Router<Ctx>): void {
   r.get("/api/v1/products/:id/packs", async (_req, ctx, p) => {
-    const a = requireTenant(ctx, "pos.sell");
+    const a = requireTenant(ctx);
+    if (!hasAny(a, "pos.sell", "products.view", "products.manage", "inventory.view")) throw forbidden();
     return json(await all(
       ctx.db,
       `SELECT pr.id, pr.name, pr.unit, pr.selling_price, pr.barcode, rc.quantity AS factor FROM product_recipes rc JOIN products pr ON pr.id = rc.product_id

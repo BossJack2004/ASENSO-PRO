@@ -20,17 +20,18 @@ import { Button, Card, Input, PageHeader, Select, Skeleton, useToast } from "@/c
  */
 export default function PricesPage() {
   const toast = useToast();
-  const products = useApi<any[]>("/products");
+  const products = useApi<{ items: any[] }>("/products?limit=500");
+  const productItems = products.data?.items;
   const cats = useApi<any[]>("/categories");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [cat, setCat] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState("");
-  useEffect(() => setDraft({}), [products.data]);
+  useEffect(() => setDraft({}), [productItems]);
 
-  const rows = useMemo(() => (products.data ?? []).filter((p) => !p.archived_at && !p.is_ingredient && (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))), [products.data, cat, q]);
-  const changes = Object.entries(draft).map(([id, v]) => ({ id, price: toCentavos(v) })).filter((c) => c.price !== null && c.price !== undefined && c.price !== (products.data ?? []).find((p) => p.id === c.id)?.selling_price);
+  const rows = useMemo(() => (productItems ?? []).filter((p) => !p.archived_at && !p.is_ingredient && (!cat || p.category_id === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))), [productItems, cat, q]);
+  const changes = Object.entries(draft).map(([id, v]) => ({ id, price: toCentavos(v) })).filter((c) => c.price !== null && c.price !== undefined && c.price !== (productItems ?? []).find((p) => p.id === c.id)?.selling_price);
   const bump = () => {
     const k = Number(pct);
     if (!k) return;

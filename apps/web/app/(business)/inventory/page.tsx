@@ -18,7 +18,7 @@ const TYPES = { stock_in: "Stock in", stock_out: "Stock out", damaged: "Damaged"
 
 export default function InventoryPage() {
   const { branchId, prompt } = useBranchRequired();
-  const { branches, can } = useMe();
+  const { branches, can, modules } = useMe();
   const toast = useToast();
   const inv = useApi<any[]>(branchId ? `/inventory${qs({ branchId })}` : null);
   const [filter, setFilter] = useState<"all" | "low">("all");
@@ -129,7 +129,7 @@ export default function InventoryPage() {
           <>
             {can("inventory.adjust") && <Button onClick={() => (setBulkOpen(true), setError(null))}>Receive delivery</Button>}
             {can("inventory.adjust") && <Button variant="secondary" onClick={() => setCountOpen(true)}>Physical count</Button>}
-            {can("inventory.transfer") && branches.length > 1 && <Button variant="secondary" onClick={() => setXferOpen(true)}>Transfer to branch</Button>}
+            {can("inventory.transfer") && modules.includes("transfers") && branches.length > 1 && <Button variant="secondary" onClick={() => setXferOpen(true)}>Transfer to branch</Button>}
             <Button variant="secondary" onClick={() => downloadCsv(`/reports/inventory-movements${qs({ from: manilaToday(-30), to: manilaToday(), branchId })}`)}>Movements CSV (30 days)</Button>
           </>
         }

@@ -64,10 +64,12 @@ function WebPos() {
   const [heldId, setHeldId] = useState<string | null>(params.get("held"));
   const biz = useApi("/businesses/me");
   const staffDir = useApi<any[]>(branchId ? `/staff/directory${qs({ branchId })}` : null);
-  const table = useApi<any[]>(tableId && branchId ? `/tables/board${qs({ branchId })}` : null);
+  const table = useApi<any[]>(tableId && branchId && can("tables.serve") && modules.includes("tables") ? `/tables/board${qs({ branchId })}` : null);
   const [q, setQ] = useState("");
   const products = useApi<{ items: any[] }>(`/products${qs({ q, limit: 200 })}`);
   const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [storageChecked, setStorageChecked] = useState(false);
+  const [switchTerminal, setSwitchTerminal] = useState(false);
   const [cart, setCart] = useState<Item[]>([]);
   const [split, setSplit] = useState<Set<string> | null>(null);
   const [sc, setSc] = useState<ScPwdClaim | null>(null);
@@ -91,17 +93,42 @@ function WebPos() {
 
   const tableRow = table.data?.find((t) => t.id === tableId);
   const storageKey = branchId ? `pc_web_device_${branchId}` : null;
-  const existingDevices = useApi<any[]>(!deviceId && branchId && can("devices.manage") ? "/devices" : null);
-  const existingWebTerminals = (existingDevices.data ?? []).filter((d) => d.branch_id === branchId && d.platform === "web" && d.status === "active");
+  const existingDevices = useApi<any[]>(branchId && can("pos.sell") ? "/devices" : null);
+  const existingWebTerminals = useMemo(
+    () => (existingDevices.data ?? []).filter((d) => d.branch_id === branchId && d.platform === "web" && d.status === "active"),
+    [existingDevices.data, branchId],
+  );
+  const currentTerminal = existingWebTerminals.find((d) => d.id === deviceId) ?? null;
 
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey) {
+      setDeviceId(null);
+      setStorageChecked(false);
+      return;
+    }
     try {
       setDeviceId(localStorage.getItem(storageKey));
     } catch {
       setDeviceId(null);
     }
+    setStorageChecked(true);
   }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageChecked || !storageKey || !existingDevices.data) return;
+    if (deviceId) {
+      const valid = existingDevices.data.some((d) => d.id === deviceId && d.branch_id === branchId && d.status === "active");
+      if (!valid) {
+        try { localStorage.removeItem(storageKey); } catch {}
+        setDeviceId(null);
+      }
+      return;
+    }
+    if (!switchTerminal && existingWebTerminals.length === 1) {
+      try { localStorage.setItem(storageKey, existingWebTerminals[0].id); } catch {}
+      setDeviceId(existingWebTerminals[0].id);
+    }
+  }, [storageChecked, storageKey, existingDevices.data, deviceId, branchId, switchTerminal, existingWebTerminals]);
 
   /** Load whatever this checkout is for: a table's open order, a hotel folio, or an appointment. */
   useEffect(() => {
@@ -165,7 +192,9 @@ function WebPos() {
       }
       const r = await api("/devices", { body: { branchId, name: "Web POS", platform: "web", hardwareFingerprint: fp } });
       localStorage.setItem(storageKey!, r.deviceId);
+      setSwitchTerminal(false);
       setDeviceId(r.deviceId);
+      existingDevices.reload();
       toast(`This browser is terminal ${r.terminalCode ?? "T01"}`);
     } catch (e) {
       toast((e as Error).message, true);
@@ -174,6 +203,7 @@ function WebPos() {
 
   const linkExistingBrowserTerminal = (dev: { id: string; terminal_code: string }) => {
     localStorage.setItem(storageKey!, dev.id);
+    setSwitchTerminal(false);
     setDeviceId(dev.id);
     toast(`Connected to terminal ${dev.terminal_code}`);
   };
@@ -257,11 +287,12 @@ function WebPos() {
     const pending = cart.filter((c) => c.line.quantity > (c.sent ?? 0));
     if (!pending.length) return toast("Everything is already in the kitchen");
     try {
-      const sourceId = tableId ? await saveToTable() : crypto.randomUUID();
+      const canHoldTable = Boolean(tableId && can("pos.hold"));
+      const sourceId = canHoldTable ? await saveToTable() : crypto.randomUUID();
       const r = await api("/kitchen/tickets", {
         body: {
           branchId,
-          sourceType: tableId ? "held_order" : "sale",
+          sourceType: canHoldTable ? "held_order" : "sale",
           sourceId,
           tableLabel: tableRow?.label,
           channel,
@@ -270,7 +301,7 @@ function WebPos() {
       });
       const next = cart.map((c) => ({ ...c, sent: c.line.quantity }));
       setCart(next);
-      if (tableId) await saveToTable(next);
+      if (canHoldTable) await saveToTable(next);
       toast(`Sent to kitchen as #${r.ticketNumber}`);
     } catch (e) {
       toast((e as Error).message, true);
@@ -356,21 +387,27 @@ function WebPos() {
   };
 
   if (!branchId) return <div><PageHeader title={profile.nav.pos} />{prompt}</div>;
+  if (!storageChecked || (!deviceId && existingDevices.loading))
+    return <PageHeader title={profile.nav.pos} description="Connecting terminal…" />;
   if (!deviceId)
     return (
       <div className="max-w-lg space-y-4">
         <PageHeader title={profile.nav.pos} description={isFreelance ? "Enable browser invoicing once so every client invoice gets a sequential BIR-ready document number." : "Each browser used as a POS is registered as a terminal so its receipts have their own numbers."} />
-        {can("devices.manage") ? (
+        {(existingWebTerminals.length > 0 || can("devices.manage")) ? (
           <div className="flex flex-wrap gap-2.5">
-            <Button onClick={registerBrowser}>{isFreelance ? "Enable browser invoicing" : "Register this browser as a terminal"}</Button>
             {existingWebTerminals.map((d) => (
-              <Button key={d.id} variant="secondary" onClick={() => linkExistingBrowserTerminal(d)}>
+              <Button key={d.id} variant={can("devices.manage") && existingWebTerminals.length === 0 ? "secondary" : "primary"} onClick={() => linkExistingBrowserTerminal(d)}>
                 Use {d.terminal_code} ({d.name})
               </Button>
             ))}
+            {can("devices.manage") && (
+              <Button variant={existingWebTerminals.length > 0 ? "secondary" : "primary"} onClick={registerBrowser}>
+                {isFreelance ? "Enable browser invoicing" : existingWebTerminals.length > 0 ? "Register new terminal" : "Register this browser as a terminal"}
+              </Button>
+            )}
           </div>
         ) : (
-          <p className="text-sm">Ask the owner to sign in on this computer once and register it as a terminal.</p>
+          <p className="text-sm">Ask the owner to sign in once and register a Web POS terminal for this branch.</p>
         )}
       </div>
     );
@@ -398,7 +435,28 @@ function WebPos() {
         </a>
       )}
       <div id="cart" className="scroll-mt-20">
-      <Card title={title ?? (isFreelance ? "Client invoice" : "Cart")} actions={!stayId && isFood ? <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select> : undefined}>
+      <Card
+        title={title ?? (isFreelance ? "Client invoice" : "Cart")}
+        actions={
+          <div className="flex items-center gap-2">
+            {currentTerminal && (can("devices.manage") || existingWebTerminals.length > 1) && (
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.removeItem(storageKey!); } catch {}
+                  setSwitchTerminal(true);
+                  setDeviceId(null);
+                }}
+                title="Switch or register terminal"
+                className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-600 hover:border-navy hover:text-navy"
+              >
+                {currentTerminal.terminal_code}
+              </button>
+            )}
+            {!stayId && isFood && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select>}
+          </div>
+        }
+      >
         {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
         {cart.length === 0 && <p className="text-sm text-stone-500">Click a {profile.terms.itemSingular.toLowerCase()} to add it.</p>}
         {cart.map((c) => (
@@ -438,7 +496,7 @@ function WebPos() {
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {can("kitchen.view") && hasKitchen && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
-          {tableId && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
+          {tableId && can("pos.hold") && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
           {cart.length > 1 && modules.includes("split_bill") && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
           {!isFreelance && <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>}
           <Button className="flex-1" disabled={!totals} onClick={() => {
@@ -491,7 +549,7 @@ function WebPos() {
       <Modal open={payOpen} title={`${isFreelance ? "Issue invoice" : "Charge"} ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : isFreelance ? "Save & issue invoice" : "Complete sale"}</Button>}>
         {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "deposit" && (m !== "credit" || modules.includes("credit"))).map((m) => <option key={m} value={m}>{m === "credit" ? (isFreelance ? "Send unpaid invoice (net terms)" : profile.nav.credit) : label(m)}</option>)}</Select>
+          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "deposit" && (m !== "credit" || (modules.includes("credit") && can("customers.manage")))).map((m) => <option key={m} value={m}>{m === "credit" ? (isFreelance ? "Send unpaid invoice (net terms)" : profile.nav.credit) : label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>
         </div>

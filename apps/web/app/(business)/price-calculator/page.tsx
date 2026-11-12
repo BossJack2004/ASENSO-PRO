@@ -38,7 +38,8 @@ export default function PriceCalculatorPage() {
   const channels = isFreelance ? FREELANCE_CHANNELS : STORE_CHANNELS;
   const toast = useToast();
   const biz = useApi<any>("/businesses/me");
-  const products = useApi<any[]>(can("products.view") || can("products.manage") ? "/products" : null);
+  const products = useApi<{ items: any[] }>(can("products.view") || can("products.manage") ? "/products?limit=500" : null);
+  const productItems = products.data?.items ?? [];
   const [parts, setParts] = useState(() =>
     isFreelance
       ? [{ name: "Subcontractor, hours or software cost", cost: "" }]
@@ -56,7 +57,7 @@ export default function PriceCalculatorPage() {
   const [productId, setProductId] = useState("");
   const vatReg = vat ?? !!biz.data?.vat_registered;
 
-  const product = products.data?.find((p) => p.id === productId);
+  const product = productItems.find((p) => p.id === productId);
   useEffect(() => {
     if (product) setParts([{ name: product.name, cost: product.cost_price ? (product.cost_price / 100).toFixed(2) : "" }]);
   }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,11 +95,11 @@ export default function PriceCalculatorPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
         <Card title={isFreelance ? "Direct project or service cost" : "What it costs you"}>
           <div className="space-y-3">
-            {products.data && products.data.length > 0 && (
+            {productItems.length > 0 && (
               <Field label={`Start from a ${profile.terms.itemSingular.toLowerCase()} (optional)`}>
                 <Select value={productId} onChange={(e) => setProductId(e.target.value)}>
                   <option value="">None</option>
-                  {products.data.filter((p) => !p.is_ingredient).map((p) => <option key={p.id} value={p.id}>{p.name} ({peso(p.selling_price)})</option>)}
+                  {productItems.filter((p) => !p.is_ingredient).map((p) => <option key={p.id} value={p.id}>{p.name} ({peso(p.selling_price)})</option>)}
                 </Select>
               </Field>
             )}

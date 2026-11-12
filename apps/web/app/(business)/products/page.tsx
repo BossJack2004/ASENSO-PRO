@@ -34,7 +34,8 @@ export default function ProductsPage() {
   const [form, setForm] = useState<typeof empty>(empty);
   const [catName, setCatName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { branchId, profile, modules } = useMe();
+  const { branchId, can, profile, modules } = useMe();
+  const canManage = can("products.manage");
   const isFreelance = profile.archetype === "freelance";
   const [detail, setDetail] = useState<any | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
@@ -182,7 +183,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={profile.nav.products} description={isFreelance ? "Your services, fixed-price packages, and hourly or monthly retainers." : "Changes reach every terminal at its next sync."} actions={<><Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button><Button onClick={() => open()}>Add {profile.terms.itemSingular.toLowerCase()}</Button></>} />
+      <PageHeader title={profile.nav.products} description={isFreelance ? "Your services, fixed-price packages, and hourly or monthly retainers." : "Changes reach every terminal at its next sync."} actions={canManage ? <><Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button><Button onClick={() => open()}>Add {profile.terms.itemSingular.toLowerCase()}</Button></> : undefined} />
       <div className="grid gap-6 lg:grid-cols-4">
         <Card className="lg:col-span-3">
           <div className="mb-4 flex flex-wrap gap-3">
@@ -191,7 +192,7 @@ export default function ProductsPage() {
           </div>
           <Table
             rows={products.data?.items}
-            onRowClick={open}
+            onRowClick={canManage ? open : undefined}
             columns={[
               { key: "image_id", header: "", render: (r) => (r.image_id ? <img src={imageUrl(r.id, r.image_id)} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" /> : <div className="h-10 w-10 rounded bg-stone-100" />) },
               { key: "name", header: "Name", render: (r) => <>{r.name} {r.option_count > 0 ? <Badge>{r.option_count} options</Badge> : null} {r.is_ingredient ? <Badge>ingredient</Badge> : null} {r.archived_at ? <Badge tone="bad">archived</Badge> : null}</> },
@@ -204,7 +205,7 @@ export default function ProductsPage() {
         </Card>
         <Card title="Categories">
           <ul className="mb-3 space-y-1 text-sm">{cats.data?.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
-          <div className="flex gap-2"><Input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="New category" /><Button variant="secondary" onClick={addCategory}>Add</Button></div>
+          {canManage && <div className="flex gap-2"><Input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="New category" /><Button variant="secondary" onClick={addCategory}>Add</Button></div>}
         </Card>
       </div>
 

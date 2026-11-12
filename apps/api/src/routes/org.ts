@@ -268,10 +268,11 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const b = await readJson(req);
     if (!Array.isArray(b.permissions)) throw badRequest("permissions must be a list");
     const want = new Set<string>();
+    const existing = new Set(t.effective);
     for (const x of b.permissions as unknown[]) {
       if (typeof x !== "string" || !isPermission(x)) throw badRequest(`unknown permission ${String(x)}`);
       if (OWNER_ONLY.has(x)) throw forbidden(`only the owner has ${x}`);
-      if (!a.isOwner && !a.permissions.has(x)) throw forbidden(`you cannot give ${x} because you do not have it`);
+      if (!a.isOwner && !a.permissions.has(x) && !existing.has(x)) throw forbidden(`you cannot give ${x} because you do not have it`);
       want.add(x);
     }
     const role = new Set(t.rolePermissions);

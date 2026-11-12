@@ -55,30 +55,37 @@ export function TrialBanner() {
 
 type StepItem = { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean };
 
-function checklistItems(industry?: string | null, businessType?: string | null): StepItem[] {
+function checklistItems(industry?: string | null, businessType?: string | null, modules: string[] = []): StepItem[] {
   const p = categoryProfile(industry, businessType);
+  const has = (m: string) => modules.includes(m);
   if (p.archetype === "freelance") {
-    return [
+    const items: StepItem[] = [
       { key: "services", label: "Add your services, packages & rates", href: "/products", done: (c) => c.products > 0 },
-      { key: "quote", label: "Draft your first client proposal or quote", href: "/quotations", done: () => false },
+    ];
+    if (has("quotations")) items.push({ key: "quote", label: "Draft your first client proposal or quote", href: "/quotations", done: () => false });
+    else if (has("appointments")) items.push({ key: "appt", label: `Schedule your first ${p.nav.appointments.toLowerCase().replace(/s$/, "")}`, href: "/appointments", done: () => false });
+    items.push(
       { key: "tax", label: "Check your BIR 8% vs graduated tax & Form 2307 setup", href: "/tax", done: () => false },
       { key: "brand", label: "Add your logo, TIN & invoice header", href: "/settings", done: () => false },
       { key: "invoice", label: "Issue your first client invoice", href: "/pos", done: (c) => c.sales > 0 },
-    ];
+    );
+    return items;
   }
 
   const first: StepItem = { key: "products", label: `Add your ${p.nav.products.toLowerCase()}`, href: "/products", done: (c) => c.products > 0 };
   const middle: StepItem[] = [];
-  if (p.archetype === "market") middle.push({ key: "prices", label: "Set today's market prices", href: "/prices", done: () => false });
-  else if (industry === "construction_supply" || industry === "catering") middle.push({ key: "quotes", label: `Create your first ${p.nav.quotations.toLowerCase().replace(/s$/, "")}`, href: "/quotations", done: () => false });
-  else if (industry === "laundry" || industry === "repair_shop") middle.push({ key: "jobs", label: `Create a sample ${p.terms.jobNewLabel.replace(/^New /i, "")}`, href: "/job-orders", done: () => false });
-  else if (industry === "gym") middle.push({ key: "plans", label: "Set up your monthly & session pass plans", href: "/members", done: () => false });
-  else if (industry === "water_refilling" || industry === "lpg_dealer") middle.push({ key: "deposits", label: `Set up ${p.nav.deposits.toLowerCase()}`, href: "/deposits", done: () => false });
-  else if (industry === "restaurant" || industry === "bar" || businessType === "restaurant") middle.push({ key: "tables", label: "Set up your floor & tables", href: "/tables", done: (c) => c.tables > 0 });
-  else if (p.archetype === "food") middle.push({ key: "kitchen", label: `Open the ${p.nav.kitchen.toLowerCase()}`, href: "/kitchen", done: () => false });
-  else if (industry === "clinic" || p.archetype === "service") middle.push({ key: "appt", label: `Schedule your first ${p.nav.appointments.toLowerCase().replace(/s$/, "")}`, href: "/appointments", done: () => false });
-  else if (p.archetype === "health") middle.push({ key: "batches", label: "Receive stock with lot numbers & expiry dates", href: "/batches", done: () => false });
-  else if (p.archetype === "stay") middle.push({ key: "rooms", label: `Add your ${p.nav.rooms.toLowerCase()} & nightly rates`, href: "/rooms", done: (c) => c.rooms > 0 });
+  if (p.archetype === "market" && has("daily_prices")) middle.push({ key: "prices", label: "Set today's market prices", href: "/prices", done: () => false });
+  else if (p.archetype === "market" && (has("batches") || has("expiry"))) middle.push({ key: "batches", label: "Receive sacks & goods with expiry dates", href: "/batches", done: () => false });
+  else if ((industry === "construction_supply" || industry === "catering") && has("quotations")) middle.push({ key: "quotes", label: `Create your first ${p.nav.quotations.toLowerCase().replace(/s$/, "")}`, href: "/quotations", done: () => false });
+  else if ((industry === "laundry" || industry === "repair_shop") && has("job_orders")) middle.push({ key: "jobs", label: `Create a sample ${p.terms.jobNewLabel.replace(/^New /i, "")}`, href: "/job-orders", done: () => false });
+  else if (industry === "gym" && has("memberships")) middle.push({ key: "plans", label: "Set up your monthly & session pass plans", href: "/members", done: () => false });
+  else if ((industry === "water_refilling" || industry === "lpg_dealer") && has("container_deposits")) middle.push({ key: "deposits", label: `Set up ${p.nav.deposits.toLowerCase()}`, href: "/deposits", done: () => false });
+  else if (has("tables")) middle.push({ key: "tables", label: "Set up your floor & tables", href: "/tables", done: (c) => c.tables > 0 });
+  else if (p.archetype === "food" && (has("kitchen_tickets") || has("order_queue"))) middle.push({ key: "kitchen", label: `Open the ${p.nav.kitchen.toLowerCase()}`, href: "/kitchen", done: () => false });
+  else if (p.archetype === "food" && (has("batches") || has("expiry"))) middle.push({ key: "batches", label: "Record bake batches & shelf-life dates", href: "/batches", done: () => false });
+  else if ((industry === "clinic" || p.archetype === "service") && has("appointments")) middle.push({ key: "appt", label: `Schedule your first ${p.nav.appointments.toLowerCase().replace(/s$/, "")}`, href: "/appointments", done: () => false });
+  else if (p.archetype === "health" && (has("batches") || has("expiry"))) middle.push({ key: "batches", label: "Receive stock with lot numbers & expiry dates", href: "/batches", done: () => false });
+  else if (p.archetype === "stay" && has("rooms")) middle.push({ key: "rooms", label: `Add your ${p.nav.rooms.toLowerCase()} & nightly rates`, href: "/rooms", done: (c) => c.rooms > 0 });
 
   return [
     first,
@@ -93,9 +100,10 @@ function checklistItems(industry?: string | null, businessType?: string | null):
 /** First-run checklist, tailored to the specific industry chosen at sign-up. */
 export function SetupChecklist({ industry, businessType }: { industry?: string | null; businessType?: string | null }) {
   const { data } = useOnboarding();
+  const { modules } = useMe();
   if (!data) return null;
   const isFreelance = Boolean(industry && industry.startsWith("freelance_"));
-  const items = checklistItems(industry, businessType);
+  const items = checklistItems(industry, businessType, modules);
   const done = items.filter((i) => i.done(data.counts)).length;
   if (done === items.length) return null;
   return (

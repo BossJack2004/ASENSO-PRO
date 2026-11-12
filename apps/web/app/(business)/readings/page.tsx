@@ -8,16 +8,21 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { manilaTime, manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table } from "@/components/ui";
 
 export default function ReadingsPage() {
-  const { can } = useMe();
-  const devices = useApi<any[]>(can("devices.manage") ? "/devices" : null);
+  const { branchId, can } = useMe();
+  const devices = useApi<any[]>(can("devices.manage") || can("readings.x") ? "/devices" : null);
+  const activeDevices = (devices.data ?? []).filter((d) => d.status === "active" && (!branchId || d.branch_id === branchId));
   const [deviceId, setDeviceId] = useState("");
+  useEffect(() => {
+    if (!deviceId && activeDevices.length === 1) setDeviceId(activeDevices[0].id);
+    else if (deviceId && activeDevices.length > 0 && !activeDevices.some((d) => d.id === deviceId)) setDeviceId("");
+  }, [deviceId, activeDevices]);
   const [day, setDay] = useState(manilaToday());
   const history = useApi<any[]>(`/readings${qs({ deviceId })}`);
   const [result, setResult] = useState<any | null>(null);
@@ -40,7 +45,7 @@ export default function ReadingsPage() {
       <PageHeader title="X and Z readings" description="Per terminal. Z-reading runs once per business day and carries the grand total forward. Readings are never edited." />
       <Card>
         <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Terminal"><Select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}><option value="">Choose…</option>{devices.data?.filter((d) => d.status === "active").map((d) => <option key={d.id} value={d.id}>{d.terminal_code} · {d.name}</option>)}</Select></Field>
+          <Field label="Terminal"><Select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}><option value="">Choose…</option>{activeDevices.map((d) => <option key={d.id} value={d.id}>{d.terminal_code} · {d.name}</option>)}</Select></Field>
           <Field label="Business date"><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
           <div className="flex items-end gap-2 sm:col-span-2">
             <Button variant="secondary" disabled={!deviceId} onClick={() => run("x")}>X-reading</Button>

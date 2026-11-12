@@ -25,7 +25,7 @@ interface Access {
   effective: string[];
 }
 
-const GROUPS: AccessCard["group"][] = ["Selling", "Cash and shifts", "Stock", "Reports", "Restaurant", "Bookings", "Hotel", "Delivery"];
+const GROUPS: AccessCard["group"][] = ["Selling", "Cash and shifts", "Stock", "People", "Reports", "Restaurant", "Bookings", "Hotel", "Delivery"];
 
 /**
  * The owner drags features between "Can use" and "Cannot use" for one staff
@@ -37,7 +37,11 @@ export default function StaffAccess() {
   const { modules, me } = useMe();
   const toast = useToast();
   const acc = useApi<Access>(`/users/${id}/access`);
-  const cards = useMemo(() => cardsFor(modules), [modules]);
+  const cards = useMemo(() => {
+    const allCards = cardsFor(modules);
+    if (!me || me.isOwner) return allCards;
+    return allCards.filter((c) => c.permissions.every((p) => me.permissions.includes(p)));
+  }, [modules, me]);
   const [on, setOn] = useState<Set<string>>(new Set());
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
