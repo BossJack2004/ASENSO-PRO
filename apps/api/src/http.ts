@@ -14,6 +14,7 @@ export const unauthorized = (msg = "authentication required") => new HttpError(4
 export const forbidden = (msg = "you do not have permission for this action") => new HttpError(403, "forbidden", msg);
 export const notFound = (what = "resource") => new HttpError(404, "not_found", `${what} not found`);
 export const conflict = (msg: string, details?: unknown) => new HttpError(409, "conflict", msg, details);
+export const payloadTooLarge = (msg = "request body too large") => new HttpError(413, "payload_too_large", msg);
 
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
@@ -22,9 +23,11 @@ export function json(data: unknown, status = 200, headers: Record<string, string
   });
 }
 
-export async function readJson<T = Record<string, unknown>>(req: Request): Promise<T> {
+export async function readJson<T = Record<string, unknown>>(req: Request, maxBytes = 1_000_000): Promise<T> {
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > maxBytes) throw payloadTooLarge();
   const text = await req.text();
-  if (text.length > 1_000_000) throw badRequest("request body too large");
+  if (text.length > maxBytes) throw payloadTooLarge();
   if (!text) return {} as T;
   try {
     return JSON.parse(text) as T;

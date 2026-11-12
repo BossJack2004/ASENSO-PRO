@@ -197,7 +197,7 @@ test("product image responses carry sandbox CSP and nosniff headers", async () =
   assert.equal(getImg.headers.get("x-content-type-options"), "nosniff");
 });
 
-test("public demo-requests enforces strict per-IP rate limit", async () => {
+test("public demo-requests enforces strict per-IP rate limit and zero-DB hot-block shield", async () => {
   const ip = "203.0.113.77";
   for (let i = 0; i < 5; i++) {
     const r = await call("POST", "/api/v1/public/demo-requests", {
@@ -208,11 +208,111 @@ test("public demo-requests enforces strict per-IP rate limit", async () => {
     }, undefined, { "cf-connecting-ip": ip });
     assert.equal(r.status, 201);
   }
-  const sixth = await call("POST", "/api/v1/public/demo-requests", {
-    name: "Spam Visitor",
-    businessName: "Spam Shop",
+  // Requests 6..30 simulate a flood from the same IP: request 6 trips D1 and populates hotBlocked,
+  // and requests 7..30 are dropped in memory with zero additional D1 writes.
+  for (let i = 0; i < 25; i++) {
+    const flood = await call("POST", "/api/v1/public/demo-requests", {
+      name: "Spam Visitor",
+      businessName: "Spam Shop",
+      businessType: "retail",
+      contact: "09171234567",
+    }, undefined, { "cf-connecting-ip": ip });
+    assert.equal(flood.status, 429);
+  }
+  const rlRow = d1.db.prepare("SELECT count FROM rate_limits WHERE bucket LIKE ?").get(`%|${ip}`) as { count: number };
+  assert.equal(rlRow.count, 6);
+});
+
+test("attack simulation: SQL injection, script polyglot upload, and cross-tenant IDOR", async () => {
+  // 1. SQL injection payloads in auth and search parameters
+  for (const sqli of ["' OR '1'='1' --", "admin@sec.ph'; DROP TABLE users; --", "' UNION SELECT id, password_hash FROM users --"]) {
+    const loginAttempt = await call("POST", "/api/v1/auth/login", { email: sqli, password: sqli });
+    assert.ok(loginAttempt.status === 400 || loginAttempt.status === 401);
+  }
+  const usersStillIntact = d1.db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
+  assert.ok(usersStillIntact.n > 0);
+
+  // 2. HTML/JS disguised as PNG is rejected by magic-byte sniffing
+  const tenantA = await call("POST", "/api/v1/auth/register", {
+    email: "tenant-a@sec.ph",
+    password: "strong-password-123",
+    businessName: "Tenant A Store",
+    ownerName: "Owner A",
+    contactNumber: "09170005555",
+    address: "Manila",
     businessType: "retail",
-    contact: "09171234567",
-  }, undefined, { "cf-connecting-ip": ip });
-  assert.equal(sixth.status, 429);
+  });
+  assert.equal(tenantA.status, 201);
+  const prodA = await call("POST", "/api/v1/products", { name: "Vault Item", selling_price: 9900 }, tenantA.data.accessToken);
+  assert.equal(prodA.status, 201);
+
+  const fakePngHtml = new TextEncoder().encode("<script>fetch('/steal')</script>");
+  const badUpload = await worker.fetch(new Request(`https://api.test/api/v1/products/${prodA.data.id}/images`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${tenantA.data.accessToken}`, "content-type": "image/png", "cf-connecting-ip": "10.9.2.1" },
+    body: fakePngHtml,
+  }), env);
+  assert.equal(badUpload.status, 400);
+
+  // 3. Cross-tenant IDOR: Tenant B cannot view, edit, or delete Tenant A's product or branch
+  const tenantB = await call("POST", "/api/v1/auth/register", {
+    email: "tenant-b@sec.ph",
+    password: "strong-password-123",
+    businessName: "Tenant B Store",
+    ownerName: "Owner B",
+    contactNumber: "09170006666",
+    address: "Davao",
+    businessType: "retail",
+  });
+  assert.equal(tenantB.status, 201);
+
+  const stealPatch = await call("PATCH", `/api/v1/products/${prodA.data.id}`, { version: 1, selling_price: 100 }, tenantB.data.accessToken);
+  assert.equal(stealPatch.status, 404);
+  const stealBranch = await call("PATCH", `/api/v1/branches/${tenantA.data.branchId}`, { name: "Hijacked" }, tenantB.data.accessToken);
+  assert.equal(stealBranch.status, 404);
+});
+
+test("attack simulation: L7 DoS payload bombs, oversized URLs, and Cloudflare Pages edge rate shield", async () => {
+  // API Worker rejects >4 KB URLs (414) and >6 MB Content-Length headers (413) before parsing
+  const longUrl = `https://api.test/api/v1/health?q=${"a".repeat(4200)}`;
+  const api414 = await worker.fetch(new Request(longUrl, { headers: { "cf-connecting-ip": "10.9.3.1" } }), env);
+  assert.equal(api414.status, 414);
+
+  const api413 = await worker.fetch(new Request("https://api.test/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": String(10 * 1024 * 1024), "cf-connecting-ip": "10.9.3.2" },
+    body: "{}",
+  }), env);
+  assert.equal(api413.status, 413);
+
+  // Cloudflare Pages _worker.js L7 edge shield drops bursts before calling APP or API Workers
+  const edgeMod = await import(new URL("../../site/_worker.js", import.meta.url).href) as {
+    default: { fetch(req: Request, env: Record<string, { fetch(r: Request): Promise<Response> }>): Promise<Response> };
+  };
+  let upstreamHits = 0;
+  const mockEnv = {
+    ASSETS: { fetch: async () => new Response("asset") },
+    API: { fetch: async () => { upstreamHits++; return new Response('{"ok":true}', { headers: { "content-type": "application/json" } }); } },
+    APP: { fetch: async () => { upstreamHits++; return new Response('{"ok":true}', { headers: { "content-type": "application/json" } }); } },
+  };
+
+  // Oversized auth body (>32 KB) dropped at edge with 0 upstream hits
+  const edge413 = await edgeMod.default.fetch(new Request("https://asensopro.pages.dev/api/auth/login", {
+    method: "POST",
+    headers: { "content-length": "65536", "cf-connecting-ip": "198.51.100.10" },
+    body: "{}",
+  }), mockEnv);
+  assert.equal(edge413.status, 413);
+  assert.equal(upstreamHits, 0);
+
+  // Burst of 30 POST /api/auth/login requests from one IP: first 20 pass, remaining 10 blocked at edge (429) without calling APP
+  for (let i = 1; i <= 30; i++) {
+    const r = await edgeMod.default.fetch(new Request("https://asensopro.pages.dev/api/auth/login", {
+      method: "POST",
+      headers: { "cf-connecting-ip": "198.51.100.25", "content-type": "application/json" },
+      body: "{}",
+    }), mockEnv);
+    assert.equal(r.status, i <= 20 ? 200 : 429);
+  }
+  assert.equal(upstreamHits, 20);
 });

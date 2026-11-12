@@ -69,9 +69,15 @@ registerProviderSuite(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));
 registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 
-/** Per-IP limits for unauthenticated endpoints. Counts live in D1 (fixed one-minute windows). */
+/**
+ * Per-IP limits (fixed one-minute windows in D1, fronted by an in-memory isolate
+ * hot-block cache so DDoS bursts after 429 do zero D1 writes).
+ * Ordered from most specific to global catch-all.
+ */
 const LIMITS: [RegExp, number][] = [
-  [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap|google)$/, 20],
+  [/^\/api\/v1\/auth\/(register|provider-bootstrap)\/?$/, 5],
+  [/^\/api\/v1\/auth\/(login|google)\/?$/, 15],
+  [/^\/api\/v1\/auth\/refresh\/?$/, 30],
   [/^\/api\/v1\/auth\/password\//, 5],
   [/^\/api\/v1\/public\/demo-requests\/?$/, 5],
   [/^\/api\/v1\/public\/menu\/[^/]+\/orders\/?$/, 15],
@@ -81,13 +87,29 @@ const LIMITS: [RegExp, number][] = [
   [/^\/api\/v1\/billing\/webhooks\//, 120],
   [/^\/api\/v1\/webhooks\/viber/, 60],
   [/^\/api\/v1\/integrations\/webhooks\//, 600],
+  // Global per-IP ceiling across all API endpoints to block L7 floods.
+  [/^\/api\/v1\//, 300],
 ];
+
+const HOT_BLOCK_MAX = 8192;
+const hotBlocked = new Map<string, number>();
+
+function rememberBlocked(bucket: string, window: number): void {
+  if (hotBlocked.size >= HOT_BLOCK_MAX) {
+    for (const [k, w] of hotBlocked) {
+      if (w < window || hotBlocked.size >= HOT_BLOCK_MAX) hotBlocked.delete(k);
+      if (hotBlocked.size < HOT_BLOCK_MAX * 0.75) break;
+    }
+  }
+  hotBlocked.set(bucket, window);
+}
 
 async function rateLimited(env: Env, ip: string, path: string): Promise<boolean> {
   const rule = LIMITS.find(([re]) => re.test(path));
   if (!rule) return false;
   const window = Math.floor(Date.now() / 60_000);
   const bucket = `${rule[0].source}|${ip}`;
+  if (hotBlocked.get(bucket) === window) return true;
   const row = await stmt(
     env.DB,
     `INSERT INTO rate_limits (bucket, count, window_start) VALUES (?, 1, ?)
@@ -96,7 +118,11 @@ async function rateLimited(env: Env, ip: string, path: string): Promise<boolean>
     bucket,
     window,
   ).first<{ count: number }>();
-  return (row?.count ?? 0) > rule[1];
+  if ((row?.count ?? 0) > rule[1]) {
+    rememberBlocked(bucket, window);
+    return true;
+  }
+  return false;
 }
 
 function corsHeaders(env: Env, origin: string | null): Record<string, string> {
@@ -129,6 +155,13 @@ async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env, execCtx?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    if (req.url.length > 4096) {
+      return json({ error: { code: "uri_too_long", message: "request URL too long" } }, 414);
+    }
+    const declaredLen = Number(req.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declaredLen) && declaredLen > 6 * 1024 * 1024) {
+      return json({ error: { code: "payload_too_large", message: "request body too large" } }, 413);
+    }
     const url = new URL(req.url);
     const cors = corsHeaders(env, req.headers.get("origin"));
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });

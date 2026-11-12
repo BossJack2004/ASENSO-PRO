@@ -37,6 +37,12 @@ export function clientIp(req: Request): string {
  */
 export function verifyCsrf(req: Request): Response | null {
   if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return null;
+  const len = Number(req.headers.get("content-length") ?? "0");
+  const path = new URL(req.url).pathname;
+  const maxBytes = path.startsWith("/api/auth/") ? 32 * 1024 : 6 * 1024 * 1024;
+  if (Number.isFinite(len) && len > maxBytes) {
+    return Response.json({ error: { code: "payload_too_large", message: "request body too large" } }, { status: 413 });
+  }
   const fetchSite = req.headers.get("sec-fetch-site");
   if (fetchSite === "cross-site") {
     return Response.json({ error: { code: "csrf_blocked", message: "cross-site request blocked" } }, { status: 403 });

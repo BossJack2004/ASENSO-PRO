@@ -33,17 +33,19 @@ The test "tenant isolation" tries to read, edit and sync another tenant's sale, 
 
 Signature checked before parsing. Invalid signatures are stored as `rejected` and answered 401. Valid events are stored before processing. Each platform's verification scheme goes in its connector; the mock connector uses HMAC-SHA256 over the raw body with a constant-time compare.
 
-## Rate limits
+## Rate limits and DoS protection
 
-Per IP per minute: 20 for login, register, refresh and bootstrap; 600 for webhooks. Counts live in D1. For heavier traffic, add Cloudflare WAF rate-limiting rules in front of the Worker.
+- **Edge L7 shield (`apps/site/_worker.js`):** Bounded in-memory per-IP counters (`8,192` keys max) drop burst floods at the Cloudflare Pages edge before calling the Next.js or API Workers (`8/min` on registration/password/demo forms, `20/min` on auth POSTs, `300/min` across dynamic routes). Requests with URLs over `4,096` chars return `414`; bodies over `32 KB` on auth routes or `6 MB` on general routes return `413` before buffering.
+- **API rate limits (`apps/api/src/index.ts`):** Per IP per minute in D1: `5` for register, bootstrap, password reset, and demo requests; `15` for login, Google auth, and public QR menu orders; `30` for token refresh and kiosk PIN checks; `60`–`600` for signed webhooks; and `300` as a global ceiling across all `/api/v1/*` endpoints. An `8,192`-entry in-memory hot-block cache stops repeated blocked bursts from writing to D1.
 
 ## Audit
 
-`audit_logs` records actor, action, entity, before/after (redacted), IP and time for: registration, business and branch changes, roles and permissions, staff, devices, products, stock movements, purchases, refunds, voids, shift close and approval, Z-readings, expenses, integrations, backups, support access, and every provider action.
+`audit_logs` records actor, action, entity, before/after (redacted), IP (`cf-connecting-ip`) and time for: registration, business and branch changes, roles and permissions, staff, devices, products, stock movements, purchases, refunds, voids, shift close and approval, Z-readings, expenses, integrations, backups, support access, and every provider action.
 
-## HTTP
+## HTTP and CSRF
 
-Responses carry `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. CORS allows only origins in `ALLOWED_ORIGINS`.
+- Edge, web, and API responses set `Strict-Transport-Security`, `Content-Security-Policy` (`frame-ancestors 'none'`, `object-src 'none'`; `default-src 'none'; sandbox` on uploaded images), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and `Permissions-Policy`.
+- Cookie-authenticated Next.js API routes enforce `Sec-Fetch-Site` and `Origin`/`Host` matching (`verifyCsrf`) on state-changing methods. CORS on the API Worker allows only origins in `ALLOWED_ORIGINS`.
 
 ## Known gaps
 
