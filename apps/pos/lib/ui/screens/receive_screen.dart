@@ -27,7 +27,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   void initState() {
     super.initState();
     context.read<AppState>().store.products(includeIngredients: true).then((p) {
-      if (mounted) setState(() => all = p.where((x) => x.trackStock).toList());
+      if (mounted) setState(() => all = p.where((x) => x.trackStock || x.recipe.length == 1).toList());
     });
   }
 

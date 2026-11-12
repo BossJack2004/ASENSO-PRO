@@ -1,6 +1,6 @@
 "use client";
 
-import { applyPayments, computeCart, isMeasured, parseCode, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
+import { applyPayments, computeCart, gramsToUnit, isMeasured, parseCode, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
@@ -9,6 +9,7 @@ import { useBranchRequired, useMe } from "@/components/me";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, useToast } from "@/components/ui";
 import { OptionPicker, type Picked } from "@/components/options";
 import { imageUrl } from "@/lib/image";
+import { readScale, webSerialAvailable } from "@/lib/scale";
 
 type Line = CartLine & { variantId?: string; modifiers?: { modifierId: string; name: string; priceDelta: number }[]; staffId?: string };
 /** A cart entry. `sent` counts how many of this line have gone to the kitchen already. */
@@ -161,7 +162,28 @@ function WebPos() {
   // Sold by kilo, liter or meter: ask for the weight or the peso amount first.
   const [weigh, setWeigh] = useState<{ p: any; lineId?: string; by: "qty" | "amount"; value: string } | null>(null);
   const weighQty = weigh ? (weigh.by === "qty" ? Number(weigh.value) || 0 : quantityForAmount(toCentavos(weigh.value), weigh.p.selling_price)) : 0;
+  // Live weight from a USB/serial scale (Chrome/Edge on a computer).
+  const [scaleLive, setScaleLive] = useState<{ stable: boolean } | null>(null);
+  const scaleStop = useRef<AbortController | null>(null);
+  const toggleScale = async () => {
+    if (scaleStop.current) { scaleStop.current.abort(); scaleStop.current = null; setScaleLive(null); return; }
+    const ctl = new AbortController();
+    scaleStop.current = ctl;
+    setScaleLive({ stable: false });
+    try {
+      await readScale((rd) => {
+        const q = gramsToUnit(rd.grams, weigh?.p.unit ?? "kg");
+        if (q !== null && q >= 0) { setWeigh((w) => (w ? { ...w, by: "qty", value: String(q) } : w)); setScaleLive({ stable: rd.stable }); }
+      }, ctl.signal);
+    } catch (e) {
+      toast(`Scale: ${(e as Error).message}`, true);
+    } finally {
+      scaleStop.current = null;
+      setScaleLive(null);
+    }
+  };
   const confirmWeigh = () => {
+    scaleStop.current?.abort();
     if (!weigh || weighQty <= 0) return;
     if (weigh.lineId) setQty(weigh.lineId, weighQty);
     else setCart((c) => [...c, { product: weigh.p, line: { lineId: String(++lineSeq.current), productId: weigh.p.id, name: weigh.p.name, unitPrice: weigh.p.selling_price, quantity: weighQty, vatExempt: !!weigh.p.vat_exempt } }]);
@@ -380,7 +402,7 @@ function WebPos() {
 
       {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
 
-      <Modal open={!!weigh} title={weigh ? `${weigh.p.name} · ${peso(weigh.p.selling_price)}/${weigh.p.unit}` : ""} onClose={() => setWeigh(null)} footer={<Button disabled={weighQty <= 0} onClick={confirmWeigh}>{weigh?.lineId ? "Update" : "Add to order"}</Button>}>
+      <Modal open={!!weigh} title={weigh ? `${weigh.p.name} · ${peso(weigh.p.selling_price)}/${weigh.p.unit}` : ""} onClose={() => { scaleStop.current?.abort(); setWeigh(null); }} footer={<Button disabled={weighQty <= 0 || (scaleLive !== null && !scaleLive.stable)} onClick={confirmWeigh}>{weigh?.lineId ? "Update" : "Add to order"}</Button>}>
         {weigh && (
           <div className="space-y-3">
             <div className="flex gap-2">
@@ -395,6 +417,9 @@ function WebPos() {
                 <button key={v} onClick={() => setWeigh({ ...weigh, value: v })} className="rounded-full border border-stone-300 px-3 py-1 text-sm">{weigh.by === "amount" ? `₱${v}` : `${v} ${weigh.p.unit}`}</button>
               ))}
             </div>
+            {weigh.by === "qty" && gramsToUnit(1000, weigh.p.unit) !== null && webSerialAvailable() && (
+              <Button variant="secondary" onClick={toggleScale}>{scaleLive ? `Scale: ${scaleLive.stable ? "steady" : "moving…"} · tap to stop` : "Read from scale"}</Button>
+            )}
             {weighQty > 0 && <p className="text-center tabular-nums">{weighQty} {weigh.p.unit} = {peso(Math.round(weighQty * weigh.p.selling_price))}</p>}
           </div>
         )}

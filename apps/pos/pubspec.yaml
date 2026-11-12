@@ -26,6 +26,8 @@ dependencies:
   image_picker: ^1.1.2            # product photos from camera or gallery
   intl: ^0.19.0
   mobile_scanner: ^6.0.2           # camera QR scan on Android, iOS, macOS
+  flutter_libserialport: ^0.4.0     # weighing scale on Windows, macOS, Linux
+  usb_serial: ^0.5.2                # weighing scale on Android (USB-OTG)
 
 dev_dependencies:
   flutter_test:

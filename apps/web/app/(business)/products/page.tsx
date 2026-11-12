@@ -4,6 +4,7 @@ import { INDUSTRY_BY_ID } from "@precodes/core";
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { peso, toCentavos } from "@/lib/format";
+import { PacksCard } from "@/components/packs-card";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, useToast } from "@/components/ui";
 import { OptionsEditor, type Modifier, type Variant } from "@/components/options";
 import { imageUrl, uploadProductImage } from "@/lib/image";
@@ -225,6 +226,7 @@ export default function ProductsPage() {
           <Field label="Unit" hint="Pick or type your own"><Input value={form.unit} onChange={f("unit")} list="unit-options" /><datalist id="unit-options">{units.map((u) => <option key={u} value={u} />)}</datalist></Field>
         </div>
         <Field label="Low-stock alert at"><Input type="number" step="any" value={form.min_stock} onChange={f("min_stock")} /></Field>
+        {editing?.id && form.track_stock && <PacksCard productId={editing.id as string} baseUnit={form.unit || "pc"} />}
         <div className="space-y-1 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.track_stock} onChange={f("track_stock")} /> Track stock</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={form.vat_exempt} onChange={f("vat_exempt")} /> VAT-exempt item</label>

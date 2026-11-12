@@ -41,11 +41,11 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 
 | Type | Covered | Gap |
 |---|---|---|
-| Meat stall (baboy, baka, manok) | Sell by kg or by peso amount, today's prices, palista for regular suki and carinderia buyers, waste entries for trimmings | Direct link to a digital scale (the weight is typed for now) |
-| Fish stall | Same as meat; daily prices change every morning | Scale link; selling by piece and by kg for the same fish needs two products |
-| Gulay and fruit stall | Kg, piece and bundle, today's prices, waste for spoiled stock | Scale link |
-| Rice dealer | Kg, ganta, cup and sack products, palista, delivery as a channel | Converting one sack into kilos in stock (done as a stock adjustment today) |
-| Eggs and poultry | Tray and piece, palista, waste for cracked eggs | Tray-to-piece conversion in stock |
+| Meat stall (baboy, baka, manok) | Sell by kg or by peso amount, today's prices, palista for regular suki and carinderia buyers, waste entries for trimmings | Bluetooth scales |
+| Fish stall | Same as meat; daily prices change every morning | Bluetooth scales; selling by piece and by kg for the same fish needs two products |
+| Gulay and fruit stall | Kg, piece and bundle, today's prices, waste for spoiled stock | Bluetooth scales |
+| Rice dealer | Kg, ganta, cup and sack products, palista, delivery as a channel | — |
+| Eggs and poultry | Tray and piece, palista, waste for cracked eggs | — |
 | Dry goods and sari-sari in the market | Palista, today's prices, low-stock alerts | None major |
 
 ### Stores
@@ -56,7 +56,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 | Hardware, construction supply | Meter, foot and cu.m by decimal, palista, suppliers, quotations customers accept online | Delivery receipts with signature |
 | LPG dealer (new) | Delivery channel, palista, tank deposit slips with QR, refunds | — |
 | Water refilling | Delivery, palista, gallon deposit slips with QR, who holds how many, refunds | — |
-| Ukay-ukay (new) | Bale as stock in, piece prices, quick price edits | Bale cost split across pieces |
+| Ukay-ukay (new) | Bale as stock in, piece prices, quick price edits | — |
 | Pharmacy | Batches and expiry, Rx flag, SC/PWD | FDA drug list import |
 | Other stores | Standard store set | — |
 
@@ -90,6 +90,6 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 3. ~~Quotations~~ (done in 0.28.0, see [quotations-and-events.md](quotations-and-events.md)).
 4. ~~Memberships with expiry and check-in~~ (done in 0.27.0).
 5. ~~Booking deposits~~ (done in 0.28.0, event bookings).
-6. Digital scale link over Bluetooth or USB for market stalls.
-7. Palista screens on the tablet (balance and payments are web-only today; utang sales already work on the tablet, offline).
-8. Unit conversion in stock (sack to kg, tray to piece, bale to piece).
+6. ~~Digital scale link~~ over USB and serial (done in 0.29.0, see [scale-palista-packs.md](scale-palista-packs.md)). Bluetooth scales are still open.
+7. ~~Palista screens on the app~~ (done in 0.29.0).
+8. ~~Unit conversion in stock~~ with packs (done in 0.29.0).
