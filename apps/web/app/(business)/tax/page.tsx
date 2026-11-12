@@ -23,6 +23,7 @@ export default function TaxPage() {
   const toast = useToast();
   const [year, setYear] = useState(Number(manilaToday().slice(0, 4)));
   const t = useApi<any>(`/tax/overview?year=${year}`);
+  const cases = useApi<any[]>("/compliance");
   const d = t.data;
 
   const setRegime = async (regime: string) => {
@@ -113,6 +114,19 @@ export default function TaxPage() {
               <BarList rows={d.withheldByMonth.map((m: any) => ({ label: `${MONTHS[Number(m.month.slice(5)) - 1]} ${m.month.slice(0, 4)}`, value: m.amount }))} color={SERIES.other} empty="No released payroll with tax withheld yet" />
             </Card>
           </div>
+
+          {!!cases.data?.length && (
+            <Card title="What Precodes is handling for you">
+              <ul className="divide-y divide-line">
+                {cases.data.map((c: any) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0"><p className="font-semibold text-slate-900">{c.title}</p><p className="text-xs text-slate-500">{c.due_date ? `Due ${fmt(c.due_date)}` : "No due date"}{c.reference ? `, ref ${c.reference}` : ""}</p></div>
+                    <Badge tone={["done", "approved", "filed"].includes(c.status) ? "good" : c.status === "waiting_documents" ? "warn" : "neutral"}>{c.status === "waiting_documents" ? "We need documents from you" : c.status.replace(/_/g, " ")}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {me?.isOwner && (
             <Card title="How the business is taxed">

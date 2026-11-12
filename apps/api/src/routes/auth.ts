@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword, randomToken, sha256Hex, signJwt, encryptS
 import { newTotpSecret, verifyTotp } from "../totp.js";
 import { auditStmt, requireAuth, type Ctx } from "../context.js";
 import { checkLoginPlace, slugIfFree } from "./business-link.js";
+import { notifyAdmin } from "../notify.js";
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 86_400_000;
@@ -186,6 +187,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
     if (plan!.billing_period === "trial") {
       await sendLater(ctx, sendEmail(ctx, { to: email, toName: v.str(b, "ownerName"), tenantId, template: "welcome", data: { name: v.str(b, "ownerName").split(" ")[0], business: v.str(b, "businessName"), trialEnds: expires.slice(0, 10) } }));
     }
+    await sendLater(ctx, notifyAdmin(ctx, "new sign-up", `New business: ${v.str(b, "businessName", { max: 120 })}, ${b.ownerName ?? ""} (${b.email ?? "Google"}). Trial started.`));
     return json({ tenantId, userId, branchId, slug, ...tokens }, 201);
   });
 

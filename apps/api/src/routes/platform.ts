@@ -37,6 +37,7 @@ export function registerPlatformRoutes(r: Router<Ctx>) {
         google: !!(await setting(ctx, "google.client_id")) && !!(await setting(ctx, "google.client_secret")),
         brevo: !!(await setting(ctx, "brevo.api_key")) && !!(await setting(ctx, "brevo.sender_email")),
         hitpay: !!(await setting(ctx, "hitpay.api_key")) && !!(await setting(ctx, "hitpay.salt")),
+        alerts: !!(await setting(ctx, "viber.receiver_id")) || !!(await setting(ctx, "notify.email")),
       },
       // Values to paste into each provider's dashboard.
       copy: {

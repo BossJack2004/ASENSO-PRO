@@ -18,6 +18,11 @@ export const SETTINGS = {
   "hitpay.api_key": { label: "HitPay API key", secret: true, env: "HITPAY_API_KEY", example: "" },
   "hitpay.salt": { label: "HitPay salt", secret: true, env: "HITPAY_SALT", example: "" },
   "hitpay.mode": { label: "HitPay mode", secret: false, env: undefined, example: "sandbox" },
+  "notify.email": { label: "Alerts to this email", secret: false, env: undefined, example: "you@precodes.ph" },
+  "notify.phone": { label: "Your mobile (for reference on alerts)", secret: false, env: undefined, example: "0915 000 0000" },
+  "viber.bot_token": { label: "Viber bot token", secret: true, env: "VIBER_BOT_TOKEN", example: "4f3c…" },
+  "viber.receiver_id": { label: "Viber chat connected", secret: false, env: undefined, example: "set by Connect Viber" },
+  "viber.connect_code": { label: "Viber connect code", secret: false, env: undefined, example: "set by Connect Viber" },
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 
