@@ -14,6 +14,8 @@ import '../widgets/common.dart';
 import '../widgets/scan_sheet.dart';
 import 'cloud_screens.dart';
 import 'deposits_screen.dart' show showDepositSheet;
+import 'events_screen.dart' show showBookingSheet;
+import 'quotes_screen.dart' show showQuoteSheet;
 import 'members_screen.dart' show showMemberSheet, checkInByCode;
 
 /// Job orders for laundry, repair, printing and tailoring. The customer
@@ -81,6 +83,10 @@ Future<void> openAsensoCode(BuildContext context, ParsedCode c, {VoidCallback? g
       await showMemberSheet(context, r['id'] as String, goToSell: goToSell, autoCheckIn: true);
     } else if (r['kind'] == 'deposit') {
       await showDepositSheet(context, r['id'] as String);
+    } else if (r['kind'] == 'quotation') {
+      await showQuoteSheet(context, r['id'] as String, goToSell: goToSell);
+    } else if (r['kind'] == 'booking') {
+      await showBookingSheet(context, r['id'] as String, goToSell: goToSell);
     } else {
       toast(context, '${r['title']}: this kind of code opens in the next update.');
     }

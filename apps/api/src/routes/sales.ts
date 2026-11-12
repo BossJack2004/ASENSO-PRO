@@ -230,7 +230,11 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
   }
 
   const orderDiscount = b.orderDiscount as Discount | undefined;
-  if (orderDiscount && !a.permissions.has("pos.discount.apply")) throw forbidden("missing permission pos.discount.apply");
+  // A cashier may apply exactly the discount on the quotation being sold, without discount rights.
+  const fromQuote = v.str(b, "fromQuote", { optional: true });
+  const quoteDiscount = fromQuote ? (await first<{ discount: number }>(ctx.db, "SELECT discount FROM quotations WHERE id = ? AND tenant_id = ?", fromQuote, a.tenantId))?.discount : undefined;
+  const quoteOk = orderDiscount?.kind === "fixed" && quoteDiscount !== undefined && orderDiscount.amount === quoteDiscount;
+  if (orderDiscount && !quoteOk && !a.permissions.has("pos.discount.apply")) throw forbidden("missing permission pos.discount.apply");
   const scPwd = (b.scPwd as ScPwdClaim[] | undefined) ?? [];
 
   let totals;

@@ -41,7 +41,11 @@ function WebPos() {
   const jobId = params.get("job");
   // New member or renewal (?membership=): the plan's pass, activated after the sale.
   const membershipId = params.get("membership");
-  const [job, setJob] = useState<{ id: string; number: string; deposit: number } | null>(null);
+  // Selling a quotation (?quote=) at its prices and discount, or an event booking's balance (?booking=).
+  const quoteId = params.get("quote");
+  const bookingId = params.get("booking");
+  const [job, setJob] = useState<{ id: string; number: string; deposit: number; type?: "job_order" | "booking" } | null>(null);
+  const [quoteDiscount, setQuoteDiscount] = useState(0);
   const [heldId, setHeldId] = useState<string | null>(params.get("held"));
   const biz = useApi("/businesses/me");
   const staffDir = useApi<any[]>(branchId ? `/staff/directory${qs({ branchId })}` : null);
@@ -105,6 +109,16 @@ function WebPos() {
         if (j.customer_id) setCustomerId(j.customer_id);
         setJob({ id: j.id, number: j.number, deposit: Math.max(0, j.deposit_paid - j.deposit_applied) });
         setCart(await Promise.all(j.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
+      } else if (quoteId) {
+        const q = await api(`/quotations/${quoteId}`);
+        if (q.customer_id) setCustomerId(q.customer_id);
+        if (q.discount > 0) setQuoteDiscount(q.discount);
+        setCart(await Promise.all(q.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
+      } else if (bookingId) {
+        const bk = await api(`/event-bookings/${bookingId}`);
+        if (bk.customer_id) setCustomerId(bk.customer_id);
+        setJob({ id: bk.id, number: bk.number, deposit: Math.max(0, bk.deposit_paid - bk.deposit_applied), type: "booking" });
+        setCart(await Promise.all(bk.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
       } else if (membershipId) {
         const m = await api(`/memberships/${membershipId}`);
         const p = await productInfo(m.product_id);
@@ -116,7 +130,7 @@ function WebPos() {
         setCart([{ product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt, staffId: ap.staff_id ?? undefined } }]);
       }
     })().catch((e) => toast((e as Error).message, true));
-  }, [branchId, heldId, stayId, appointmentId, jobId, membershipId, toast]);
+  }, [branchId, heldId, stayId, appointmentId, jobId, membershipId, quoteId, bookingId, toast]);
 
   const registerBrowser = async () => {
     try {
@@ -135,11 +149,11 @@ function WebPos() {
   const totals = useMemo(() => {
     if (!tax || paying.length === 0) return null;
     try {
-      return computeCart({ lines: paying.map((c) => c.line), scPwd: sc ? [sc] : [] }, tax);
+      return computeCart({ lines: paying.map((c) => c.line), scPwd: sc ? [sc] : [], orderDiscount: quoteDiscount ? { kind: "fixed", amount: quoteDiscount, reason: "Quotation" } : undefined }, tax);
     } catch {
       return null;
     }
-  }, [paying, sc, tax]);
+  }, [paying, sc, tax, quoteDiscount]);
   const changed = () => {
     attemptKey.current = null;
   };
@@ -246,14 +260,18 @@ function WebPos() {
           payments,
           customerId: customerId || undefined,
           rxReference: rx.trim() || undefined,
-          depositFrom: job ? { type: "job_order", id: job.id } : undefined,
+          depositFrom: job ? { type: job.type ?? "job_order", id: job.id } : undefined,
+          orderDiscount: quoteDiscount ? { kind: "fixed", amount: quoteDiscount, reason: "Quotation" } : undefined,
+          fromQuote: quoteId ?? undefined,
         },
       });
       const left = split ? cart.filter((c) => !split.has(c.line.lineId)) : [];
       // Close whatever this checkout was for.
       if (stayId) await api(`/stays/${stayId}/checkout`, { body: { saleId: r.saleId } });
       if (appointmentId) await api(`/appointments/${appointmentId}`, { method: "PATCH", body: { status: "done", saleId: r.saleId } });
-      if (job) { await api(`/job-orders/${job.id}/claim`, { body: { saleId: r.saleId } }); setJob(null); }
+      if (job && job.type === "booking") { await api(`/records/booking/${job.id}/close`, { body: { saleId: r.saleId } }); setJob(null); }
+      else if (job) { await api(`/job-orders/${job.id}/claim`, { body: { saleId: r.saleId } }); setJob(null); }
+      if (quoteId) { await api(`/records/quotation/${quoteId}/close`, { body: { saleId: r.saleId } }); setQuoteDiscount(0); }
       if (membershipId) { const m = await api(`/memberships/${membershipId}/activate`, { body: { saleId: r.saleId } }); toast(`${m.member_name}: ${m.state_label}`); }
       if (heldId && left.length === 0) await api(`/pos/held-orders/${heldId}/resume`, { method: "POST", body: {} });
       if (heldId && left.length > 0) await saveToTable(left);
@@ -282,7 +300,7 @@ function WebPos() {
       </div>
     );
 
-  const title = membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+  const title = quoteId ? "Quotation sale" : bookingId ? "Event balance" : membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">

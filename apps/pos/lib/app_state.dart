@@ -31,7 +31,10 @@ class AppState extends ChangeNotifier {
   String? appointmentId;
 
   /// Set while releasing a job order: its id, number and unused deposit.
-  ({String id, String number, int deposit})? jobOrder;
+  ({String id, String number, int deposit, String type})? jobOrder;
+
+  /// Set while selling a quotation at its prices and discount.
+  String? quoteId;
 
   /// Set while selling a new membership or renewal; the pass starts once the sale syncs.
   String? membershipId;
@@ -149,6 +152,7 @@ class AppState extends ChangeNotifier {
     appointmentId = null;
     jobOrder = null;
     membershipId = null;
+    quoteId = null;
     tableOrderId = null;
     guests = null;
     splitLines = null;
@@ -200,7 +204,8 @@ class AppState extends ChangeNotifier {
   Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
     final paying = payingItems;
     final stay = stayId, appointment = appointmentId, job = jobOrder, member = membershipId;
-    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': 'job_order', 'id': job.id});
+    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': job.type, 'id': job.id}, fromQuote: quoteId);
+    final quote = quoteId;
     final left = cart.where((c) => !paying.contains(c)).toList();
     if (table != null && tableOrderId != null) {
       if (left.isEmpty) {
@@ -223,7 +228,8 @@ class AppState extends ChangeNotifier {
     // A folio or appointment charged here is closed on the server once the sale has synced.
     if (left.isEmpty && stay != null) await store.queueStayCheckout(stay, r.saleId);
     if (left.isEmpty && appointment != null) await store.queueAppointmentStatus(appointment, 'done');
-    if (left.isEmpty && job != null) await store.queueJobClaim(job.id, r.saleId);
+    if (left.isEmpty && job != null) job.type == 'booking' ? await store.queueRecordClosed('booking', job.id, r.saleId) : await store.queueJobClaim(job.id, r.saleId);
+    if (left.isEmpty && quote != null) await store.queueRecordClosed('quotation', quote, r.saleId);
     if (left.isEmpty && member != null) await store.queueMembershipActivate(member, r.saleId);
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
@@ -242,13 +248,26 @@ class AppState extends ChangeNotifier {
 
   /// Loads a job order into the cart for pick-up. Paying it uses the deposit
   /// first and marks the job claimed once the sale syncs.
-  void startJob(Map<String, dynamic> j) {
+  void startJob(Map<String, dynamic> j, {String type = 'job_order'}) {
     clearCart();
-    jobOrder = (id: j['id'] as String, number: j['number'] as String, deposit: ((j['deposit_paid'] as num) - (j['deposit_applied'] as num)).toInt());
+    jobOrder = (id: j['id'] as String, number: j['number'] as String, deposit: ((j['deposit_paid'] as num) - (j['deposit_applied'] as num)).toInt(), type: type);
     for (final l in (j['items'] as List).cast<Map<String, dynamic>>()) {
       final p = Product(id: l['productId'] as String, name: l['name'] as String, sellingPrice: (l['unitPrice'] as num).toInt(), trackStock: false, isService: true);
       cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
     }
+    notifyListeners();
+  }
+
+  /// Sells a quotation at its quoted prices; its discount comes along.
+  void startQuote(Map<String, dynamic> q) {
+    clearCart();
+    quoteId = q['id'] as String;
+    for (final l in (q['items'] as List).cast<Map<String, dynamic>>()) {
+      final p = Product(id: l['productId'] as String, name: l['name'] as String, sellingPrice: (l['unitPrice'] as num).toInt(), trackStock: false, isService: true);
+      cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
+    }
+    final d = (q['discount'] as num).toInt();
+    if (d > 0) orderDiscount = FixedDiscount(d, reason: 'Quotation ${q['number']}');
     notifyListeners();
   }
 

@@ -2,6 +2,17 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.28.0 - 2026-11-12
+
+### Added
+- Quotations on web and app: lines from products with editable prices, discount, valid-until, terms; A4 print and PDF with QR and conforme line; a link the customer opens to accept online; then sell at the POS (quoted discount allowed without discount rights), make a job order, or book the event.
+- Event bookings on web and app: month calendar (web), upcoming list (app), deposits into the shift, same-day warning, confirmation slip and message, balance at the POS with the deposit counted.
+- Scan opens quotations and bookings; public pages show the quote (with Accept) and the booking status.
+- Migration 0021. `docs/guides/quotations-and-events.md`. Tests: core 47, API 75.
+
+### Changed
+- New construction supply businesses get the Quotations tab by default.
+
 ## 0.27.0 - 2026-11-12
 
 ### Added

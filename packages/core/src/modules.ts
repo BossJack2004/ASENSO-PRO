@@ -14,7 +14,7 @@ export interface ModuleDef {
   tab?: TabId;
 }
 
-export type TabId = "tables" | "sell" | "orders" | "bookings" | "jobs" | "members" | "deposits" | "rooms" | "sales" | "shift" | "products" | "stock" | "expiry" | "reports" | "settings";
+export type TabId = "tables" | "sell" | "orders" | "bookings" | "jobs" | "quotes" | "events" | "members" | "deposits" | "rooms" | "sales" | "shift" | "products" | "stock" | "expiry" | "reports" | "settings";
 
 export const MODULES: ModuleDef[] = [
   { id: "barcode", label: "Barcode scanning", description: "Scan to sell and to receive deliveries", group: "Selling" },
@@ -31,6 +31,8 @@ export const MODULES: ModuleDef[] = [
   { id: "pickup_numbers", label: "Pickup display", description: "Big ready numbers for customers", group: "Food service" },
   { id: "recipes", label: "Recipes", description: "Selling a drink deducts its ingredients", group: "Food service" },
   { id: "job_orders", label: "Job orders", description: "Laundry, repair, printing: claim stubs with QR, ready alerts, deposits", group: "Bookings and services", tab: "jobs" },
+  { id: "quotations", label: "Quotations", description: "Quotes with QR the customer can accept online, then sell or schedule", group: "Selling", tab: "quotes" },
+  { id: "event_bookings", label: "Event bookings", description: "Catering, function halls, cottages: dates, deposits, balance at pick-up", group: "Bookings and services", tab: "events" },
   { id: "memberships", label: "Memberships", description: "Monthly passes with QR, check-in, expiry reminders", group: "Bookings and services", tab: "members" },
   { id: "container_deposits", label: "Container deposits", description: "Gallons and tanks: deposit slips with QR, who holds how many, refunds", group: "Selling", tab: "deposits" },
   { id: "appointments", label: "Bookings", description: "Appointments by staff, no double booking, commissions", group: "Bookings and services", tab: "bookings" },
@@ -54,6 +56,8 @@ export const TAB_LABELS: Record<TabId, string> = {
   orders: "Orders",
   bookings: "Bookings",
   jobs: "Job orders",
+  quotes: "Quotations",
+  events: "Events",
   members: "Members",
   deposits: "Deposits",
   rooms: "Rooms",
@@ -67,7 +71,7 @@ export const TAB_LABELS: Record<TabId, string> = {
 };
 
 /** Default order when nobody has arranged the tabs. */
-const DEFAULT_ORDER: TabId[] = ["tables", "sell", "orders", "bookings", "jobs", "members", "deposits", "rooms", "sales", "shift", "products", "stock", "expiry", "reports", "settings"];
+const DEFAULT_ORDER: TabId[] = ["tables", "sell", "orders", "bookings", "jobs", "quotes", "events", "members", "deposits", "rooms", "sales", "shift", "products", "stock", "expiry", "reports", "settings"];
 
 /** Tabs a business can show: core tabs plus tabs of enabled modules. */
 export function availableTabs(modules: string[]): TabId[] {

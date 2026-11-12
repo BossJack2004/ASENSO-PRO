@@ -753,3 +753,61 @@ test("memberships: plan with product, pending until sold, activate once, check-i
   assert.equal(pub.data.state, "active");
   assert.equal(pub.data.contact_number, undefined);
 });
+
+test("quotations: create, send link, customer accepts online, sell at POS with the quoted discount, to job order and to booking", async () => {
+  const feats = await call("GET", "/api/v1/business/features", undefined, T);
+  const on = feats.data.items.filter((i: any) => i.on).map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "quotations", "event_bookings", "job_orders"] }, T)).status, 200);
+  const mk = (discount = 0) => call("POST", "/api/v1/quotations", { branchId: biz.branchId, customerName: "RJ Builders", contactNumber: "0917 555 1212", items: [{ productId: milktea, quantity: 40, unitPrice: 26500 }, { productId: coffee, quantity: 25, unitPrice: 18000 }], discount, validUntil: "2099-12-31", terms: "50% down, balance on delivery" }, T);
+  const q = await mk(50000);
+  assert.equal(q.status, 201, JSON.stringify(q.data));
+  assert.equal(q.data.total, 1460000);
+  assert.match(q.data.code, /^AP-QT-/);
+  const one = await call("GET", `/api/v1/quotations/${q.data.id}`, undefined, T);
+  assert.match(one.data.message, /₱14,600\.00/);
+  await call("POST", `/api/v1/quotations/${q.data.id}/status`, { status: "sent" }, T);
+  const pub = await call("GET", `/api/v1/public/track/${q.data.code}`);
+  assert.equal(pub.data.kind, "quotation");
+  assert.equal(pub.data.items.length, 2);
+  assert.equal((await call("POST", `/api/v1/public/quotes/${q.data.code}/accept`, { name: "Ramon J." })).status, 200);
+  assert.equal((await call("GET", `/api/v1/quotations/${q.data.id}`, undefined, T)).data.status, "accepted");
+  assert.equal((await call("PATCH", `/api/v1/quotations/${q.data.id}`, { discount: 0 }, T)).status, 409, "accepted is locked");
+  assert.equal((await call("GET", `/api/v1/codes/${q.data.code}`, undefined, T)).data.kind, "quotation");
+
+  // Sell it: the quoted discount is allowed even for a cashier without discount rights.
+  const doc = nextDoc();
+  const sale = await call("POST", "/api/v1/sales", { idempotencyKey: `qt-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: milktea, unitPrice: 26500, quantity: 40 }, { lineId: "2", productId: coffee, unitPrice: 18000, quantity: 25 }], orderDiscount: { kind: "fixed", amount: 50000, reason: "Quotation" }, fromQuote: q.data.id, clientTotal: 1460000, payments: [{ method: "cash", amount: 1460000 }] }, T);
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  assert.equal((await call("POST", `/api/v1/records/quotation/${q.data.id}/close`, { saleId: sale.data.saleId ?? sale.data.id }, T)).status, 200);
+  assert.equal((await call("GET", `/api/v1/quotations/${q.data.id}`, undefined, T)).data.status, "converted");
+
+  // Printing: a quote becomes a job order.
+  const q2 = await mk(0);
+  const jo = await call("POST", `/api/v1/quotations/${q2.data.id}/to-job-order`, { deposit: 50000, depositMethod: "gcash" }, T);
+  assert.equal(jo.status, 201, JSON.stringify(jo.data));
+  assert.equal((await call("GET", `/api/v1/job-orders/${jo.data.jobOrderId}`, undefined, T)).data.balance, 1510000 - 50000);
+  assert.equal((await call("POST", `/api/v1/quotations/${q2.data.id}/to-booking`, { title: "x", eventDate: "2099-01-01" }, T)).status, 409, "already converted");
+});
+
+test("event bookings: from a quote, deposit, same-day clash, pay balance with deposit, calendar", async () => {
+  const q = await call("POST", "/api/v1/quotations", { branchId: biz.branchId, customerName: "Santos family", items: [{ productId: milktea, quantity: 150, unitPrice: 35000 }] }, T);
+  const bk = await call("POST", `/api/v1/quotations/${q.data.id}/to-booking`, { title: "Debut, 150 pax", eventDate: "2099-02-14", eventTime: "6:00 PM", venue: "Clubhouse", pax: 150, deposit: 2000000, depositMethod: "cash" }, T);
+  assert.equal(bk.status, 201, JSON.stringify(bk.data));
+  assert.equal(bk.data.balance, 5250000 - 2000000);
+  assert.match(bk.data.code, /^AP-BK-/);
+  const other = await call("POST", "/api/v1/event-bookings", { branchId: biz.branchId, customerName: "Reyes", title: "Wedding", eventDate: "2099-02-14", items: [{ productId: coffee, quantity: 1 }] }, T);
+  assert.equal(other.status, 201, JSON.stringify(other.data));
+  const one = await call("GET", `/api/v1/event-bookings/${bk.data.id}`, undefined, T);
+  assert.equal(one.data.sameDay.length, 1, "clash shown");
+  assert.match(one.data.message, /Balance: ₱32,500\.00/);
+  assert.equal((await call("GET", "/api/v1/event-bookings?month=2099-02", undefined, T)).data.bookings.length, 2);
+  await call("POST", `/api/v1/event-bookings/${bk.data.id}/status`, { status: "confirmed" }, T);
+  const doc = nextDoc();
+  const sale = await call("POST", "/api/v1/sales", { idempotencyKey: `bk-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: milktea, unitPrice: 35000, quantity: 150 }], clientTotal: 5250000, payments: [{ method: "deposit", amount: 2000000 }, { method: "cash", amount: 3250000 }], depositFrom: { type: "booking", id: bk.data.id } }, T);
+  assert.equal(sale.status, 201, JSON.stringify(sale.data));
+  await call("POST", `/api/v1/records/booking/${bk.data.id}/close`, { saleId: sale.data.saleId ?? sale.data.id }, T);
+  const done = await call("GET", `/api/v1/event-bookings/${bk.data.id}`, undefined, T);
+  assert.equal(done.data.status, "completed");
+  assert.equal(done.data.deposit_applied, 2000000);
+  assert.equal((await call("GET", `/api/v1/public/track/${bk.data.code}`)).data.statusLabel, "Done");
+});

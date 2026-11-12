@@ -16,6 +16,7 @@ import { HttpError, badRequest, json, notFound, readJson, v, type Router } from 
 import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
 import { requireModule } from "../modules-gate.js";
 import { loadDeposit, loadMembership, memberView } from "./deposits-members.js";
+import { bookingView, quoteView } from "./quotes-bookings.js";
 
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -76,7 +77,14 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
         return json({ kind: c.kind, id: m.id, number: m.number, status: view.state, title: `${m.member_name} · ${view.state_label}`, record: view });
       }
     }
-    // Quotations and bookings come in the next update.
+    if (c.kind === "quotation") {
+      const q = await first<Record<string, any>>(ctx.db, "SELECT * FROM quotations WHERE code = ? AND tenant_id = ?", c.code, a.tenantId);
+      if (q) { const view = quoteView(q); return json({ kind: c.kind, id: q.id, number: q.number, status: view.shown_status, title: `${q.number} · ${q.customer_name} · ${view.status_label}`, record: view }); }
+    }
+    if (c.kind === "booking") {
+      const bk = await first<Record<string, any>>(ctx.db, "SELECT * FROM event_bookings WHERE code = ? AND tenant_id = ?", c.code, a.tenantId);
+      if (bk) return json({ kind: c.kind, id: bk.id, number: bk.number, status: bk.status, title: `${bk.number} · ${bk.title} · ${bk.event_date}`, record: bookingView(bk) });
+    }
     throw new HttpError(404, "code_not_found", "This code is not from this business, or it was mistyped.");
   });
 
@@ -88,6 +96,17 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
       if (!m) throw notFound("code");
       const view = memberView(m);
       return json({ kind: "membership", number: m.number, firstName: String(m.member_name).split(" ")[0], plan: m.plan_name, statusLabel: view.state_label, state: view.state, endsOn: m.ends_on, visitsLeft: m.visits_left, business: m.business });
+    }
+    if (c?.kind === "quotation") {
+      const q = await first<Record<string, any>>(ctx.db, "SELECT q.number, q.customer_name, q.items, q.subtotal, q.discount, q.total, q.valid_until, q.notes, q.terms, q.status, q.accepted_at, q.created_at, b.name AS business, b.address, b.contact_number AS business_contact FROM quotations q JOIN businesses b ON b.tenant_id = q.tenant_id WHERE q.code = ?", c.code);
+      if (!q) throw notFound("code");
+      const view = quoteView(q);
+      return json({ kind: "quotation", number: q.number, customerName: q.customer_name, items: view.items, subtotal: q.subtotal, discount: q.discount, total: q.total, validUntil: q.valid_until, notes: q.notes, terms: q.terms, status: view.shown_status, statusLabel: view.shown_status === "sent" || view.shown_status === "draft" ? "Waiting for your answer" : view.status_label, createdAt: q.created_at, business: q.business, address: q.address, businessContact: q.business_contact });
+    }
+    if (c?.kind === "booking") {
+      const bk = await first<Record<string, any>>(ctx.db, "SELECT e.number, e.title, e.event_date, e.event_time, e.venue, e.pax, e.status, e.total, e.deposit_paid, b.name AS business FROM event_bookings e JOIN businesses b ON b.tenant_id = e.tenant_id WHERE e.code = ?", c.code);
+      if (!bk) throw notFound("code");
+      return json({ kind: "booking", number: bk.number, title: bk.title, eventDate: bk.event_date, eventTime: bk.event_time, venue: bk.venue, pax: bk.pax, status: bk.status, statusLabel: { reserved: "Reserved", confirmed: "Confirmed", completed: "Done", cancelled: "Cancelled" }[bk.status as string], balance: Math.max(0, bk.total - bk.deposit_paid), business: bk.business });
     }
     if (!c || c.kind !== "job_order") throw notFound("code");
     const j = await first<Record<string, any>>(
@@ -245,17 +264,18 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
 }
 
 /**
- * Uses up the deposit on the job order a sale came from. Like palista, this
+ * Uses up the deposit on the job order or event booking a sale came from. Like palista, this
  * never rejects a sale (it may have been made offline hours ago); anything
  * that does not add up is written to the audit log for the owner to see.
  */
 export async function depositPaymentStmts(ctx: Ctx, tenantId: string, depositFrom: { type?: string; id?: string } | undefined, amount: number, saleId: string) {
   if (amount <= 0) return [];
-  const j = depositFrom?.type === "job_order" && depositFrom.id
-    ? await first<{ deposit_paid: number; deposit_applied: number }>(ctx.db, "SELECT deposit_paid, deposit_applied FROM job_orders WHERE id = ? AND tenant_id = ?", depositFrom.id, tenantId)
+  const table = depositFrom?.type === "job_order" ? "job_orders" : depositFrom?.type === "booking" ? "event_bookings" : null;
+  const j = table && depositFrom?.id
+    ? await first<{ deposit_paid: number; deposit_applied: number }>(ctx.db, `SELECT deposit_paid, deposit_applied FROM ${table} WHERE id = ? AND tenant_id = ?`, depositFrom.id, tenantId)
     : null;
   if (!j || amount > j.deposit_paid - j.deposit_applied) {
     return [auditStmt(ctx, "sale.deposit_mismatch", { type: "sale", id: saleId, after: { depositFrom, amount, available: j ? j.deposit_paid - j.deposit_applied : 0 } })];
   }
-  return [stmt(ctx.db, "UPDATE job_orders SET deposit_applied = deposit_applied + ?, sale_id = ?, updated_at = ? WHERE id = ?", amount, saleId, nowIso(), depositFrom!.id)];
+  return [stmt(ctx.db, `UPDATE ${table} SET deposit_applied = deposit_applied + ?, sale_id = ?, updated_at = ? WHERE id = ?`, amount, saleId, nowIso(), depositFrom!.id)];
 }

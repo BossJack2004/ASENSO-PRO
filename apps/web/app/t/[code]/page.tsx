@@ -22,6 +22,17 @@ export default function Track({ params }: { params: Promise<{ code: string }> })
         <p className="mt-20 text-center">We could not find this stub. Check the code, or ask the shop.</p>
       ) : !d ? (
         <p className="mt-20 text-center">Loading…</p>
+      ) : d.kind === "quotation" ? (
+        <QuoteView code={code} d={d} onAccepted={() => setD({ ...d, status: "accepted", statusLabel: "Accepted" })} />
+      ) : d.kind === "booking" ? (
+        <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm">
+          <div className="text-sm text-stone-500">{d.business}</div>
+          <h1 className="mt-1 text-2xl font-bold">{d.title}</h1>
+          <p className="text-stone-600">{d.eventDate} {d.eventTime}{d.venue ? ` · ${d.venue}` : ""}{d.pax ? ` · ${d.pax} guests` : ""}</p>
+          <p className="mt-4 text-xl font-semibold text-[#FC5E00]">{d.statusLabel}</p>
+          {d.balance > 0 && d.status !== "completed" && <p className="mt-1 text-sm">Balance: <b>{peso(d.balance)}</b></p>}
+          <p className="mt-2 text-sm text-stone-500">{d.number}</p>
+        </div>
       ) : d.kind === "membership" ? (
         <div className="mt-8 rounded-3xl bg-white p-6 text-center shadow-sm">
           <div className="text-sm text-stone-500">{d.business}</div>
@@ -54,5 +65,37 @@ export default function Track({ params }: { params: Promise<{ code: string }> })
       )}
       <p className="mt-6 text-center text-xs text-stone-500">AsensoPro by Precodes IT Solutions</p>
     </main>
+  );
+}
+
+function QuoteView({ code, d, onAccepted }: { code: string; d: any; onAccepted: () => void }) {
+  const [name, setName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const accept = async () => {
+    setErr(null);
+    const r = await fetch(`/api/proxy/public/quotes/${encodeURIComponent(code)}/accept`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
+    if (r.ok) onAccepted();
+    else setErr((await r.json().catch(() => null))?.error?.message ?? "Could not accept. Try again.");
+  };
+  const canAccept = d.status === "sent" || d.status === "draft";
+  return (
+    <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm">
+      <div className="text-sm text-stone-500">{d.business}{d.businessContact ? ` · ${d.businessContact}` : ""}</div>
+      <h1 className="mt-1 text-2xl font-bold">Quotation {d.number}</h1>
+      <p className="text-stone-600">For {d.customerName}{d.validUntil ? ` · valid until ${d.validUntil}` : ""}</p>
+      <ul className="mt-4 divide-y divide-stone-100 text-sm">{d.items.map((i: any, k: number) => <li key={k} className="flex justify-between gap-2 py-1"><span>{i.name} × {i.quantity}</span><span className="tabular-nums">{peso(Math.round(i.unitPrice * i.quantity))}</span></li>)}</ul>
+      {d.discount > 0 && <div className="flex justify-between text-sm"><span>Discount</span><span>−{peso(d.discount)}</span></div>}
+      <div className="mt-1 flex justify-between text-lg font-bold"><span>Total</span><span className="tabular-nums">{peso(d.total)}</span></div>
+      {d.terms && <p className="mt-3 text-sm"><b>Terms:</b> {d.terms}</p>}
+      {d.notes && <p className="mt-1 text-sm">{d.notes}</p>}
+      <p className={`mt-4 font-semibold ${d.status === "accepted" ? "text-emerald-700" : "text-[#FC5E00]"}`}>{d.statusLabel}</p>
+      {canAccept && (
+        <div className="mt-3 space-y-2">
+          <input className="w-full rounded-xl border border-stone-300 px-3 py-2" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+          <button disabled={name.trim().length < 2} onClick={accept} className="w-full rounded-xl bg-[#02205F] py-3 font-semibold text-white disabled:opacity-40">Accept this quotation</button>
+          {err && <p className="text-sm text-red-700">{err}</p>}
+        </div>
+      )}
+    </div>
   );
 }
