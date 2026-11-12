@@ -58,11 +58,13 @@ class CloudViewState<T> extends State<CloudView<T>> {
     }
     try {
       final d = await widget.load(app.sync.api, branch);
-      if (mounted) setState(() {
-        data = d;
-        error = null;
-        offline = false;
-      });
+      if (mounted) {
+        setState(() {
+          data = d;
+          error = null;
+          offline = false;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
@@ -358,7 +360,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                         ]),
                       ),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text('${(b['remaining'] as num).toStringAsFixed((b['remaining'] as num) == (b['remaining'] as num).roundToDouble() ? 0 : 2)}', style: numStyle(22, weight: FontWeight.w800)),
+                        Text((b['remaining'] as num).toStringAsFixed((b['remaining'] as num) == (b['remaining'] as num).roundToDouble() ? 0 : 2), style: numStyle(22, weight: FontWeight.w800)),
                         Text('${b['unit'] ?? ''} left', style: const TextStyle(color: muted, fontSize: 12)),
                         if (app.can('inventory.adjust') && days <= 30)
                           TextButton(

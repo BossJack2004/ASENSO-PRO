@@ -60,6 +60,7 @@ class _TablesScreenState extends State<TablesScreen> {
   Future<void> _open(({Map<String, Object?> table, Map<String, Object?>? order}) e) async {
     final app = context.read<AppState>();
     await app.openTable(e.table, e.order);
+    if (!mounted) return;
     if (e.order == null) {
       final guests = await showDialog<int>(context: context, builder: (c) => SimpleDialog(title: Text('Guests at ${e.table['label']}'), children: [for (var n = 1; n <= ((e.table['seats'] as int?) ?? 4) + 2; n++) SimpleDialogOption(onPressed: () => Navigator.pop(c, n), child: Text('$n'))]));
       app.guests = guests;

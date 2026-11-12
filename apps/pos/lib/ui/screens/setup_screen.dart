@@ -178,7 +178,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     ]),
                     const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to AsensoPro cloud.', style: TextStyle(fontSize: 13, color: slate)),
                     const SizedBox(height: 20),
-                    SizedBox(height: 58, child: FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving…' : 'Start selling', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)))),
+                    SizedBox(height: 58, child: FilledButton(onPressed: saving ? null : _save, child: Text(saving ? 'Saving…' : (isFreelanceIndustry(industry) ? 'Open workspace' : 'Start selling'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)))),
                     const SizedBox(height: 16),
                     const Center(child: Text('AsensoPro by Precodes IT Solutions', style: TextStyle(fontSize: 12, color: muted))),
                   ]),

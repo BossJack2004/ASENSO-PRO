@@ -42,11 +42,13 @@ class _ScaleSettingsState extends State<ScaleSettings> {
     final p = await ScaleService.ports();
     final saved = await store.getSetting('scale_port');
     final b = int.tryParse(await store.getSetting('scale_baud') ?? '') ?? 9600;
-    if (mounted) setState(() {
-      ports = p;
-      port = p.contains(saved) ? saved : null;
-      baud = b;
-    });
+    if (mounted) {
+      setState(() {
+        ports = p;
+        port = p.contains(saved) ? saved : null;
+        baud = b;
+      });
+    }
   }
 
   Future<void> _save() async {

@@ -89,7 +89,7 @@ class _EventsScreenState extends State<EventsScreen> {
             ScreenHeader('Events', subtitle: '${d.totals['upcoming']} upcoming · ${formatPHP((d.totals['balances'] as num).toInt())} to collect'),
             if (d.rows.isEmpty) const SizedBox(height: 300, child: EmptyState(icon: Icons.celebration_outlined, title: 'No upcoming events', body: 'Tap New booking, or turn an accepted quotation into a booking.')),
             for (final b in d.rows) ...[
-              if (b['event_date'] != lastDate) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 4), child: Text('${lastDate = b['event_date'] as String}', style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy))),
+              if (b['event_date'] != lastDate) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 4), child: Text(lastDate = b['event_date'] as String, style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy))),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Panel(
