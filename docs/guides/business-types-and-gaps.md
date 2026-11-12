@@ -53,7 +53,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 | Type | Covered | Gap |
 |---|---|---|
 | Sari-sari, grocery, minimart | Barcodes, palista, low stock, suppliers, purchase orders | Load and e-wallet cash-in tracking |
-| Hardware, construction supply | Meter, foot and cu.m by decimal, palista, suppliers | Quotations, delivery receipts with signature |
+| Hardware, construction supply | Meter, foot and cu.m by decimal, palista, suppliers, quotations customers accept online | Delivery receipts with signature |
 | LPG dealer (new) | Delivery channel, palista, tank deposit slips with QR, refunds | — |
 | Water refilling | Delivery, palista, gallon deposit slips with QR, who holds how many, refunds | — |
 | Ukay-ukay (new) | Bale as stock in, piece prices, quick price edits | Bale cost split across pieces |
@@ -65,7 +65,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 | Type | Covered | Gap |
 |---|---|---|
 | Restaurant, café, fast food, carinderia | Tables, kitchen screen, recipes, modifiers, split bill | Online menu ordering |
-| Catering (new) | Products for packages, expenses per event | Quotations, booking deposits, event calendar |
+| Catering (new) | Quotations, event calendar, booking deposits, balance at the POS | — |
 | Bakery | Recipes, waste, daily prices | Production planning |
 
 ### Services
@@ -81,15 +81,15 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 
 | Type | Covered | Gap |
 |---|---|---|
-| Hotel, inn, resort | Rooms, stays, folio | Booking deposits |
+| Hotel, inn, resort | Rooms, stays, folio, event and cottage bookings with deposits | Room reservations with deposit (rooms are booked at check-in) |
 
 ## Gaps in order of value
 
 1. ~~Job orders and claim stubs~~ (done in 0.26.0, see [job-orders-and-codes.md](job-orders-and-codes.md)).
 2. ~~Container and tank deposits~~ (done in 0.27.0, see [deposits-and-memberships.md](deposits-and-memberships.md)).
-3. Quotations that turn into a sale (hardware, catering, printing).
+3. ~~Quotations~~ (done in 0.28.0, see [quotations-and-events.md](quotations-and-events.md)).
 4. ~~Memberships with expiry and check-in~~ (done in 0.27.0).
-5. Booking deposits (catering, resort).
+5. ~~Booking deposits~~ (done in 0.28.0, event bookings).
 6. Digital scale link over Bluetooth or USB for market stalls.
 7. Palista screens on the tablet (balance and payments are web-only today; utang sales already work on the tablet, offline).
 8. Unit conversion in stock (sack to kg, tray to piece, bale to piece).

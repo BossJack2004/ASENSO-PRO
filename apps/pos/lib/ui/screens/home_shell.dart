@@ -7,6 +7,8 @@ import '../../sync/sync_service.dart';
 import 'cloud_screens.dart';
 import 'jobs_screen.dart';
 import 'members_screen.dart';
+import 'quotes_screen.dart';
+import 'events_screen.dart';
 import 'deposits_screen.dart';
 import 'my_work_screen.dart';
 import 'history_screen.dart';
@@ -37,6 +39,8 @@ final _all = <_Dest>[
   _Dest('Orders', Icons.soup_kitchen_outlined, 'kitchen.view', (_) => const KitchenScreen(), ['kitchen_tickets', 'order_queue', 'tables']),
   _Dest('Bookings', Icons.event_note_outlined, 'appointments.manage', (sell) => AppointmentsScreen(goToSell: sell), ['appointments']),
   _Dest('Job orders', Icons.local_laundry_service_outlined, 'pos.sell', (sell) => JobsScreen(goToSell: sell), ['job_orders']),
+  _Dest('Quotes', Icons.request_quote_outlined, 'pos.sell', (sell) => QuotesScreen(goToSell: sell), ['quotations']),
+  _Dest('Events', Icons.celebration_outlined, 'pos.sell', (sell) => EventsScreen(goToSell: sell), ['event_bookings']),
   _Dest('Members', Icons.card_membership_outlined, 'pos.sell', (sell) => MembersScreen(goToSell: sell), ['memberships']),
   _Dest('Deposits', Icons.water_drop_outlined, 'pos.sell', (_) => const DepositsScreen(), ['container_deposits']),
   _Dest('Rooms', Icons.bed_outlined, 'stays.manage', (sell) => RoomsScreen(goToSell: sell), ['rooms']),

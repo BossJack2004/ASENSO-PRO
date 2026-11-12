@@ -25,7 +25,7 @@ test("a module that is off is refused by the API, and switching it on in the bui
   const cfg = await call("GET", `/api/v1/provider/businesses/${tenant}/config`, undefined, P);
   assert.equal(cfg.status, 200);
   assert.ok(cfg.data.modules.includes("delivery"));
-  assert.deepEqual(cfg.data.tabs, ["sell", "sales", "shift", "products", "stock", "reports", "settings"]);
+  assert.deepEqual(cfg.data.tabs, ["sell", "quotes", "sales", "shift", "products", "stock", "reports", "settings"]);
 
   const put = await call("PUT", `/api/v1/provider/businesses/${tenant}/config`, { modules: [...cfg.data.modules, "appointments"], tabletLayout: ["bookings", "sell", "sales", "settings"] }, P);
   assert.equal(put.status, 200, JSON.stringify(put.data));

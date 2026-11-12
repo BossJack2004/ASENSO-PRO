@@ -11,6 +11,8 @@ const OPEN: Record<string, (id: string) => string> = {
   job_order: (id) => `/job-orders?open=${id}`,
   deposit: (id) => `/deposits?open=${id}`,
   membership: (id) => `/members?open=${id}`,
+  quotation: (id) => `/quotations?open=${id}`,
+  booking: (id) => `/events?open=${id}`,
 };
 
 /**

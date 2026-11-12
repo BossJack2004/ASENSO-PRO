@@ -128,6 +128,9 @@ class LocalStore {
   /// Closes a hotel stay on the server after its folio sale syncs.
   Future<void> queueStayCheckout(String stayId, String saleId) => _enqueue(db, 'stay_checkout', stayId, {'saleId': saleId}, key: 'stay_checkout:$stayId');
 
+  /// Closes a quotation (sold) or an event booking (balance paid) after its sale, offline-safe.
+  Future<void> queueRecordClosed(String type, String id, String saleId) => _enqueue(db, 'record_closed', id, {'type': type, 'saleId': saleId}, key: 'closed:$type:$id');
+
   /// Starts or extends a membership after its sale, offline-safe.
   Future<void> queueMembershipActivate(String id, String saleId) => _enqueue(db, 'membership_activate', id, {'saleId': saleId}, key: 'membership_activate:$id:$saleId');
 
@@ -528,6 +531,7 @@ class LocalStore {
     String? notes,
     String? rxReference,
     Map<String, String>? depositFrom,
+    String? fromQuote,
   }) async {
     if (items.any((i) => i.product.rxRequired) && (rxReference?.trim().isEmpty ?? true)) {
       throw ArgumentError('enter the prescription reference (doctor, PRC no., Rx date)');
@@ -625,6 +629,7 @@ class LocalStore {
         if (notes != null) 'notes': notes,
         if (rxReference != null) 'rxReference': rxReference,
         if (depositFrom != null) 'depositFrom': depositFrom,
+        if (fromQuote != null) 'fromQuote': fromQuote,
         '_localCashierId': cashier.id,
       }, key: key);
     });

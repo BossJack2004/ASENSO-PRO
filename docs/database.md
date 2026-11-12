@@ -198,3 +198,10 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 |---|---|
 | New tables `container_types`, `container_deposits`, `container_returns` | Gallon and tank deposits, slips with Asenso Codes, partial returns and refunds |
 | New tables `membership_plans`, `memberships`, `membership_periods`, `membership_checkins` | Plans with their product, passes with codes, each paid period, and visits |
+
+## Migration 0021
+
+| Change | Purpose |
+|---|---|
+| New table `quotations` | Quote number and code, customer, lines, subtotal, discount, total, valid-until, terms, status, online acceptance, what it became |
+| New table `event_bookings` | Booking number and code, event, date and time, venue, guests, lines, deposit paid and used, status, source quotation, balance sale |

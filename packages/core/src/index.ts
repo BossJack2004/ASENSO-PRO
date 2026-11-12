@@ -2,6 +2,7 @@ export * from "./money.js";
 export * from "./codes.js";
 export * from "./jobs.js";
 export * from "./members.js";
+export * from "./quotes.js";
 export * from "./cart.js";
 export * from "./payments.js";
 export * from "./inventory.js";
