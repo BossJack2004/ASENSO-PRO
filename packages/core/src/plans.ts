@@ -37,7 +37,7 @@ export const TOOL_MODULES = [
 ] as const;
 export const TOOL_IDS: string[] = TOOL_MODULES.map((t) => t.id);
 
-const SELLING = ["barcode", "variants", "modifiers", "combos", "bulk_pricing", "credit", "daily_prices", "job_orders"];
+const SELLING = ["barcode", "variants", "modifiers", "combos", "bulk_pricing", "credit", "daily_prices", "job_orders", "container_deposits", "memberships"];
 const SERVICE = ["split_bill", "tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "appointments", "batches", "expiry", "rooms"];
 const GROWTH = ["purchasing", "transfers", "delivery"];
 const ALL_MODULES = [...MODULES.map((m) => m.id), ...TOOL_IDS];

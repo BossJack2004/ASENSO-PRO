@@ -29,6 +29,7 @@ import { planGate } from "./plan-gate.js";
 import { registerPlanRoutes } from "./routes/plans.js";
 import { registerBusinessExtras } from "./routes/business-extras.js";
 import { registerCodesAndJobs } from "./routes/codes-jobs.js";
+import { registerDepositsAndMembers } from "./routes/deposits-members.js";
 import { dailyAdminChecks, registerProviderSuite } from "./routes/provider-suite.js";
 import { retryFailedWebhooks, runIntegrationJobs } from "./integrations/service.js";
 
@@ -56,6 +57,7 @@ registerInsightRoutes(router);
 registerProviderTools(router);
 registerBusinessExtras(router);
 registerCodesAndJobs(router);
+registerDepositsAndMembers(router);
 registerPlanRoutes(router);
 registerProviderSuite(router);
 registerSyncRoutes(router, (req, ctx) => dispatch(req, ctx));

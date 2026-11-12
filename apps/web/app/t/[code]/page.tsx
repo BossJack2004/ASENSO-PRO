@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { Qr } from "@/components/qr";
 
 const STEPS = ["received", "in_progress", "ready", "claimed"];
 const LABEL: Record<string, string> = { received: "Received", in_progress: "Being worked on", ready: "Ready for pick-up", claimed: "Claimed" };
@@ -21,6 +22,16 @@ export default function Track({ params }: { params: Promise<{ code: string }> })
         <p className="mt-20 text-center">We could not find this stub. Check the code, or ask the shop.</p>
       ) : !d ? (
         <p className="mt-20 text-center">Loading…</p>
+      ) : d.kind === "membership" ? (
+        <div className="mt-8 rounded-3xl bg-white p-6 text-center shadow-sm">
+          <div className="text-sm text-stone-500">{d.business}</div>
+          <h1 className="mt-1 text-2xl font-bold">{d.firstName}</h1>
+          <div className="text-stone-600">{d.plan} · {d.number}</div>
+          <p className={`mt-4 text-xl font-semibold ${d.state === "active" ? "text-[#FC5E00]" : "text-stone-500"}`}>{d.statusLabel}</p>
+          {d.endsOn && <p className="mt-1 text-sm">Valid until {d.endsOn}{d.visitsLeft !== null && d.visitsLeft !== undefined ? ` · ${d.visitsLeft} visits left` : ""}</p>}
+          <div className="mt-4 flex justify-center"><Qr text={code.toUpperCase()} size={200} /></div>
+          <p className="mt-2 text-sm">Show this at the front desk to check in.</p>
+        </div>
       ) : (
         <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm">
           <div className="text-sm text-stone-500">{d.business} · {d.branch}</div>
