@@ -15,21 +15,30 @@ import { Shell } from "@/components/shell";
 import { useApi } from "@/lib/api";
 import { manilaTime } from "@/lib/format";
 import { Card, PageHeader, Table } from "@/components/ui";
+import releaseManifest from "../../../site/releases/manifest.json";
 
 const GUIDES = [
-  ["Activate a license and register a terminal", "In the POS app: Settings → Cloud & sync → Join existing account. The terminal keeps its own receipt numbers."],
+  ["Install on Windows 10/11", "Download AsensoPro-Windows-x64-v0.1.0.zip, extract all files to a folder (keep precodes_pos.exe, .dll files, and data/ together), then open precodes_pos.exe. If Windows SmartScreen appears on first launch, click More info → Run anyway."],
+  ["Install on Android phone or tablet", "Download AsensoPro-Android-v0.1.0.apk on your Android 8+ device, tap the downloaded APK file, and allow installation from your browser when prompted."],
+  ["Activate a license and register a terminal", "In the POS app: Settings → Cloud & sync → Join existing account (or New cloud account). Each terminal keeps its own sequential receipt numbers."],
   ["Work offline", "Sales, receipts, shifts and stock keep working without internet. The app uploads everything when the connection returns. Do not uninstall the app while it shows pending uploads."],
-  ["Set up a printer", "Pair the printer with the tablet first. If it installs an Android print service, choose it from Print on the receipt screen. 58 mm and 80 mm paper are supported."],
-  ["Back up a standalone tablet", "Settings → Backup → Back up and share. Save the file to Google Drive or email it to yourself daily."],
-  ["Restore a backup", "Settings → Backup → Restore. The app checks the file first and keeps a copy of the current data before replacing it."],
+  ["Set up a printer", "Pair the printer with the tablet or PC first. Choose it from Print on the receipt screen. 58 mm and 80 mm thermal paper are supported."],
+  ["Back up and restore", "Settings → Backup → Back up and share saves a verified SQLite backup copy with SHA-256 checksum to Drive or local storage."],
 ];
 
 const PLATFORMS = [
-  { id: "windows", key: "windows", title: "AsensoPro for Windows", sub: "Windows 10 or 11 (64-bit) · USB/Bluetooth printers & barcode scanners · Offline SQLite ledger" },
-  { id: "mac", key: "macos", title: "AsensoPro for Mac", sub: "macOS 12 Monterey or later · Apple Silicon & Intel · Full POS and reports" },
-  { id: "android", key: "android", title: "AsensoPro for Android", sub: "Android 8 or later · Tablets & phones · Offline sales through brownouts" },
-  { id: "ios", key: "ios", title: "AsensoPro for iPhone & iPad", sub: "iOS & iPadOS 15 or later · Table ordering, bookings & owner reports" },
+  { id: "windows", key: "windows", title: "AsensoPro for Windows", sub: "Windows 10 or 11 (64-bit) · USB/Bluetooth printers, scales & barcode scanners · Offline SQLite ledger", buttonLabel: "Download for Windows (.zip)" },
+  { id: "android", key: "android", title: "AsensoPro for Android", sub: "Android 8 or later · Tablets & phones · Camera barcode scanner & offline sales through brownouts", buttonLabel: "Download Android APK (.apk)" },
+  { id: "mac", key: "macos", title: "AsensoPro for Mac", sub: "macOS 12 Monterey or later · Apple Silicon & Intel · Runs in Safari, Chrome, or Edge", buttonLabel: null },
+  { id: "ios", key: "ios", title: "AsensoPro for iPhone & iPad", sub: "iOS & iPadOS 15 or later · Table ordering, bookings & owner reports in Safari or Home Screen app", buttonLabel: null },
 ];
+
+const MANIFEST_BY_PLATFORM = new Map(releaseManifest.items.map((item) => [item.platform, item]));
+
+function isDirectInstaller(url?: string | null): boolean {
+  if (!url) return false;
+  return url.startsWith("/releases/") || url.startsWith("http://") || url.startsWith("https://");
+}
 
 function DownloadsContent({ signedIn }: { signedIn: boolean }) {
   const latest = useApi<any[]>("/app/versions/latest");
@@ -38,7 +47,7 @@ function DownloadsContent({ signedIn }: { signedIn: boolean }) {
     <div className="space-y-6">
       <PageHeader
         title="Download center"
-        description="Run AsensoPro in any browser right away, or set up the offline POS app on your counter devices."
+        description="Download the offline POS software for Windows and Android, or run AsensoPro directly in your browser."
         actions={
           signedIn ? (
             <Link href="/pos" className="inline-flex min-h-10 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white">Open Web POS</Link>
@@ -53,6 +62,9 @@ function DownloadsContent({ signedIn }: { signedIn: boolean }) {
       <div className="grid gap-4 sm:grid-cols-2">
         {PLATFORMS.map((p) => {
           const rel = latest.data?.find((r) => r.platform === p.key);
+          const bundled = MANIFEST_BY_PLATFORM.get(p.key);
+          const installerUrl = isDirectInstaller(rel?.download_url) ? rel!.download_url : bundled?.downloadUrl ?? null;
+          const version = rel?.version ?? bundled?.version ?? "0.1.0";
           return (
             <div key={p.id} id={p.id} className="scroll-mt-24 rounded-2xl border border-stone-200 bg-white p-5">
               <div className="flex items-start justify-between gap-3">
@@ -60,25 +72,74 @@ function DownloadsContent({ signedIn }: { signedIn: boolean }) {
                   <h3 className="font-bold text-navy">{p.title}</h3>
                   <p className="mt-1 text-xs text-stone-600">{p.sub}</p>
                 </div>
-                {rel && <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-navy">v{rel.version}</span>}
+                <span className="shrink-0 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-navy">
+                  v{version}{bundled ? ` · ${bundled.sizeMb} MB` : ""}
+                </span>
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Link href={signedIn ? "/pos" : "/register"} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-4 text-xs font-semibold text-white">
-                  {signedIn ? "Open Web POS now" : "Create account & open Web POS"}
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                {installerUrl && p.buttonLabel ? (
+                  <a
+                    href={installerUrl}
+                    download={bundled?.file}
+                    className="inline-flex min-h-10 items-center rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    {p.buttonLabel}
+                  </a>
+                ) : null}
+                <Link
+                  href={signedIn ? "/pos" : "/register"}
+                  className={`inline-flex min-h-10 items-center rounded-xl px-4 text-xs font-semibold ${
+                    installerUrl && p.buttonLabel ? "border border-stone-300 bg-white text-navy hover:bg-stone-50" : "bg-navy text-white"
+                  }`}
+                >
+                  {signedIn ? "Open Web POS" : "Use in browser"}
                 </Link>
-                {rel?.download_url && rel.download_url.startsWith("http") && (
-                  <a href={rel.download_url} className="text-xs font-semibold text-emerald-800 underline">Download installer</a>
-                )}
               </div>
+              {bundled && (
+                <div className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-[11px] text-stone-600">
+                  <div>{bundled.installHint}</div>
+                  <div className="mt-1 break-all font-mono text-[10px] text-stone-500">SHA-256: {bundled.sha256}</div>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
       <Card title="Latest versions">
-        <Table rows={latest.data} empty="No releases published yet" columns={[{ key: "platform", header: "Platform" }, { key: "version", header: "Version" }, { key: "min_supported", header: "Oldest supported" }, { key: "released_at", header: "Released", render: (r) => manilaTime(r.released_at) }, { key: "download_url", header: "", render: (r) => (r.download_url ? <Link className="text-emerald-800 underline" href={signedIn ? r.download_url : "/register"}>{r.download_url === "/pos" ? "Open Web POS" : "Download"}</Link> : "Store listing pending") }]} />
+        <Table
+          rows={latest.data}
+          empty="No releases published yet"
+          columns={[
+            { key: "platform", header: "Platform" },
+            { key: "version", header: "Version" },
+            { key: "min_supported", header: "Oldest supported" },
+            { key: "released_at", header: "Released", render: (r) => manilaTime(r.released_at) },
+            {
+              key: "download_url",
+              header: "",
+              render: (r) => {
+                if (isDirectInstaller(r.download_url)) {
+                  return (
+                    <a className="font-semibold text-emerald-800 underline" href={r.download_url} download>
+                      Download installer
+                    </a>
+                  );
+                }
+                if (r.download_url) {
+                  return (
+                    <Link className="text-navy underline" href={signedIn ? r.download_url : "/register"}>
+                      {r.download_url === "/pos" ? "Open Web POS" : "Open"}
+                    </Link>
+                  );
+                }
+                return "Web POS ready";
+              },
+            },
+          ]}
+        />
       </Card>
-      <Card title="Guides">
-        <dl className="space-y-3 text-sm">{GUIDES.map(([t, d]) => <div key={t}><dt className="font-medium">{t}</dt><dd className="text-stone-600">{d}</dd></div>)}</dl>
+      <Card title="Installation & offline setup guides">
+        <dl className="space-y-3 text-sm">{GUIDES.map(([t, d]) => <div key={t}><dt className="font-medium text-navy">{t}</dt><dd className="text-stone-600">{d}</dd></div>)}</dl>
       </Card>
       <Card title="Release notes">
         {history.data?.map((v) => <div key={`${v.platform}-${v.version}`} className="mb-3 text-sm"><b>{v.platform} {v.version}</b> · {manilaTime(v.released_at)}<p className="whitespace-pre-line text-stone-600">{v.release_notes}</p></div>)}

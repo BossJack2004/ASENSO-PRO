@@ -55,21 +55,31 @@ const GROWTH = ["purchasing", "transfers", "delivery"];
 const ALL_MODULES = [...MODULES.map((m) => m.id), ...TOOL_IDS];
 
 export const PLANS: PlanDef[] = [
-  { code: "libre", name: "Libre", forWho: "Starting out, one seller or freelancer",
+  {
+    code: "libre", name: "Libre", forWho: "Starting out, one seller or freelancer",
     bestFor: ["New sari-sari store", "Market stall with one seller", "Home sellers and new freelancers"],
-    highlights: ["Point of sale & invoices with BIR-ready receipts", "Products, services, barcodes and sizes", "Basic stock count", "30 days of sales history"], monthly: 0, branches: 1, devices: 1, users: 1, modules: ["barcode", "variants"], historyDays: 30 },
-  { code: "tindahan", name: "Tindahan", forWho: "Solo freelancer or small store with 1–2 helpers",
+    highlights: ["Point of sale & invoices with BIR-ready receipts", "Products, services, barcodes and sizes", "Basic stock count", "30 days of sales history"], monthly: 0, branches: 1, devices: 1, users: 1, modules: ["barcode", "variants"], historyDays: 30
+  },
+  {
+    code: "tindahan", name: "Tindahan", forWho: "Solo freelancer or small store with 1–2 helpers",
     bestFor: ["Freelancers: devs, creatives, VAs, photographers", "Sari-sari, minimart, grocery", "Wet market: meat, fish, gulay, rice, eggs", "Water refilling and LPG", "Laundry, repair and printing shop", "Hardware with one branch", "Ukay-ukay"],
-    highlights: ["Everything in Libre", "Proposals, projects, retainers & unpaid invoices", "Palista (utang) with limits and reminders", "Today's prices, sell by kilo or peso amount, scale", "BIR 8% & 2307 tax tracker, expenses & rate calculator"], monthly: 19900, branches: 1, devices: 2, users: 3, modules: [...SELLING, "expenses", "reports_pro", "taxes", "price_calculator"], historyDays: null },
-  { code: "negosyo", name: "Negosyo", forWho: "Consultants, studios, cafes & salons with bookings",
+    highlights: ["Everything in Libre", "Proposals, projects, retainers & unpaid invoices", "Palista (utang) with limits and reminders", "Today's prices, sell by kilo or peso amount, scale", "BIR 8% & 2307 tax tracker, expenses & rate calculator"], monthly: 19900, branches: 1, devices: 2, users: 3, modules: [...SELLING, "expenses", "reports_pro", "taxes", "price_calculator"], historyDays: null
+  },
+  {
+    code: "negosyo", name: "Negosyo", forWho: "Consultants, studios, cafes & salons with bookings",
     bestFor: ["Consultants, coaches & creative studios with calls", "Carinderia, cafe, restaurant, bar", "Fast food, kiosk, bakery", "Salon, barbershop, spa", "Gym or studio with staff", "Pharmacy and clinic", "Hotel, inn or resort (one property)"],
-    highlights: ["Everything in Tindahan", "Client & patient appointment calendar", "Digital menu with QR ordering", "Tables, kitchen screen, recipes", "Rooms, batches & expiry, staff schedules"], monthly: 49900, branches: 1, devices: 3, users: 10, modules: [...SELLING, ...SERVICE, "expenses", "reports_pro", "taxes", "price_calculator", "staff_hr"], historyDays: null },
-  { code: "asenso", name: "Asenso", forWho: "Growing business, up to 3 branches",
+    highlights: ["Everything in Tindahan", "Client & patient appointment calendar", "Digital menu with QR ordering", "Tables, kitchen screen, recipes", "Rooms, batches & expiry, staff schedules"], monthly: 49900, branches: 1, devices: 3, users: 10, modules: [...SELLING, ...SERVICE, "expenses", "reports_pro", "taxes", "price_calculator", "staff_hr"], historyDays: null
+  },
+  {
+    code: "asenso", name: "Asenso", forWho: "Growing business, up to 3 branches",
     bestFor: ["Any business with 2 or 3 branches", "Construction supply with deliveries", "Grocery buying from suppliers", "Restaurants & agencies with payroll staff"],
-    highlights: ["Everything in Negosyo", "Payroll with SSS, PhilHealth, Pag-IBIG, tax", "Supplier orders, branch transfers, deliveries", "Custom workspace branding & staff login domain"], monthly: 99900, branches: 3, devices: 10, users: 30, modules: [...SELLING, ...SERVICE, ...GROWTH, ...TOOL_IDS], historyDays: null },
-  { code: "pro", name: "Pro", forWho: "Many branches",
+    highlights: ["Everything in Negosyo", "Payroll with SSS, PhilHealth, Pag-IBIG, tax", "Supplier orders, branch transfers, deliveries", "Custom workspace branding & staff login domain"], monthly: 99900, branches: 3, devices: 10, users: 30, modules: [...SELLING, ...SERVICE, ...GROWTH, ...TOOL_IDS], historyDays: null
+  },
+  {
+    code: "pro", name: "Pro", forWho: "Many branches",
     bestFor: ["Chains and franchises up to 10 branches", "Restaurants on GrabFood and foodpanda"],
-    highlights: ["Everything in Asenso", "GrabFood and foodpanda order inbox", "Unlimited users", "Priority support"], monthly: 199900, branches: 10, devices: 30, users: null, modules: ALL_MODULES, historyDays: null },
+    highlights: ["Everything in Asenso", "GrabFood and foodpanda order inbox", "Unlimited users", "Priority support"], monthly: 199900, branches: 10, devices: 30, users: null, modules: ALL_MODULES, historyDays: null
+  },
 ];
 export const PLAN_BY_CODE = Object.fromEntries(PLANS.map((p) => [p.code, p])) as Record<Exclude<PlanCode, "custom">, PlanDef>;
 export const PAID_ORDER: PlanCode[] = ["libre", "tindahan", "negosyo", "asenso", "pro"];

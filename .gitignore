@@ -20,3 +20,6 @@ apps/web/.next/
 apps/web/.open-next/
 apps/web/.env*.local
 apps/web/next-env.d.ts.bak
+
+# Staged binary chunks (deployed to Cloudflare Pages, rebuilt from apps/pos/build)
+apps/site/releases/chunks/

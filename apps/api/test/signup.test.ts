@@ -83,3 +83,57 @@ test("sign-up with a specific industry, a custom label, or a bad choice", async 
   const old = await call("POST", "/api/v1/auth/register", { ...base, email: "c4@x.ph", businessName: "Old App", businessType: "cafe" });
   assert.equal(old.status, 201, "older apps that send businessType still work");
 });
+
+test("web terminal registration reclaims unused web terminal, returns terminalCode on reuse, and redirects public downloads", async () => {
+  const reg = await call("POST", "/api/v1/auth/register", { ...base, email: "jcoffe@cafe.ph", businessName: "JCoffe", industry: "cafe" });
+  assert.equal(reg.status, 201);
+  const T = reg.data.accessToken;
+  const branchId = reg.data.branchId;
+
+  const first = await call("POST", "/api/v1/devices", { branchId, name: "Web POS", platform: "web", hardwareFingerprint: "web-fp-1" }, T);
+  assert.equal(first.status, 201, JSON.stringify(first.data));
+  assert.equal(first.data.terminalCode, "T01");
+  assert.ok(first.data.licenseToken.includes("."));
+
+  const sameFp = await call("POST", "/api/v1/devices", { branchId, name: "Web POS", platform: "web", hardwareFingerprint: "web-fp-1" }, T);
+  assert.equal(sameFp.status, 200);
+  assert.equal(sameFp.data.reused, true);
+  assert.equal(sameFp.data.terminalCode, "T01");
+  assert.equal(sameFp.data.deviceId, first.data.deviceId);
+
+  // If browser storage was cleared before any sales were issued, re-registering reclaims T01 instead of stranding it.
+  const reclaimed = await call("POST", "/api/v1/devices", { branchId, name: "Web POS", platform: "web", hardwareFingerprint: "web-fp-2" }, T);
+  assert.equal(reclaimed.status, 200);
+  assert.equal(reclaimed.data.reused, true);
+  assert.equal(reclaimed.data.terminalCode, "T01");
+  assert.equal(reclaimed.data.deviceId, first.data.deviceId);
+
+  // Once T01 records a sale, a second browser gets its own sequential terminal T02.
+  const pid = (await call("POST", "/api/v1/products", { name: "Spanish Latte", selling_price: 12000, sku: "LATTE" }, T)).data.id;
+  const sale = await call(
+    "POST",
+    "/api/v1/sales",
+    {
+      idempotencyKey: "sale-t01-1",
+      branchId,
+      deviceId: first.data.deviceId,
+      docNumber: "SI-T01-00000001",
+      channel: "takeout",
+      localCreatedAt: new Date().toISOString(),
+      lines: [{ productId: pid, name: "Spanish Latte", quantity: 1, unitPrice: 12000 }],
+      clientTotal: 12000,
+      payments: [{ method: "cash", amount: 12000 }],
+    },
+    T,
+  );
+  assert.equal(sale.status, 201);
+
+  const secondCounter = await call("POST", "/api/v1/devices", { branchId, name: "Web POS Counter 2", platform: "web", hardwareFingerprint: "web-fp-counter-2" }, T);
+  assert.equal(secondCounter.status, 201);
+  assert.equal(secondCounter.data.terminalCode, "T02");
+
+  const winDl = await call("GET", "/api/v1/public/download/windows");
+  assert.equal(winDl.status, 302);
+  const andDl = await call("GET", "/api/v1/public/download/android");
+  assert.equal(andDl.status, 302);
+});

@@ -42,6 +42,20 @@ export function registerSystemRoutes(r: Router<Ctx>) {
     return json(await all(ctx.db, "SELECT platform, version, min_supported, release_notes, released_at FROM application_versions WHERE (? IS NULL OR platform = ?) ORDER BY released_at DESC LIMIT 100", platform, platform));
   });
 
+  /** Public redirect to the latest downloadable installer for a platform. */
+  r.get("/api/v1/public/download/:platform", async (req, ctx, p) => {
+    const platform = p.platform.toLowerCase();
+    const row = await first<{ download_url: string | null }>(
+      ctx.db,
+      "SELECT download_url FROM application_versions WHERE platform = ? ORDER BY released_at DESC LIMIT 1",
+      platform,
+    );
+    if (!row?.download_url) throw notFound("installer");
+    const base = (ctx.env.WEB_URL ?? new URL(req.url).origin).replace(/\/+$/, "");
+    const target = row.download_url.startsWith("http") ? row.download_url : `${base}${row.download_url.startsWith("/") ? "" : "/"}${row.download_url}`;
+    return new Response(null, { status: 302, headers: { location: target } });
+  });
+
   // Backups ---------------------------------------------------------------
   /**
    * A device uploads its SQLite file. The body is the raw file. The checksum

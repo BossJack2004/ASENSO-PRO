@@ -21,8 +21,11 @@ import 'api_client.dart';
 Future<String> imagesDirectory() async => '${(await getApplicationDocumentsDirectory()).path}/product_images';
 
 /// The app's build-time copy of the API's LICENSE_PUBLIC_JWK.
-/// Pass it with: flutter build apk --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP",...}'
-const licensePublicJwk = String.fromEnvironment('LICENSE_PUBLIC_JWK');
+/// Override with: flutter build apk --dart-define=LICENSE_PUBLIC_JWK='{"kty":"OKP",...}'
+const licensePublicJwk = String.fromEnvironment(
+  'LICENSE_PUBLIC_JWK',
+  defaultValue: '{"key_ops":["verify"],"ext":true,"crv":"Ed25519","x":"xw9WnKB5ilHwIyBa2K7GU33NwdreQuawSUVWkAw_wBI","kty":"OKP"}',
+);
 
 enum SyncState { standalone, synced, pending, syncing, failed, attention }
 

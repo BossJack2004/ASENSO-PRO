@@ -6,9 +6,9 @@
  * Proprietary & Confidential — See LICENSE in repository root.
  */
 
-import { signLicense, type LicensePayload, type LicenseStatus } from "@precodes/core";
+import { importLicenseKeys, signLicense, type LicensePayload, type LicenseStatus } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
-import { conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
+import { conflict, forbidden, HttpError, json, notFound, readJson, v, type Router } from "../http.js";
 import type { D1PreparedStatement } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { planLimit } from "./plans.js";
@@ -74,14 +74,25 @@ export async function notifyActivated(ctx: Ctx, tenantId: string, lic: LicenseRo
   if (b) await sendLater(ctx, sendEmail(ctx, { to: b.email, toName: b.owner_name, tenantId, template: "license_activated", data: { name: b.owner_name, business: b.name, plan: plan?.name ?? lic.plan_code, until: lic.expires_at.slice(0, 10) } }));
 }
 
-let cachedKey: CryptoKey | undefined;
+let cachedKey: { raw: string; key: CryptoKey } | undefined;
 async function licenseSigningKey(ctx: Ctx): Promise<CryptoKey> {
-  if (!cachedKey) cachedKey = await crypto.subtle.importKey("jwk", JSON.parse(ctx.env.LICENSE_PRIVATE_JWK), { name: "Ed25519" }, false, ["sign"]);
-  return cachedKey;
+  const raw = ctx.env.LICENSE_PRIVATE_JWK?.trim();
+  if (!raw) throw new HttpError(500, "license_key_config", "server license signing key is not configured");
+  if (cachedKey?.raw === raw) return cachedKey.key;
+  let parsed: JsonWebKey;
+  try {
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, "")) as JsonWebKey;
+  } catch {
+    throw new HttpError(500, "license_key_config", "server license signing key is malformed JSON");
+  }
+  const { privateKey } = await importLicenseKeys(parsed);
+  if (!privateKey) throw new HttpError(500, "license_key_config", "server license signing key could not be imported");
+  cachedKey = { raw, key: privateKey };
+  return privateKey;
 }
 
-export async function issueLicenseToken(ctx: Ctx, tenantId: string, deviceId: string): Promise<string> {
-  const lic = await currentLicense(ctx, tenantId);
+async function buildSignedLicense(ctx: Ctx, lic: LicenseRow, tenantId: string, deviceId: string): Promise<{ token: string; issuedAt: string }> {
+  const issuedAt = nowIso();
   const payload: LicensePayload = {
     v: 1,
     licenseId: lic.id,
@@ -93,19 +104,30 @@ export async function issueLicenseToken(ctx: Ctx, tenantId: string, deviceId: st
     maxTerminals: lic.max_terminals,
     maxUsers: lic.max_users,
     status: lic.status,
-    issuedAt: nowIso(),
+    issuedAt,
     expiresAt: lic.expires_at,
     offlineGraceDays: lic.offline_grace_days,
     renewalGraceDays: lic.renewal_grace_days,
   };
-  await stmt(
+  const token = await signLicense(payload, await licenseSigningKey(ctx));
+  return { token, issuedAt };
+}
+
+function upsertLicenseDeviceStmt(ctx: Ctx, licenseId: string, deviceId: string, issuedAt: string): D1PreparedStatement {
+  return stmt(
     ctx.db,
     "INSERT INTO license_devices (license_id, device_id, last_token_issued_at) VALUES (?,?,?) ON CONFLICT (license_id, device_id) DO UPDATE SET last_token_issued_at = excluded.last_token_issued_at",
-    lic.id,
+    licenseId,
     deviceId,
-    payload.issuedAt,
-  ).run();
-  return signLicense(payload, await licenseSigningKey(ctx));
+    issuedAt,
+  );
+}
+
+export async function issueLicenseToken(ctx: Ctx, tenantId: string, deviceId: string): Promise<string> {
+  const lic = await currentLicense(ctx, tenantId);
+  const { token, issuedAt } = await buildSignedLicense(ctx, lic, tenantId, deviceId);
+  await upsertLicenseDeviceStmt(ctx, lic.id, deviceId, issuedAt).run();
+  return token;
 }
 
 const PLATFORMS = ["android", "ios", "windows", "macos", "linux", "web"] as const;
@@ -187,10 +209,42 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     const branchId = v.str(b, "branchId");
     await assertBranch(ctx, a, branchId);
     const fingerprint = v.str(b, "hardwareFingerprint", { max: 200 });
+    const platform = v.oneOf(b, "platform", PLATFORMS);
+    const name = v.str(b, "name", { max: 60 });
+    const appVersion = v.str(b, "appVersion", { optional: true });
+    const requestedCode = v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase();
 
-    const existing = await first<{ id: string; status: string }>(ctx.db, "SELECT id, status FROM registered_devices WHERE tenant_id = ? AND hardware_fingerprint = ?", a.tenantId, fingerprint);
+    const existing = await first<{ id: string; status: string; terminal_code: string }>(
+      ctx.db,
+      "SELECT id, status, terminal_code FROM registered_devices WHERE tenant_id = ? AND hardware_fingerprint = ?",
+      a.tenantId,
+      fingerprint,
+    );
     if (existing?.status === "active") {
-      return json({ deviceId: existing.id, licenseToken: await issueLicenseToken(ctx, a.tenantId, existing.id), reused: true });
+      return json({ deviceId: existing.id, terminalCode: existing.terminal_code, licenseToken: await issueLicenseToken(ctx, a.tenantId, existing.id), reused: true });
+    }
+
+    // Reclaim an unused web terminal in the same branch when browser localStorage was cleared or never saved.
+    if (platform === "web" && !requestedCode) {
+      const unusedWeb = await first<{ id: string; terminal_code: string }>(
+        ctx.db,
+        `SELECT d.id, d.terminal_code FROM registered_devices d
+          WHERE d.tenant_id = ? AND d.branch_id = ? AND d.platform = 'web' AND d.status = 'active'
+            AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.device_id = d.id)
+          ORDER BY d.created_at ASC LIMIT 1`,
+        a.tenantId,
+        branchId,
+      );
+      if (unusedWeb) {
+        const lic = await currentLicense(ctx, a.tenantId);
+        if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
+        const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, unusedWeb.id);
+        await ctx.db.batch([
+          stmt(ctx.db, "UPDATE registered_devices SET hardware_fingerprint = ?, name = ?, last_seen_at = ? WHERE id = ?", fingerprint, name, issuedAt, unusedWeb.id),
+          upsertLicenseDeviceStmt(ctx, lic.id, unusedWeb.id, issuedAt),
+        ]);
+        return json({ deviceId: unusedWeb.id, terminalCode: unusedWeb.terminal_code, licenseToken: token, reused: true });
+      }
     }
 
     const lic = await currentLicense(ctx, a.tenantId);
@@ -199,7 +253,9 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     if (n!.n >= lic.max_terminals) await planLimit(ctx, a.tenantId, "devices", lic.max_terminals);
 
     const id = uuid();
-    const code = v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase() ?? `T${String(n!.n + 1).padStart(2, "0")}`;
+    const code = requestedCode ?? `T${String(n!.n + 1).padStart(2, "0")}`;
+    // Sign before writing to D1 so a key error can never leave an orphaned device row.
+    const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, id);
     try {
       await ctx.db.batch([
         stmt(
@@ -209,20 +265,21 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
           a.tenantId,
           branchId,
           code,
-          v.str(b, "name", { max: 60 }),
-          v.oneOf(b, "platform", PLATFORMS),
+          name,
+          platform,
           fingerprint,
-          v.str(b, "appVersion", { optional: true }),
-          nowIso(),
-          nowIso(),
+          appVersion,
+          issuedAt,
+          issuedAt,
         ),
+        upsertLicenseDeviceStmt(ctx, lic.id, id, issuedAt),
         auditStmt(ctx, "device.registered", { type: "device", id, after: { branchId, code } }),
       ]);
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict("terminal code already in use");
       throw e;
     }
-    return json({ deviceId: id, terminalCode: code, licenseToken: await issueLicenseToken(ctx, a.tenantId, id) }, 201);
+    return json({ deviceId: id, terminalCode: code, licenseToken: token }, 201);
   });
 
   /** Owners see every terminal. Staff who run readings see their branches' terminals. */

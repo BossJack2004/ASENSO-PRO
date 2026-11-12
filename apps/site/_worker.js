@@ -26,6 +26,7 @@ const SECURITY_HEADERS = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(self), serial=(self), usb=(self), geolocation=(), microphone=(), payment=()",
   "cross-origin-opener-policy": "same-origin-allow-popups",
+  "cross-origin-resource-policy": "same-origin",
 };
 
 function withSecurityHeaders(res) {
@@ -44,7 +45,7 @@ const EDGE_MAX_KEYS = 8192;
 
 function edgeRateLimited(ip, pathname, method) {
   // Static assets are served from Cloudflare's edge cache and do not hit Workers/D1.
-  if (pathname.startsWith("/assets/") || pathname.startsWith("/_next/static/")) return { limited: false, firstHit: false, limit: 0 };
+  if (pathname.startsWith("/assets/") || pathname.startsWith("/_next/static/") || pathname === "/releases/manifest.json") return { limited: false, firstHit: false, limit: 0 };
   let tier = "app";
   let limit = 300;
   if (method === "POST" && (/^\/api\/auth\/(register|password\/)/.test(pathname) || /^\/api\/v1\/auth\/(register|provider-bootstrap|password\/)/.test(pathname) || /^\/api\/v1\/public\/demo-requests\/?$/.test(pathname))) {
@@ -81,6 +82,82 @@ function reportEdgeThreat(env, ctx, payload) {
     }),
   ).catch(() => undefined);
   if (ctx?.waitUntil) ctx.waitUntil(p);
+}
+
+async function serveRelease(request, env, ctx, url) {
+  const { pathname } = url;
+  if (pathname === "/releases/manifest.json") {
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
+  }
+  if (pathname.startsWith("/releases/chunks/")) {
+    return withSecurityHeaders(new Response("Not found", { status: 404 }));
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return withSecurityHeaders(new Response("Method not allowed", { status: 405 }));
+  }
+
+  const mRes = await env.ASSETS.fetch(new Request(new URL("/releases/manifest.json", url.origin)));
+  if (!mRes.ok) {
+    return withSecurityHeaders(new Response("Release manifest unavailable", { status: 404 }));
+  }
+  const manifest = await mRes.json();
+  const items = Array.isArray(manifest?.items) ? manifest.items : [];
+
+  if (pathname.startsWith("/releases/latest/")) {
+    const plat = pathname.slice("/releases/latest/".length).toLowerCase();
+    const match = items.find((i) => i.platform === plat);
+    if (!match) return withSecurityHeaders(new Response("Platform installer not found", { status: 404 }));
+    return withSecurityHeaders(Response.redirect(new URL(match.downloadUrl, url.origin).toString(), 302));
+  }
+
+  const fileName = decodeURIComponent(pathname.slice("/releases/".length));
+  const entry = items.find((i) => i.file === fileName);
+  if (!entry || !Array.isArray(entry.parts) || entry.parts.length === 0) {
+    return withSecurityHeaders(new Response("Installer not found", { status: 404 }));
+  }
+
+  const headers = new Headers({
+    "content-type": entry.contentType || "application/octet-stream",
+    "content-length": String(entry.sizeBytes),
+    "content-disposition": `attachment; filename="${entry.file}"`,
+    etag: `"${entry.sha256}"`,
+    "x-sha256": entry.sha256,
+    "cache-control": "public, max-age=3600",
+    "cross-origin-resource-policy": "cross-origin",
+  });
+
+  if (request.method === "HEAD") {
+    return withSecurityHeaders(new Response(null, { status: 200, headers }));
+  }
+
+  if (entry.parts.length === 1) {
+    const partRes = await env.ASSETS.fetch(new Request(new URL(entry.parts[0], url.origin)));
+    if (!partRes.ok || !partRes.body) {
+      return withSecurityHeaders(new Response("Installer asset missing", { status: 502 }));
+    }
+    return withSecurityHeaders(new Response(partRes.body, { status: 200, headers }));
+  }
+
+  const StreamCtor = typeof IdentityTransformStream !== "undefined" ? IdentityTransformStream : TransformStream;
+  const { readable, writable } = new StreamCtor();
+  const pump = (async () => {
+    try {
+      for (let i = 0; i < entry.parts.length; i += 1) {
+        const partRes = await env.ASSETS.fetch(new Request(new URL(entry.parts[i], url.origin)));
+        if (!partRes.ok || !partRes.body) throw new Error(`Missing release chunk ${i}`);
+        const isLast = i === entry.parts.length - 1;
+        await partRes.body.pipeTo(writable, { preventClose: !isLast });
+      }
+    } catch {
+      try {
+        await writable.abort();
+      } catch {
+        // Ignore stream abort race when client disconnects early.
+      }
+    }
+  })();
+  if (ctx?.waitUntil) ctx.waitUntil(pump);
+  return withSecurityHeaders(new Response(readable, { status: 200, headers }));
 }
 
 export default {
@@ -163,6 +240,10 @@ export default {
 
     if (pathname.startsWith("/assets/")) {
       return withSecurityHeaders(await env.ASSETS.fetch(request));
+    }
+
+    if (pathname.startsWith("/releases/")) {
+      return serveRelease(request, env, ctx, url);
     }
 
     const cookie = request.headers.get("cookie") || "";

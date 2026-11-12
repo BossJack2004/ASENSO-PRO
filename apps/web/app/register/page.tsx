@@ -127,45 +127,45 @@ function RegisterForm() {
   };
 
   return (
-      <form onSubmit={submit} className="w-full space-y-5">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-navy">Start your 14-day free trial</h1>
-          <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Six short steps. Every feature is open for 14 days. No credit card."}</p>
-        </div>
-        {step === 0 && !googleToken && (
-          <>
-            <GoogleButton next="/" label="Sign up with Google" />
-            <OrDivider text="or answer the questions below" />
-          </>
-        )}
-        <nav aria-label="Registration progress">
-          <ol className="flex gap-1.5 text-xs">
-            {STEPS.map((s, i) => (
-              <li key={s} aria-current={i === step ? "step" : undefined} className="flex-1"><div className={`h-1.5 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-stone-200"}`} /><div className={`mt-1.5 ${i === step ? "font-semibold text-navy" : "text-stone-500"}`}>{s}</div></li>
-            ))}
-          </ol>
-        </nav>
+    <form onSubmit={submit} className="w-full space-y-5">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-navy">Start your 14-day free trial</h1>
+        <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Six short steps. Every feature is open for 14 days. No credit card."}</p>
+      </div>
+      {step === 0 && !googleToken && (
+        <>
+          <GoogleButton next="/" label="Sign up with Google" />
+          <OrDivider text="or answer the questions below" />
+        </>
+      )}
+      <nav aria-label="Registration progress">
+        <ol className="flex gap-1.5 text-xs">
+          {STEPS.map((s, i) => (
+            <li key={s} aria-current={i === step ? "step" : undefined} className="flex-1"><div className={`h-1.5 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-stone-200"}`} /><div className={`mt-1.5 ${i === step ? "font-semibold text-navy" : "text-stone-500"}`}>{s}</div></li>
+          ))}
+        </ol>
+      </nav>
 
-        {step === 0 && (
-          <div className="space-y-3">
-            <p className="font-medium">Which describes you?</p>
-            <Choice active={role === "owner"} onClick={() => setRole("owner")} icon="👤" title="I own a business or work as a freelancer" note="Create your business or solo workspace" />
-            <Choice active={role === "staff"} onClick={() => setRole("staff")} icon="🧑‍💼" title="I work as a cashier or staff member" note="Your owner creates your login" />
-            {role === "staff" && (
-              <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                Staff accounts are created by the owner in <b>Staff</b>. Ask your owner or manager to add you, then <Link href="/login" className="underline">sign in here</Link> with the email or PIN they give you.
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1" role="radiogroup" aria-label="How to set up">
-              <button type="button" role="radio" aria-checked={mode === "type"} onClick={() => setMode("type")} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "type" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>Pick my kind of business</button>
-              <button type="button" role="radio" aria-checked={mode === "own"} onClick={() => { setMode("own"); pickIndustry("custom"); }} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "own" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>I want to build my own</button>
+      {step === 0 && (
+        <div className="space-y-3">
+          <p className="font-medium">Which describes you?</p>
+          <Choice active={role === "owner"} onClick={() => setRole("owner")} icon="👤" title="I own a business or work as a freelancer" note="Create your business or solo workspace" />
+          <Choice active={role === "staff"} onClick={() => setRole("staff")} icon="🧑‍💼" title="I work as a cashier or staff member" note="Your owner creates your login" />
+          {role === "staff" && (
+            <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              Staff accounts are created by the owner in <b>Staff</b>. Ask your owner or manager to add you, then <Link href="/login" className="underline">sign in here</Link> with the email or PIN they give you.
             </div>
-            {mode === "type" ? <>
+          )}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1" role="radiogroup" aria-label="How to set up">
+            <button type="button" role="radio" aria-checked={mode === "type"} onClick={() => setMode("type")} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "type" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>Pick my kind of business</button>
+            <button type="button" role="radio" aria-checked={mode === "own"} onClick={() => { setMode("own"); pickIndustry("custom"); }} className={`min-h-11 rounded-lg text-sm font-semibold ${mode === "own" ? "bg-white text-navy shadow-sm" : "text-stone-600"}`}>I want to build my own</button>
+          </div>
+          {mode === "type" ? <>
             <p className="font-medium">What kind of business or freelance work do you do?</p>
             <p className="text-sm text-stone-600">This sets your starting modules and workspace terms. You can add or remove any feature on the next step and later in Settings.</p>
             <div className="max-h-[48vh] space-y-4 overflow-y-auto pr-1">
@@ -178,105 +178,105 @@ function RegisterForm() {
                 </div>
               ))}
             </div>
-            </> : <p className="text-sm text-stone-600">Name your business type, then pick exactly what you need on the next step.</p>}
-            {f.industry === "custom" && (
-              <div className="ap-fade">
-                <Field label="What kind of business is it?" hint="For example: ukay-ukay, rice dealer, gym, events supply"><Input value={f.industryLabel} onChange={set("industryLabel")} autoFocus maxLength={60} /></Field>
-              </div>
-            )}
-            <Field label="How will you start?">
-              <Select value={f.deploymentMode} onChange={set("deploymentMode")}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
-            </Field>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-5">
-            <div>
-              <p className="font-medium">What do you need?</p>
-              <p className="text-sm text-stone-600">Tap to add or remove. All of these are open during the 14-day trial.</p>
+          </> : <p className="text-sm text-stone-600">Name your business type, then pick exactly what you need on the next step.</p>}
+          {f.industry === "custom" && (
+            <div className="ap-fade">
+              <Field label="What kind of business is it?" hint="For example: ukay-ukay, rice dealer, gym, events supply"><Input value={f.industryLabel} onChange={set("industryLabel")} autoFocus maxLength={60} /></Field>
             </div>
-            <FeaturePicker on={features} setOn={(ids) => { setFeatures(ids); setTabs((t) => { const av = availableTabs(ids); return [...t.filter((x) => av.includes(x)), ...av.filter((x) => !t.includes(x))]; }); }} />
-            <div>
-              <p className="font-medium">Screens on your tablet</p>
-              <p className="mb-2 text-sm text-stone-600">Tap to show or hide, and use the arrows to order them. Sell and Settings always stay.</p>
-              <ScreenPicker modules={features} tabs={tabs.length ? tabs : availableTabs(features)} setTabs={setTabs} />
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-5">
-            <p className="text-sm text-stone-600">A few questions so the dashboard starts the way you work. Skip any you are not sure of.</p>
-            {(Object.keys(Q) as (keyof typeof Q)[]).map((k) => (
-              <div key={k}>
-                <p className="mb-2 text-sm font-medium">{Q[k].q}</p>
-                <div className="flex flex-wrap gap-2">{Q[k].a.map(([v, l]) => <button key={v} type="button" aria-pressed={setup[k] === v} onClick={() => setSetup({ ...setup, [k]: v })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${setup[k] === v ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>)}</div>
-              </div>
-            ))}
-            {(Object.keys(MULTI) as (keyof typeof MULTI)[]).map((k) => (
-              <div key={k}>
-                <p className="mb-2 text-sm font-medium">{MULTI[k].q} <span className="font-normal text-stone-500">Pick all that apply.</span></p>
-                <div className="flex flex-wrap gap-2">{MULTI[k].a.map(([v, l]) => { const cur = setup[k] as string[]; const on = cur.includes(v); return <button key={v} type="button" aria-pressed={on} onClick={() => setSetup({ ...setup, [k]: on ? cur.filter((x) => x !== v) : [...cur, v] })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>; })}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="space-y-4">
-            <Field label={isFreelanceIndustry(f.industry) ? "Your freelance practice, studio or trade name" : "Business name"}><Input value={f.businessName} onChange={set("businessName")} required /></Field>
-            {f.businessName && (
-              <Field label={isFreelanceIndustry(f.industry) ? "Workspace login link" : "Staff login link"} hint={slugIssue ?? "Your dedicated sign-in URL. You can change it later in Settings."}>
-                <div className="flex items-center rounded-xl border border-stone-300 bg-white pl-3 text-sm focus-within:border-navy">
-                  <span className="shrink-0 text-stone-500">{host}/</span>
-                  <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCorrect="off" autoCapitalize="none" spellCheck={false} aria-label="Link name" />
-                  <span className="shrink-0 pr-3 text-stone-500">/login</span>
-                </div>
-              </Field>
-            )}
-            <Field label={isFreelanceIndustry(f.industry) ? "City or billing address (printed on invoices)" : "Address (printed on receipts)"}><Input value={f.address} onChange={set("address")} required /></Field>
-            <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Does your business have its own website?</p>
-              <div className="flex gap-2">
-                <Button type="button" variant={hasSite === true ? "primary" : "secondary"} onClick={() => setHasSite(true)}>Yes</Button>
-                <Button type="button" variant={hasSite === false ? "primary" : "secondary"} onClick={() => setHasSite(false)}>No, not yet</Button>
-              </div>
-              {hasSite && <Field label="Website address" hint="Example: https://mybakeshop.ph"><Input value={f.website} onChange={set("website")} placeholder="https://" required /></Field>}
-              {hasSite === false && <p className="text-xs text-stone-500">No problem. You can add it later in Settings.</p>}
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={f.vatRegistered} onChange={set("vatRegistered")} /> VAT-registered (prices include 12% VAT)
-            </label>
-            {f.vatRegistered && <Field label="TIN"><Input value={f.tin} onChange={set("tin")} /></Field>}
-          </div>
-        )}
-
-        {step === 5 && (
-          <div className="space-y-4">
-            <Field label="Your full name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
-            {googleToken ? (
-              <p className="rounded-xl bg-emerald-50 p-3 text-sm text-navy">You will sign in with Google ({f.email}). You can add a password later in My account.</p>
-            ) : (
-              <>
-                <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
-                <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
-              </>
-            )}
-            <Field label="License key (optional)" hint="Leave empty to use the 14-day trial. You can enter a key later in Subscription.">
-              <Input value={f.licenseKey} onChange={set("licenseKey")} placeholder="PCPOS-XXXX-XXXX-XXXX-XXXX" />
-            </Field>
-          </div>
-        )}
-
-        <ErrorText>{error}</ErrorText>
-        <div className="flex gap-2">
-          {step > 0 && <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>Back</Button>}
-          <Button type="submit" disabled={busy || !canNext} className="flex-1">{step < LAST ? "Continue" : busy ? "Creating…" : "Create account"}</Button>
+          )}
+          <Field label="How will you start?">
+            <Select value={f.deploymentMode} onChange={set("deploymentMode")}>{Object.entries(MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+          </Field>
         </div>
-        <p className="text-sm text-stone-600">Already have an account? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
-      </form>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-5">
+          <div>
+            <p className="font-medium">What do you need?</p>
+            <p className="text-sm text-stone-600">Tap to add or remove. All of these are open during the 14-day trial.</p>
+          </div>
+          <FeaturePicker on={features} setOn={(ids) => { setFeatures(ids); setTabs((t) => { const av = availableTabs(ids); return [...t.filter((x) => av.includes(x)), ...av.filter((x) => !t.includes(x))]; }); }} />
+          <div>
+            <p className="font-medium">Screens on your tablet</p>
+            <p className="mb-2 text-sm text-stone-600">Tap to show or hide, and use the arrows to order them. Sell and Settings always stay.</p>
+            <ScreenPicker modules={features} tabs={tabs.length ? tabs : availableTabs(features)} setTabs={setTabs} />
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="space-y-5">
+          <p className="text-sm text-stone-600">A few questions so the dashboard starts the way you work. Skip any you are not sure of.</p>
+          {(Object.keys(Q) as (keyof typeof Q)[]).map((k) => (
+            <div key={k}>
+              <p className="mb-2 text-sm font-medium">{Q[k].q}</p>
+              <div className="flex flex-wrap gap-2">{Q[k].a.map(([v, l]) => <button key={v} type="button" aria-pressed={setup[k] === v} onClick={() => setSetup({ ...setup, [k]: v })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${setup[k] === v ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>)}</div>
+            </div>
+          ))}
+          {(Object.keys(MULTI) as (keyof typeof MULTI)[]).map((k) => (
+            <div key={k}>
+              <p className="mb-2 text-sm font-medium">{MULTI[k].q} <span className="font-normal text-stone-500">Pick all that apply.</span></p>
+              <div className="flex flex-wrap gap-2">{MULTI[k].a.map(([v, l]) => { const cur = setup[k] as string[]; const on = cur.includes(v); return <button key={v} type="button" aria-pressed={on} onClick={() => setSetup({ ...setup, [k]: on ? cur.filter((x) => x !== v) : [...cur, v] })} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${on ? "bg-navy text-white" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}>{l}</button>; })}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {step === 4 && (
+        <div className="space-y-4">
+          <Field label={isFreelanceIndustry(f.industry) ? "Your freelance practice, studio or trade name" : "Business name"}><Input value={f.businessName} onChange={set("businessName")} required /></Field>
+          {f.businessName && (
+            <Field label={isFreelanceIndustry(f.industry) ? "Workspace login link" : "Staff login link"} hint={slugIssue ?? "Your dedicated sign-in URL. You can change it later in Settings."}>
+              <div className="flex items-center rounded-xl border border-stone-300 bg-white pl-3 text-sm focus-within:border-navy">
+                <span className="shrink-0 text-stone-500">{host}/</span>
+                <input className="min-h-11 w-full min-w-0 rounded-xl bg-transparent px-1 outline-none" value={slug} onChange={(e) => { setSlugEdited(true); setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }); }} maxLength={40} autoCorrect="off" autoCapitalize="none" spellCheck={false} aria-label="Link name" />
+                <span className="shrink-0 pr-3 text-stone-500">/login</span>
+              </div>
+            </Field>
+          )}
+          <Field label={isFreelanceIndustry(f.industry) ? "City or billing address (printed on invoices)" : "Address (printed on receipts)"}><Input value={f.address} onChange={set("address")} required /></Field>
+          <Field label="Contact number"><Input value={f.contactNumber} onChange={set("contactNumber")} required /></Field>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Does your business have its own website?</p>
+            <div className="flex gap-2">
+              <Button type="button" variant={hasSite === true ? "primary" : "secondary"} onClick={() => setHasSite(true)}>Yes</Button>
+              <Button type="button" variant={hasSite === false ? "primary" : "secondary"} onClick={() => setHasSite(false)}>No, not yet</Button>
+            </div>
+            {hasSite && <Field label="Website address" hint="Example: https://mybakeshop.ph"><Input value={f.website} onChange={set("website")} placeholder="https://" required /></Field>}
+            {hasSite === false && <p className="text-xs text-stone-500">No problem. You can add it later in Settings.</p>}
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={f.vatRegistered} onChange={set("vatRegistered")} /> VAT-registered (prices include 12% VAT)
+          </label>
+          {f.vatRegistered && <Field label="TIN"><Input value={f.tin} onChange={set("tin")} /></Field>}
+        </div>
+      )}
+
+      {step === 5 && (
+        <div className="space-y-4">
+          <Field label="Your full name"><Input value={f.ownerName} onChange={set("ownerName")} required /></Field>
+          {googleToken ? (
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-navy">You will sign in with Google ({f.email}). You can add a password later in My account.</p>
+          ) : (
+            <>
+              <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} required /></Field>
+              <Field label="Password" hint="At least 8 characters"><Input type="password" minLength={8} value={f.password} onChange={set("password")} required /></Field>
+            </>
+          )}
+          <Field label="License key (optional)" hint="Leave empty to use the 14-day trial. You can enter a key later in Subscription.">
+            <Input value={f.licenseKey} onChange={set("licenseKey")} placeholder="PCPOS-XXXX-XXXX-XXXX-XXXX" />
+          </Field>
+        </div>
+      )}
+
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        {step > 0 && <Button type="button" variant="secondary" onClick={() => setStep(step - 1)}>Back</Button>}
+        <Button type="submit" disabled={busy || !canNext} className="flex-1">{step < LAST ? "Continue" : busy ? "Creating…" : "Create account"}</Button>
+      </div>
+      <p className="text-sm text-stone-600">Already have an account? <Link href="/login" className="text-emerald-800 underline">Sign in</Link></p>
+    </form>
   );
 }
 

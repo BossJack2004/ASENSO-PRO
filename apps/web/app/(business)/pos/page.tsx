@@ -91,6 +91,8 @@ function WebPos() {
 
   const tableRow = table.data?.find((t) => t.id === tableId);
   const storageKey = branchId ? `pc_web_device_${branchId}` : null;
+  const existingDevices = useApi<any[]>(!deviceId && branchId && can("devices.manage") ? "/devices" : null);
+  const existingWebTerminals = (existingDevices.data ?? []).filter((d) => d.branch_id === branchId && d.platform === "web" && d.status === "active");
 
   useEffect(() => {
     if (!storageKey) return;
@@ -155,13 +157,25 @@ function WebPos() {
 
   const registerBrowser = async () => {
     try {
-      const r = await api("/devices", { body: { branchId, name: "Web POS", platform: "web", hardwareFingerprint: `web-${crypto.randomUUID()}` } });
+      const fpKey = `pc_web_fp_${branchId}`;
+      let fp = localStorage.getItem(fpKey);
+      if (!fp) {
+        fp = `web-${crypto.randomUUID()}`;
+        localStorage.setItem(fpKey, fp);
+      }
+      const r = await api("/devices", { body: { branchId, name: "Web POS", platform: "web", hardwareFingerprint: fp } });
       localStorage.setItem(storageKey!, r.deviceId);
       setDeviceId(r.deviceId);
-      toast(`This browser is terminal ${r.terminalCode}`);
+      toast(`This browser is terminal ${r.terminalCode ?? "T01"}`);
     } catch (e) {
       toast((e as Error).message, true);
     }
+  };
+
+  const linkExistingBrowserTerminal = (dev: { id: string; terminal_code: string }) => {
+    localStorage.setItem(storageKey!, dev.id);
+    setDeviceId(dev.id);
+    toast(`Connected to terminal ${dev.terminal_code}`);
   };
 
   const tax: TaxConfig | null = biz.data ? { vatRegistered: !!biz.data.vat_registered, vatRateBps: biz.data.vat_rate_bps, scPwdDiscountBps: biz.data.sc_pwd_discount_bps, scPwdVatExempt: !!biz.data.sc_pwd_vat_exempt } : null;
@@ -344,9 +358,20 @@ function WebPos() {
   if (!branchId) return <div><PageHeader title={profile.nav.pos} />{prompt}</div>;
   if (!deviceId)
     return (
-      <div className="max-w-lg">
+      <div className="max-w-lg space-y-4">
         <PageHeader title={profile.nav.pos} description={isFreelance ? "Enable browser invoicing once so every client invoice gets a sequential BIR-ready document number." : "Each browser used as a POS is registered as a terminal so its receipts have their own numbers."} />
-        {can("devices.manage") ? <Button onClick={registerBrowser}>{isFreelance ? "Enable browser invoicing" : "Register this browser as a terminal"}</Button> : <p className="text-sm">Ask the owner to sign in on this computer once and register it as a terminal.</p>}
+        {can("devices.manage") ? (
+          <div className="flex flex-wrap gap-2.5">
+            <Button onClick={registerBrowser}>{isFreelance ? "Enable browser invoicing" : "Register this browser as a terminal"}</Button>
+            {existingWebTerminals.map((d) => (
+              <Button key={d.id} variant="secondary" onClick={() => linkExistingBrowserTerminal(d)}>
+                Use {d.terminal_code} ({d.name})
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm">Ask the owner to sign in on this computer once and register it as a terminal.</p>
+        )}
       </div>
     );
 

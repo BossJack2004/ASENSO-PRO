@@ -69,10 +69,18 @@ export async function verifyLicense(token: string, publicKey: CryptoKey): Promis
   return payload;
 }
 
+function cleanEd25519Jwk(jwk: JsonWebKey): JsonWebKey {
+  // Node exports alg:"Ed25519", whereas Cloudflare workerd follows RFC 8037 ("EdDSA")
+  // and throws DataError when alg is "Ed25519". Omitting optional alg works in both runtimes.
+  const copy: JsonWebKey = { ...jwk };
+  delete copy.alg;
+  return copy;
+}
+
 export async function importLicenseKeys(jwkPrivate?: JsonWebKey, jwkPublic?: JsonWebKey) {
   return {
-    privateKey: jwkPrivate ? await crypto.subtle.importKey("jwk", jwkPrivate, { name: "Ed25519" }, false, ["sign"]) : undefined,
-    publicKey: jwkPublic ? await crypto.subtle.importKey("jwk", jwkPublic, { name: "Ed25519" }, false, ["verify"]) : undefined,
+    privateKey: jwkPrivate ? await crypto.subtle.importKey("jwk", cleanEd25519Jwk(jwkPrivate), { name: "Ed25519" }, false, ["sign"]) : undefined,
+    publicKey: jwkPublic ? await crypto.subtle.importKey("jwk", cleanEd25519Jwk(jwkPublic), { name: "Ed25519" }, false, ["verify"]) : undefined,
   };
 }
 

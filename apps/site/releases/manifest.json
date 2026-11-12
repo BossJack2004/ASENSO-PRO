@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-11-12T07:50:40.320Z",
+  "items": [
+    {
+      "platform": "windows",
+      "version": "0.1.0",
+      "file": "AsensoPro-Windows-x64-v0.1.0.zip",
+      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.1.0.zip",
+      "contentType": "application/zip",
+      "sizeBytes": 16429440,
+      "sizeMb": 15.7,
+      "sha256": "23338759659ea2b5dde3fdbb6d7b234ec0b3b35d8fd4c1a36e2445869304b418",
+      "parts": [
+        "/releases/chunks/AsensoPro-Windows-x64-v0.1.0.zip.part00"
+      ],
+      "installHint": "Extract the ZIP folder on Windows 10/11 (64-bit) and open precodes_pos.exe."
+    },
+    {
+      "platform": "android",
+      "version": "0.1.0",
+      "file": "AsensoPro-Android-v0.1.0.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-v0.1.0.apk",
+      "contentType": "application/vnd.android.package-archive",
+      "sizeBytes": 82024214,
+      "sizeMb": 78.2,
+      "sha256": "ab2520f1648f1f5f95f11e3f95be5af37542de115cf55225861d2c1dd44c10f2",
+      "parts": [
+        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part00",
+        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part01",
+        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part02",
+        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part03",
+        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part04"
+      ],
+      "installHint": "Open the APK on your Android 8+ phone or tablet and allow installation."
+    }
+  ]
+}
