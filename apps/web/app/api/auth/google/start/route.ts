@@ -8,6 +8,12 @@ export async function GET(req: Request) {
   const business = q.get("business");
   const res = await apiFetch(`/api/v1/auth/google/url?next=${encodeURIComponent(next)}${business ? `&business=${encodeURIComponent(business)}` : ""}`, { cache: "no-store" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.url) return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(data?.error?.message ?? "Google sign-in is not available")}`, req.url));
+  if (!res.ok || !data.url) {
+    const msg = data?.error?.message === "Google sign-in is not set up"
+      ? "Google sign-in is not set up yet. Add your Google Client ID and Secret in Provider -> Platform Settings."
+      : (data?.error?.message ?? "Google sign-in is not available");
+    const target = business && /^[a-z0-9-]{3,40}$/.test(business) ? `/${business}/login` : "/login";
+    return NextResponse.redirect(new URL(`${target}?error=${encodeURIComponent(msg)}`, req.url));
+  }
   return NextResponse.redirect(data.url);
 }

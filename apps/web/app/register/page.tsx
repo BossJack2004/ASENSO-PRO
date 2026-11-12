@@ -44,11 +44,9 @@ function Choice({ active, onClick, icon, title, note }: { active: boolean; onCli
 function RegisterForm() {
   const params = useSearchParams();
   const googleToken = params.get("google");
-  const [googleOn, setGoogleOn] = useState(false);
   const [host, setHost] = useState("asensopro.pages.dev");
   useEffect(() => {
     setHost(window.location.host);
-    fetch("/api/auth/options").then((r) => r.json()).then((d) => setGoogleOn(!!d.google)).catch(() => undefined);
   }, []);
   const [step, setStep] = useState(0);
   const [role, setRole] = useState<"owner" | "staff" | null>(null);
@@ -120,7 +118,7 @@ function RegisterForm() {
           <h1 className="text-3xl font-bold tracking-tight text-navy">Start your 14-day free trial</h1>
           <p className="mt-1 text-[15px] text-stone-600">{googleToken ? `Signed in with Google as ${f.email}. Tell us about your business.` : "Six short steps. Every feature is open for 14 days. No credit card."}</p>
         </div>
-        {step === 0 && !googleToken && googleOn && (
+        {step === 0 && !googleToken && (
           <>
             <GoogleButton next="/" label="Sign up with Google" />
             <OrDivider text="or answer the questions below" />

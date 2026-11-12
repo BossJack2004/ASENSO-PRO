@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, ErrorText, Field, Input } from "@/components/ui";
 import { GoogleButton, OrDivider } from "@/components/auth-frame";
@@ -27,12 +27,7 @@ export function LoginForm({ business }: { business?: PublicBusiness }) {
   const [needTotp, setNeedTotp] = useState(false);
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
-  const [google, setGoogle] = useState(false);
   const [useLink, setUseLink] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/auth/options").then((r) => r.json()).then((d) => setGoogle(!!d.google)).catch(() => undefined);
-  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +53,8 @@ export function LoginForm({ business }: { business?: PublicBusiness }) {
           <a href={useLink} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-navy px-4 font-semibold text-white">Go to {useLink.replace(/\/login$/, "").slice(1)} login</a>
         </div>
       )}
-      {google && (
-        <>
-          <GoogleButton next={next} business={business?.slug} />
-          <OrDivider />
-        </>
-      )}
+      <GoogleButton next={next} business={business?.slug} />
+      <OrDivider />
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email">
           <Input type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
