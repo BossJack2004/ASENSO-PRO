@@ -73,6 +73,8 @@ registerKioskRoutes(router, (req, ctx) => dispatch(req, ctx));
 const LIMITS: [RegExp, number][] = [
   [/^\/api\/v1\/auth\/(login|register|refresh|provider-bootstrap|google)$/, 20],
   [/^\/api\/v1\/auth\/password\//, 5],
+  [/^\/api\/v1\/public\/demo-requests\/?$/, 5],
+  [/^\/api\/v1\/public\/menu\/[^/]+\/orders\/?$/, 15],
   [/^\/api\/v1\/public\//, 120],
   // PIN guesses on a shared tablet.
   [/^\/api\/v1\/kiosk\//, 30],
@@ -148,7 +150,10 @@ export default {
     const headers = new Headers(res.headers);
     for (const [k, val] of Object.entries(cors)) headers.set(k, val);
     headers.set("x-content-type-options", "nosniff");
+    headers.set("x-frame-options", "DENY");
     headers.set("referrer-policy", "no-referrer");
+    headers.set("strict-transport-security", "max-age=31536000; includeSubDomains; preload");
+    if (!headers.has("cache-control")) headers.set("cache-control", "no-store");
     return new Response(res.body, { status: res.status, headers });
   },
 

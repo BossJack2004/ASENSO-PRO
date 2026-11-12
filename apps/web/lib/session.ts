@@ -18,6 +18,45 @@ const secure = process.env.NODE_ENV === "production";
 export const BUSINESS_COOKIE = "ap_biz";
 
 /**
+ * Extracts the real client IP for rate limiting and audit logs.
+ * In production on Cloudflare, `cf-connecting-ip` is set at the edge and cannot be
+ * spoofed by client `X-Forwarded-For` headers.
+ */
+export function clientIp(req: Request): string {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  if (!secure) {
+    return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+  }
+  return "unknown";
+}
+
+/**
+ * Blocks cross-site state-changing requests (CSRF) against cookie-authenticated
+ * Next.js route handlers using Fetch Metadata (`Sec-Fetch-Site`) and `Origin` host matching.
+ */
+export function verifyCsrf(req: Request): Response | null {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return null;
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite === "cross-site") {
+    return Response.json({ error: { code: "csrf_blocked", message: "cross-site request blocked" } }, { status: 403 });
+  }
+  const origin = req.headers.get("origin");
+  if (origin) {
+    const expectedHost = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "").split(",")[0]?.trim().toLowerCase();
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (expectedHost && originHost !== expectedHost) {
+        return Response.json({ error: { code: "csrf_blocked", message: "origin mismatch" } }, { status: 403 });
+      }
+    } catch {
+      return Response.json({ error: { code: "csrf_blocked", message: "invalid origin" } }, { status: 403 });
+    }
+  }
+  return null;
+}
+
+/**
  * Calls the Precodes API via Cloudflare Service Binding (`env.API`) when running
  * on Cloudflare Workers, or via HTTP `API_URL` during local Next.js development.
  */
@@ -50,11 +89,16 @@ export async function clearTokens() {
 }
 
 /** Uses the refresh cookie once. Refresh tokens are single-use, so the new pair is stored immediately. */
-export async function refreshTokens(): Promise<string | null> {
+export async function refreshTokens(ip = "unknown"): Promise<string | null> {
   const jar = await cookies();
   const refresh = jar.get(REFRESH_COOKIE)?.value;
   if (!refresh) return null;
-  const res = await apiFetch("/api/v1/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: refresh }), cache: "no-store" });
+  const res = await apiFetch("/api/v1/auth/refresh", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    body: JSON.stringify({ refreshToken: refresh }),
+    cache: "no-store",
+  });
   if (!res.ok) {
     await clearTokens();
     return null;

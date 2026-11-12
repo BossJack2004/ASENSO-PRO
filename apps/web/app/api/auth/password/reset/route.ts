@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { apiFetch } from "@/lib/session";
+import { apiFetch, clientIp, verifyCsrf } from "@/lib/session";
 
 export async function POST(req: Request) {
+  const bad = verifyCsrf(req);
+  if (bad) return bad;
   const res = await apiFetch("/api/v1/auth/password/reset", {
     method: "POST",
-    headers: { "content-type": "application/json", "cf-connecting-ip": req.headers.get("x-forwarded-for")?.split(",")[0] ?? "" },
+    headers: { "content-type": "application/json", "cf-connecting-ip": clientIp(req) },
     body: await req.text(),
     cache: "no-store",
   });

@@ -18,14 +18,20 @@ Future<String> hashPin(String pin) async {
 Future<bool> verifyPin(String pin, String stored) async {
   final parts = stored.split('\$');
   if (parts.length != 4 || parts[0] != 'pbkdf2') return false;
-  final bytes = await _derive(pin, base64.decode(parts[2]), int.parse(parts[1]));
-  final expected = base64.decode(parts[3]);
-  if (bytes.length != expected.length) return false;
-  var diff = 0;
-  for (var i = 0; i < bytes.length; i++) {
-    diff |= bytes[i] ^ expected[i];
+  final iterations = int.tryParse(parts[1]);
+  if (iterations == null || iterations < 10000 || iterations > 1000000) return false;
+  try {
+    final bytes = await _derive(pin, base64.decode(parts[2]), iterations);
+    final expected = base64.decode(parts[3]);
+    if (bytes.length != expected.length) return false;
+    var diff = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      diff |= bytes[i] ^ expected[i];
+    }
+    return diff == 0;
+  } catch (_) {
+    return false;
   }
-  return diff == 0;
 }
 
 Future<List<int>> _derive(String pin, List<int> salt, int iterations) async {

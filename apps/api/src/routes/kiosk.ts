@@ -7,10 +7,13 @@
  * self-service /me routes are reachable this way.
  */
 import { verifyPassword } from "../crypto.js";
-import { all, first } from "../db.js";
+import { all, first, stmt } from "../db.js";
 import { badRequest, forbidden, readJson, unauthorized, v, type Router } from "../http.js";
 import { requireTenant, type Auth, type Ctx } from "../context.js";
 import type { Dispatch } from "./sync.js";
+
+const MAX_PIN_FAILED = 5;
+const PIN_LOCK_MS = 15 * 60_000;
 
 const ALLOWED: [string, RegExp][] = [
   ["GET", /^\/api\/v1\/me\/work(\?.*)?$/],
@@ -21,8 +24,20 @@ const ALLOWED: [string, RegExp][] = [
 ];
 
 async function staffAuth(ctx: Ctx, device: Auth & { tenantId: string }, userId: string, pin: string): Promise<Auth> {
-  const u = await first<{ pin_hash: string | null; status: string }>(ctx.db, "SELECT pin_hash, status FROM users WHERE id = ? AND tenant_id = ?", userId, device.tenantId);
-  if (!u || u.status !== "active" || !u.pin_hash || !(await verifyPassword(pin, u.pin_hash))) throw unauthorized("PIN is incorrect");
+  const u = await first<{ pin_hash: string | null; status: string; failed_logins: number; locked_until: string | null }>(
+    ctx.db,
+    "SELECT pin_hash, status, failed_logins, locked_until FROM users WHERE id = ? AND tenant_id = ?",
+    userId,
+    device.tenantId,
+  );
+  if (!u || u.status !== "active" || !u.pin_hash) throw unauthorized("PIN is incorrect");
+  if (u.locked_until && Date.parse(u.locked_until) > Date.now()) throw unauthorized("too many wrong PIN attempts; try again in 15 minutes");
+  if (!(await verifyPassword(pin, u.pin_hash))) {
+    const fails = u.failed_logins + 1;
+    await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_PIN_FAILED ? 0 : fails, fails >= MAX_PIN_FAILED ? new Date(Date.now() + PIN_LOCK_MS).toISOString() : null, userId).run();
+    throw unauthorized("PIN is incorrect");
+  }
+  if (u.failed_logins > 0 || u.locked_until) await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", userId).run();
   const [roles, overrides, branches] = await Promise.all([
     all<{ code: string | null; system_role: string | null }>(ctx.db, "SELECT rp.permission_code AS code, r.system_role FROM user_roles ur JOIN roles r ON r.id = ur.role_id LEFT JOIN role_permissions rp ON rp.role_id = r.id WHERE ur.user_id = ?", userId),
     all<{ permission_code: string; granted: number }>(ctx.db, "SELECT permission_code, granted FROM user_permissions WHERE user_id = ?", userId),

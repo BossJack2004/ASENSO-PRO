@@ -141,7 +141,15 @@ export function registerMenu(r: Router<Ctx>): void {
     if (!row) throw notFound("image");
     const obj = await bucket(ctx).get(row.r2_key);
     if (!obj) throw notFound("image file");
-    return new Response(await obj.arrayBuffer(), { headers: { "content-type": row.content_type, "cache-control": "public, max-age=86400" } });
+    return new Response(await obj.arrayBuffer(), {
+      headers: {
+        "content-type": row.content_type,
+        "content-disposition": "inline",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "x-content-type-options": "nosniff",
+        "cache-control": "public, max-age=86400",
+      },
+    });
   });
 
   r.post("/api/v1/public/menu/:token/orders", async (req, ctx, p) => {

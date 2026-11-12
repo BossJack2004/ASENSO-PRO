@@ -1,10 +1,25 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { ACCESS_COOKIE, apiFetch, clearTokens } from "@/lib/session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, apiFetch, clearTokens, clientIp, verifyCsrf } from "@/lib/session";
 
-export async function POST() {
-  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
-  if (token) await apiFetch("/api/v1/auth/logout", { method: "POST", headers: { authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => undefined);
+export async function POST(req: Request) {
+  const bad = verifyCsrf(req);
+  if (bad) return bad;
+  const jar = await cookies();
+  const token = jar.get(ACCESS_COOKIE)?.value;
+  const refresh = jar.get(REFRESH_COOKIE)?.value;
+  if (token || refresh) {
+    await apiFetch("/api/v1/auth/logout", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        "cf-connecting-ip": clientIp(req),
+      },
+      body: JSON.stringify({ refreshToken: refresh }),
+      cache: "no-store",
+    }).catch(() => undefined);
+  }
   await clearTokens();
   return NextResponse.json({ ok: true });
 }

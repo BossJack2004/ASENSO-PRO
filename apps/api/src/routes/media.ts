@@ -65,7 +65,15 @@ export function registerMediaRoutes(r: Router<Ctx>) {
     const obj = await store.get(row.r2_key);
     if (!obj) throw notFound("image file");
     // Image ids never change content, so clients may cache them for a long time.
-    return new Response(await obj.arrayBuffer(), { headers: { "content-type": row.content_type, "cache-control": "private, max-age=31536000, immutable" } });
+    return new Response(await obj.arrayBuffer(), {
+      headers: {
+        "content-type": row.content_type,
+        "content-disposition": "inline",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "x-content-type-options": "nosniff",
+        "cache-control": "private, max-age=31536000, immutable",
+      },
+    });
   });
 
   r.delete("/api/v1/products/:id/images/:imageId", async (_req, ctx, p) => {

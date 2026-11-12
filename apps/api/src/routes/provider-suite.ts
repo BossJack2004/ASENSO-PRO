@@ -4,7 +4,7 @@
  * Viber alerts to the admin.
  */
 import { all, first, stmt, uuid, nowIso } from "../db.js";
-import { hmacHex } from "../crypto.js";
+import { hmacHex, timingSafeEqual } from "../crypto.js";
 import { badRequest, json, notFound, readJson, unauthorized, v, type Router } from "../http.js";
 import { auditStmt, requireProvider, requireTenant, type Ctx } from "../context.js";
 import { notifyAdmin, viberSend } from "../notify.js";
@@ -193,7 +193,8 @@ export function registerProviderSuite(r: Router<Ctx>): void {
     const res = await outbound(ctx)("https://chatapi.viber.com/pa/set_webhook", { method: "POST", headers: { "content-type": "application/json", "X-Viber-Auth-Token": token }, body: JSON.stringify({ url: `${api}/api/v1/webhooks/viber`, event_types: ["message", "subscribed"], send_name: true }) });
     const j = (await res.json().catch(() => ({}))) as { status?: number; status_message?: string };
     if (j.status !== 0) throw badRequest(`Viber refused the webhook: ${j.status_message ?? res.status}`);
-    const code = `AP-${Math.floor(100000 + Math.random() * 900000)}`;
+    const rand = crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000;
+    const code = `AP-${100_000 + rand}`;
     await saveSetting(ctx, "viber.connect_code", `${code}|${Date.now() + 15 * 60_000}`, a.userId);
     return json({ code });
   });
@@ -206,8 +207,15 @@ export function registerProviderSuite(r: Router<Ctx>): void {
   r.post("/api/v1/webhooks/viber", async (req, ctx) => {
     const token = await setting(ctx, "viber.bot_token");
     const raw = await req.text();
-    if (!token || (await hmacHex(token, raw)) !== req.headers.get("x-viber-content-signature")) throw unauthorized("bad signature");
-    const e = JSON.parse(raw || "{}") as { event?: string; sender?: { id?: string }; message?: { text?: string } };
+    if (raw.length > 256_000) throw badRequest("webhook body too large");
+    const sig = (req.headers.get("x-viber-content-signature") ?? "").toLowerCase();
+    if (!token || !sig || !timingSafeEqual(await hmacHex(token, raw), sig)) throw unauthorized("bad signature");
+    let e: { event?: string; sender?: { id?: string }; message?: { text?: string } } = {};
+    try {
+      e = JSON.parse(raw || "{}");
+    } catch {
+      throw badRequest("body must be JSON");
+    }
     if (e.event === "message" && e.sender?.id && e.message?.text) {
       const saved = (await setting(ctx, "viber.connect_code")) ?? "";
       const [code, until] = saved.split("|");

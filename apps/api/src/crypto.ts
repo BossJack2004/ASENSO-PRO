@@ -42,15 +42,20 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [scheme, iter, saltB64, hashB64] = stored.split("$");
-  if (scheme !== "pbkdf2") return false;
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: unb64(saltB64), iterations: Number(iter) },
-    key,
-    256,
-  );
-  return timingSafeEqual(b64(new Uint8Array(bits)), hashB64);
+  try {
+    const [scheme, iterStr, saltB64, hashB64] = stored.split("$");
+    const iter = Number(iterStr);
+    if (scheme !== "pbkdf2" || !saltB64 || !hashB64 || !Number.isInteger(iter) || iter < 10_000 || iter > 1_000_000) return false;
+    const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: unb64(saltB64), iterations: iter },
+      key,
+      256,
+    );
+    return timingSafeEqual(b64(new Uint8Array(bits)), hashB64);
+  } catch {
+    return false;
+  }
 }
 
 // Access tokens: compact HS256 JWT.
@@ -74,13 +79,20 @@ export async function signJwt(claims: AccessClaims, secret: string): Promise<str
 }
 
 export async function verifyJwt(token: string, secret: string): Promise<AccessClaims | null> {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const ok = await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64url(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));
-  if (!ok) return null;
-  const claims = JSON.parse(dec.decode(unb64url(parts[1]))) as AccessClaims;
-  if (claims.exp * 1000 < Date.now()) return null;
-  return claims;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const header = JSON.parse(dec.decode(unb64url(parts[0]))) as { alg?: string };
+    if (header.alg !== "HS256") return null;
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64url(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`));
+    if (!ok) return null;
+    const claims = JSON.parse(dec.decode(unb64url(parts[1]))) as AccessClaims;
+    if (typeof claims.sub !== "string" || typeof claims.sid !== "string" || typeof claims.exp !== "number") return null;
+    if (claims.exp * 1000 < Date.now()) return null;
+    return claims;
+  } catch {
+    return null;
+  }
 }
 
 export async function hmacHex(secret: string, body: string): Promise<string> {

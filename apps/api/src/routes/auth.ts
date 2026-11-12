@@ -3,7 +3,7 @@ import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { verifySigned, type GoogleSignup } from "./account.js";
 import { badRequest, conflict, forbidden, json, readJson, unauthorized, v, type Router } from "../http.js";
-import { hashPassword, verifyPassword, randomToken, sha256Hex, signJwt, encryptSecret, decryptSecret } from "../crypto.js";
+import { hashPassword, verifyPassword, randomToken, sha256Hex, signJwt, encryptSecret, decryptSecret, timingSafeEqual } from "../crypto.js";
 import { newTotpSecret, verifyTotp } from "../totp.js";
 import { auditStmt, requireAuth, type Ctx } from "../context.js";
 import { checkLoginPlace, slugIfFree } from "./business-link.js";
@@ -225,9 +225,14 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       const code = v.str(b, "totpCode", { optional: true });
       if (!code) return json({ error: { code: "totp_required", message: "enter the 6-digit code from your authenticator app" } }, 401);
       const [ct, iv] = user.totp_secret_enc.split(":");
-      if (!(await verifyTotp(await decryptSecret(ct, iv, ctx.env.CREDENTIALS_KEY), code))) throw unauthorized("authenticator code is incorrect");
+      if (!(await verifyTotp(await decryptSecret(ct, iv, ctx.env.CREDENTIALS_KEY), code))) {
+        const fails = user.failed_logins + 1;
+        await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
+        throw unauthorized("authenticator code is incorrect");
+      }
     } else if (!user.tenant_id) {
       // Provider staff must have 2FA. They may sign in only to set it up.
+      await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", user.id).run();
       const tokens = await issueSession(ctx, user.id, null);
       return json({ ...tokens, mustEnroll2fa: true });
     }
@@ -250,15 +255,34 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       sid,
     );
     if (!s || s.revoked_at || Date.parse(s.expires_at) < Date.now()) throw unauthorized("session has ended");
-    if ((await sha256Hex(secret ?? "")) !== s.refresh_hash) {
+    if (!timingSafeEqual(await sha256Hex(secret ?? ""), s.refresh_hash)) {
       await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), sid).run();
       throw unauthorized("refresh token was already used; please sign in again");
+    }
+    const u = await first<{ status: string }>(ctx.db, "SELECT status FROM users WHERE id = ?", s.user_id);
+    if (!u || u.status !== "active") {
+      await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), sid).run();
+      throw unauthorized("account is disabled");
     }
     await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), sid).run();
     return json(await issueSession(ctx, s.user_id, s.tenant_id, s.device_id ?? undefined));
   });
 
-  r.post("/api/v1/auth/logout", async (_req, ctx) => {
+  r.post("/api/v1/auth/logout", async (req, ctx) => {
+    if (ctx.auth) {
+      await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), ctx.auth.sessionId).run();
+      return json({ ok: true });
+    }
+    const b = await readJson(req);
+    const rt = v.str(b, "refreshToken", { optional: true, max: 200 });
+    if (rt) {
+      const [sid, secret] = rt.split(".");
+      const s = sid ? await first<{ refresh_hash: string }>(ctx.db, "SELECT refresh_hash FROM sessions WHERE id = ? AND revoked_at IS NULL", sid) : null;
+      if (s && secret && timingSafeEqual(await sha256Hex(secret), s.refresh_hash)) {
+        await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), sid).run();
+      }
+      return json({ ok: true });
+    }
     const a = requireAuth(ctx);
     await stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE id = ?", nowIso(), a.sessionId).run();
     return json({ ok: true });
