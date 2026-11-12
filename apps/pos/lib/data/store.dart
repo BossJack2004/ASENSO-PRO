@@ -128,6 +128,12 @@ class LocalStore {
   /// Closes a hotel stay on the server after its folio sale syncs.
   Future<void> queueStayCheckout(String stayId, String saleId) => _enqueue(db, 'stay_checkout', stayId, {'saleId': saleId}, key: 'stay_checkout:$stayId');
 
+  /// Starts or extends a membership after its sale, offline-safe.
+  Future<void> queueMembershipActivate(String id, String saleId) => _enqueue(db, 'membership_activate', id, {'saleId': saleId}, key: 'membership_activate:$id:$saleId');
+
+  /// A member checked in while offline; the pass was checked against the saved list.
+  Future<void> queueMembershipCheckin(String id, String branchId) => _enqueue(db, 'membership_checkin', id, {'branchId': branchId}, key: 'checkin:$id:${DateTime.now().toUtc().toIso8601String().substring(0, 10)}');
+
   /// Marks a job order claimed after its pick-up sale, offline-safe.
   Future<void> queueJobClaim(String jobId, String saleId) => _enqueue(db, 'job_order_claim', jobId, {'saleId': saleId}, key: 'job_claim:$jobId');
 

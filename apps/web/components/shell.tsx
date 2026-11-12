@@ -29,6 +29,8 @@ const BUSINESS_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/tables", label: "Tables", any: ["tables.serve"], module: ["tables"] },
       { href: "/kitchen", label: "Kitchen screen", any: ["kitchen.view"], module: ["kitchen_tickets", "order_queue", "tables"] },
       { href: "/job-orders", label: "Job orders", any: ["pos.sell"], module: ["job_orders"] },
+      { href: "/members", label: "Members", any: ["pos.sell"], module: ["memberships"] },
+      { href: "/deposits", label: "Container deposits", any: ["pos.sell"], module: ["container_deposits"] },
       { href: "/scan", label: "Scan a code", any: ["pos.sell"] },
       { href: "/appointments", label: "Appointments", any: ["appointments.manage"], module: ["appointments"] },
       { href: "/rooms", label: "Rooms", any: ["stays.manage"], module: ["rooms"] },

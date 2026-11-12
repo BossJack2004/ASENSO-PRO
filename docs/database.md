@@ -191,3 +191,10 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 |---|---|
 | New table `job_orders` | Job number, Asenso Code, customer, items, total, deposit paid and used, status, ready-by, claim sale |
 | New table `job_order_events` | Each status change with who and when |
+
+## Migration 0020
+
+| Change | Purpose |
+|---|---|
+| New tables `container_types`, `container_deposits`, `container_returns` | Gallon and tank deposits, slips with Asenso Codes, partial returns and refunds |
+| New tables `membership_plans`, `memberships`, `membership_periods`, `membership_checkins` | Plans with their product, passes with codes, each paid period, and visits |

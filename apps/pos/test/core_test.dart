@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:precodes_pos/core/cart.dart';
 import 'package:precodes_pos/core/codes.dart';
+import 'package:precodes_pos/core/members.dart';
 import 'package:precodes_pos/core/money.dart';
 import 'package:precodes_pos/core/rules.dart';
 
@@ -12,6 +13,14 @@ import 'package:precodes_pos/core/rules.dart';
 Discount? _disc(Map<String, dynamic>? j) => j == null ? null : j['kind'] == 'percent' ? PercentDiscount(j['bps'] as int) : FixedDiscount(j['amount'] as int);
 
 void main() {
+  test('membership state matches packages/core/src/members.ts', () {
+    final m = {'status': 'active', 'starts_on': '2026-11-12', 'ends_on': '2026-12-11', 'visits_left': null};
+    expect(membershipState(m, '2026-11-12').daysLeft, 30);
+    expect(membershipState(m, '2026-12-11').label, 'Last day today');
+    expect(membershipState(m, '2026-12-12').state, 'expired');
+    expect(membershipState({...m, 'visits_left': 0}, '2026-11-20').canCheckIn, false);
+  });
+
   test('Asenso Codes match packages/core/src/codes.ts', () {
     final c = parseCode(' https://asensopro.com/t/ap-jo-000123-k7f2q9xm ')!;
     expect(c.code, 'AP-JO-000123-K7F2Q9XM');

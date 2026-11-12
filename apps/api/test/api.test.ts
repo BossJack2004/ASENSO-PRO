@@ -688,3 +688,68 @@ test("job orders: claim stub code, scan, status, ready message, deposit at pick-
   assert.deepEqual(after.data.events.map((e: any) => e.status), ["received", "in_progress", "ready", "claimed"]);
   assert.equal((await call("POST", `/api/v1/job-orders/${id}/status`, { status: "ready" }, T)).status, 409, "claimed is final");
 });
+
+test("container deposits: slip with code, holders, partial return refund, scan", async () => {
+  const feats = await call("GET", "/api/v1/business/features", undefined, T);
+  const on = feats.data.items.filter((i: any) => i.on).map((i: any) => i.id);
+  assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "container_deposits", "memberships"] }, T)).status, 200);
+  const t = await call("POST", "/api/v1/container-types", { name: "5-gal round", depositAmount: 25000 }, T);
+  assert.equal(t.status, 201, JSON.stringify(t.data));
+  const dp = await call("POST", "/api/v1/container-deposits", { branchId: biz.branchId, typeId: t.data.id, quantity: 3, customerName: "Aling Nena", method: "cash" }, T);
+  assert.equal(dp.status, 201, JSON.stringify(dp.data));
+  assert.equal(dp.data.paid, 75000);
+  assert.match(dp.data.code, /^AP-DP-/);
+  const scan = await call("GET", `/api/v1/codes/${dp.data.code}`, undefined, T);
+  assert.equal(scan.data.kind, "deposit");
+  assert.equal((await call("POST", `/api/v1/container-deposits/${dp.data.id}/return`, { quantity: 4, method: "cash" }, T)).status, 409);
+  const ret = await call("POST", `/api/v1/container-deposits/${dp.data.id}/return`, { quantity: 1, deduction: 5000, method: "cash", note: "cracked" }, T);
+  assert.equal(ret.data.refund, 20000);
+  assert.equal(ret.data.stillOut, 2);
+  const list = await call("GET", "/api/v1/container-deposits", undefined, T);
+  assert.equal(list.data.totals.containers, 2);
+  assert.equal(list.data.totals.held, 50000);
+  assert.equal(list.data.holders[0].holding, 2);
+  assert.equal((await call("GET", "/api/v1/container-types", undefined, T)).data[0].out_count, 2);
+});
+
+test("memberships: plan with product, pending until sold, activate once, check-in, renew early, scan, public pass", async () => {
+  const plan = await call("POST", "/api/v1/membership-plans", { name: "Monthly pass", days: 30, price: 120000 }, T);
+  assert.equal(plan.status, 201, JSON.stringify(plan.data));
+  const m = await call("POST", "/api/v1/memberships", { branchId: biz.branchId, planId: plan.data.id, memberName: "Carlo Reyes", contactNumber: "0917 111 2222" }, T);
+  assert.equal(m.status, 201, JSON.stringify(m.data));
+  assert.equal(m.data.state, "pending_payment");
+  const id = m.data.id;
+  assert.equal((await call("POST", `/api/v1/memberships/${id}/checkin`, {}, T)).status, 409, "not paid yet");
+  const sell = async () => {
+    const doc = nextDoc();
+    const s = await call("POST", "/api/v1/sales", { idempotencyKey: `mb-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: plan.data.productId, unitPrice: 120000, quantity: 1 }], clientTotal: 120000, payments: [{ method: "cash", amount: 120000 }] }, T);
+    assert.equal(s.status, 201, JSON.stringify(s.data));
+    return s.data.saleId ?? s.data.id;
+  };
+  const sale1 = await sell();
+  const act = await call("POST", `/api/v1/memberships/${id}/activate`, { saleId: sale1 }, T);
+  assert.equal(act.data.state, "active");
+  assert.equal(act.data.days_left, 30);
+  const again = await call("POST", `/api/v1/memberships/${id}/activate`, { saleId: sale1 }, T);
+  assert.equal(again.data.ends_on, act.data.ends_on, "same sale never adds days twice");
+  const scan = await call("GET", `/api/v1/codes/${m.data.code}`, undefined, T);
+  assert.equal(scan.data.kind, "membership");
+  assert.equal(scan.data.record.can_check_in, true);
+  assert.equal((await call("POST", `/api/v1/memberships/${id}/checkin`, { branchId: biz.branchId }, T)).status, 200);
+  assert.equal((await call("POST", `/api/v1/memberships/${id}/checkin`, {}, T)).data.error.code, "already_checked_in");
+  // Renew early: the new 30 days start after the current end.
+  await call("POST", `/api/v1/memberships/${id}/renew`, {}, T);
+  const r2 = await call("POST", `/api/v1/memberships/${id}/activate`, { saleId: await sell() }, T);
+  assert.equal(r2.data.days_left, 60);
+  const one = await call("GET", `/api/v1/memberships/${id}`, undefined, T);
+  assert.equal(one.data.periods.length, 2);
+  assert.equal(one.data.checkins.length, 1);
+  const list = await call("GET", "/api/v1/memberships?filter=active", undefined, T);
+  assert.equal(list.data.counts.active, 1);
+  assert.equal(list.data.counts.checkinsToday, 1);
+  assert.equal((await call("GET", "/api/v1/memberships/offline-list", undefined, T)).data.length, 1);
+  const pub = await call("GET", `/api/v1/public/track/${m.data.code}`);
+  assert.equal(pub.data.firstName, "Carlo");
+  assert.equal(pub.data.state, "active");
+  assert.equal(pub.data.contact_number, undefined);
+});

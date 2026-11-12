@@ -54,8 +54,8 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 |---|---|---|
 | Sari-sari, grocery, minimart | Barcodes, palista, low stock, suppliers, purchase orders | Load and e-wallet cash-in tracking |
 | Hardware, construction supply | Meter, foot and cu.m by decimal, palista, suppliers | Quotations, delivery receipts with signature |
-| LPG dealer (new) | Delivery channel, palista | Tank deposits and empty-tank swap count |
-| Water refilling | Delivery, palista | Container (gallon) deposits and returns |
+| LPG dealer (new) | Delivery channel, palista, tank deposit slips with QR, refunds | — |
+| Water refilling | Delivery, palista, gallon deposit slips with QR, who holds how many, refunds | — |
 | Ukay-ukay (new) | Bale as stock in, piece prices, quick price edits | Bale cost split across pieces |
 | Pharmacy | Batches and expiry, Rx flag, SC/PWD | FDA drug list import |
 | Other stores | Standard store set | — |
@@ -74,7 +74,7 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 |---|---|---|
 | Salon, barbershop, spa | Appointments, staff per line, commissions in payroll | — |
 | Laundry, repair, printing | Job orders with QR claim stubs, ready messages, deposits, public status link, palista | — |
-| Gym (new) | Monthly passes as products, palista | Memberships with expiry and check-in |
+| Gym (new) | Memberships with QR pass, check-in (offline too), renewals, reminders, palista | — |
 | Clinic | Appointments | Patient records |
 
 ### Lodging and others
@@ -86,9 +86,9 @@ Legend: **Covered** is built and tested. **Gap** is not built yet.
 ## Gaps in order of value
 
 1. ~~Job orders and claim stubs~~ (done in 0.26.0, see [job-orders-and-codes.md](job-orders-and-codes.md)).
-2. Container and tank deposits (water refilling, LPG).
+2. ~~Container and tank deposits~~ (done in 0.27.0, see [deposits-and-memberships.md](deposits-and-memberships.md)).
 3. Quotations that turn into a sale (hardware, catering, printing).
-4. Memberships with expiry and check-in (gym).
+4. ~~Memberships with expiry and check-in~~ (done in 0.27.0).
 5. Booking deposits (catering, resort).
 6. Digital scale link over Bluetooth or USB for market stalls.
 7. Palista screens on the tablet (balance and payments are web-only today; utang sales already work on the tablet, offline).

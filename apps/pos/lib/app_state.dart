@@ -33,6 +33,9 @@ class AppState extends ChangeNotifier {
   /// Set while releasing a job order: its id, number and unused deposit.
   ({String id, String number, int deposit})? jobOrder;
 
+  /// Set while selling a new membership or renewal; the pass starts once the sale syncs.
+  String? membershipId;
+
   /// Set while serving a table: the table row and its held order id.
   Map<String, Object?>? table;
   String? tableOrderId;
@@ -145,6 +148,7 @@ class AppState extends ChangeNotifier {
     stayId = null;
     appointmentId = null;
     jobOrder = null;
+    membershipId = null;
     tableOrderId = null;
     guests = null;
     splitLines = null;
@@ -195,7 +199,7 @@ class AppState extends ChangeNotifier {
 
   Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
     final paying = payingItems;
-    final stay = stayId, appointment = appointmentId, job = jobOrder;
+    final stay = stayId, appointment = appointmentId, job = jobOrder, member = membershipId;
     final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': 'job_order', 'id': job.id});
     final left = cart.where((c) => !paying.contains(c)).toList();
     if (table != null && tableOrderId != null) {
@@ -220,6 +224,7 @@ class AppState extends ChangeNotifier {
     if (left.isEmpty && stay != null) await store.queueStayCheckout(stay, r.saleId);
     if (left.isEmpty && appointment != null) await store.queueAppointmentStatus(appointment, 'done');
     if (left.isEmpty && job != null) await store.queueJobClaim(job.id, r.saleId);
+    if (left.isEmpty && member != null) await store.queueMembershipActivate(member, r.saleId);
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
     sync.run();
@@ -245,6 +250,13 @@ class AppState extends ChangeNotifier {
       cart.add(CartItem(lineId: '${++_line}', product: p, quantity: (l['quantity'] as num).toDouble()));
     }
     notifyListeners();
+  }
+
+  /// Sells a membership plan's pass. Paying it starts or extends the pass.
+  void startMembership(String id, Product pass) {
+    clearCart();
+    membershipId = id;
+    add(pass);
   }
 
   /// Loads a hotel folio (room nights and charges) into the cart at the

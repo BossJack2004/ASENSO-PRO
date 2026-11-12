@@ -13,6 +13,8 @@ import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/scan_sheet.dart';
 import 'cloud_screens.dart';
+import 'deposits_screen.dart' show showDepositSheet;
+import 'members_screen.dart' show showMemberSheet, checkInByCode;
 
 /// Job orders for laundry, repair, printing and tailoring. The customer
 /// leaves an item and gets a claim stub with a QR; the job is marked ready;
@@ -65,6 +67,7 @@ Slip jobSlip(Map<String, dynamic> j) {
 /// by the Sell search box when a scanner types a code there.
 Future<void> openAsensoCode(BuildContext context, ParsedCode c, {VoidCallback? goToSell}) async {
   final app = context.read<AppState>();
+  if (c.kind == 'membership') return checkInByCode(context, c, goToSell: goToSell);
   if (!await app.sync.connected) {
     if (context.mounted) toast(context, '${c.number}: connect to AsensoPro cloud to open this code.', error: true);
     return;
@@ -74,6 +77,10 @@ Future<void> openAsensoCode(BuildContext context, ParsedCode c, {VoidCallback? g
     if (!context.mounted) return;
     if (r['kind'] == 'job_order') {
       await showJobSheet(context, r['id'] as String, goToSell: goToSell);
+    } else if (r['kind'] == 'membership') {
+      await showMemberSheet(context, r['id'] as String, goToSell: goToSell, autoCheckIn: true);
+    } else if (r['kind'] == 'deposit') {
+      await showDepositSheet(context, r['id'] as String);
     } else {
       toast(context, '${r['title']}: this kind of code opens in the next update.');
     }

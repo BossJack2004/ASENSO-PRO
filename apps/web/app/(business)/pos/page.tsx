@@ -39,6 +39,8 @@ function WebPos() {
   const appointmentId = params.get("appointment");
   // Job order pick-up (?job=): its lines, and the deposit already paid at drop-off.
   const jobId = params.get("job");
+  // New member or renewal (?membership=): the plan's pass, activated after the sale.
+  const membershipId = params.get("membership");
   const [job, setJob] = useState<{ id: string; number: string; deposit: number } | null>(null);
   const [heldId, setHeldId] = useState<string | null>(params.get("held"));
   const biz = useApi("/businesses/me");
@@ -103,13 +105,18 @@ function WebPos() {
         if (j.customer_id) setCustomerId(j.customer_id);
         setJob({ id: j.id, number: j.number, deposit: Math.max(0, j.deposit_paid - j.deposit_applied) });
         setCart(await Promise.all(j.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt } }; })));
+      } else if (membershipId) {
+        const m = await api(`/memberships/${membershipId}`);
+        const p = await productInfo(m.product_id);
+        if (m.customer_id) setCustomerId(m.customer_id);
+        setCart([{ product: { ...p, name: `${m.plan_name} · ${m.member_name}` }, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt } }]);
       } else if (appointmentId) {
         const ap = await api(`/appointments/${appointmentId}`);
         const p = await productInfo(ap.service_id);
         setCart([{ product: p, line: { lineId: String(++lineSeq.current), productId: p.id, name: p.name, unitPrice: p.selling_price, quantity: 1, vatExempt: !!p.vat_exempt, staffId: ap.staff_id ?? undefined } }]);
       }
     })().catch((e) => toast((e as Error).message, true));
-  }, [branchId, heldId, stayId, appointmentId, jobId, toast]);
+  }, [branchId, heldId, stayId, appointmentId, jobId, membershipId, toast]);
 
   const registerBrowser = async () => {
     try {
@@ -247,6 +254,7 @@ function WebPos() {
       if (stayId) await api(`/stays/${stayId}/checkout`, { body: { saleId: r.saleId } });
       if (appointmentId) await api(`/appointments/${appointmentId}`, { method: "PATCH", body: { status: "done", saleId: r.saleId } });
       if (job) { await api(`/job-orders/${job.id}/claim`, { body: { saleId: r.saleId } }); setJob(null); }
+      if (membershipId) { const m = await api(`/memberships/${membershipId}/activate`, { body: { saleId: r.saleId } }); toast(`${m.member_name}: ${m.state_label}`); }
       if (heldId && left.length === 0) await api(`/pos/held-orders/${heldId}/resume`, { method: "POST", body: {} });
       if (heldId && left.length > 0) await saveToTable(left);
       setDone(r);
@@ -274,7 +282,7 @@ function WebPos() {
       </div>
     );
 
-  const title = job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
+  const title = membershipId ? "Membership payment" : job ? `Pick-up ${job.number}` : tableRow ? `Table ${tableRow.label}` : stayId ? "Hotel check-out" : appointmentId ? "Appointment check-out" : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_420px]">

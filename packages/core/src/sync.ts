@@ -31,6 +31,8 @@ export type EntityKind =
   | "stay_checkout"
   | "appointment_status"
   | "job_order_claim"
+  | "membership_activate"
+  | "membership_checkin"
   | "attendance_punch";
 
 export const APPEND_ONLY: ReadonlySet<EntityKind> = new Set([

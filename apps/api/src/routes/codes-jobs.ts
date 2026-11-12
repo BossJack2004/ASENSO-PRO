@@ -15,6 +15,7 @@ import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { HttpError, badRequest, json, notFound, readJson, v, type Router } from "../http.js";
 import { assertBranch, auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.js";
 import { requireModule } from "../modules-gate.js";
+import { loadDeposit, loadMembership, memberView } from "./deposits-members.js";
 
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -64,13 +65,30 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
       if (!j) throw new HttpError(404, "code_not_found", "This code is not from this business, or it was mistyped.");
       return json({ kind: c.kind, id: j.id, number: j.number, status: j.status, title: `${j.number} · ${j.customer_name}`, record: shape(j) });
     }
-    // Deposits, memberships, quotations and bookings come in the next updates.
+    if (c.kind === "deposit") {
+      const d = await loadDeposit(ctx, a.tenantId, "d.code = ?", c.code);
+      if (d) return json({ kind: c.kind, id: d.id, number: d.number, status: d.status, title: `${d.number} · ${d.customer_name} · ${d.quantity - d.returned} ${d.type_name} out`, record: d });
+    }
+    if (c.kind === "membership") {
+      const m = await loadMembership(ctx, a.tenantId, "m.code = ?", c.code);
+      if (m) {
+        const view = memberView(m);
+        return json({ kind: c.kind, id: m.id, number: m.number, status: view.state, title: `${m.member_name} · ${view.state_label}`, record: view });
+      }
+    }
+    // Quotations and bookings come in the next update.
     throw new HttpError(404, "code_not_found", "This code is not from this business, or it was mistyped.");
   });
 
   // Public: a customer checks their job. Shows only what is on their stub.
   r.get("/api/v1/public/track/:code", async (_req, ctx, p) => {
     const c = parseCode(decodeURIComponent(p.code));
+    if (c?.kind === "membership") {
+      const m = await first<Record<string, any>>(ctx.db, "SELECT m.number, m.member_name, m.status, m.starts_on, m.ends_on, m.visits_left, p.name AS plan_name, b.name AS business FROM memberships m JOIN membership_plans p ON p.id = m.plan_id JOIN businesses b ON b.tenant_id = m.tenant_id WHERE m.code = ?", c.code);
+      if (!m) throw notFound("code");
+      const view = memberView(m);
+      return json({ kind: "membership", number: m.number, firstName: String(m.member_name).split(" ")[0], plan: m.plan_name, statusLabel: view.state_label, state: view.state, endsOn: m.ends_on, visitsLeft: m.visits_left, business: m.business });
+    }
     if (!c || c.kind !== "job_order") throw notFound("code");
     const j = await first<Record<string, any>>(
       ctx.db,
@@ -78,7 +96,7 @@ export function registerCodesAndJobs(r: Router<Ctx>): void {
       c.code,
     );
     if (!j) throw notFound("code");
-    return json({ number: j.number, status: j.status, statusLabel: JOB_STATUS_LABEL[j.status as JobStatus], description: j.description, promisedAt: j.promised_at, readyAt: j.ready_at, claimedAt: j.claimed_at, balance: jobBalance(j.total, j.deposit_paid), business: j.business, branch: j.branch, branchAddress: j.branch_address });
+    return json({ kind: "job_order", number: j.number, status: j.status, statusLabel: JOB_STATUS_LABEL[j.status as JobStatus], description: j.description, promisedAt: j.promised_at, readyAt: j.ready_at, claimedAt: j.claimed_at, balance: jobBalance(j.total, j.deposit_paid), business: j.business, branch: j.branch, branchAddress: j.branch_address });
   });
 
   // Job orders -------------------------------------------------------------------

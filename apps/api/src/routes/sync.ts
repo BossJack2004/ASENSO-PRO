@@ -6,7 +6,7 @@ import { requireTenant, type Ctx } from "../context.js";
 
 export type Dispatch = (req: Request, ctx: Ctx) => Promise<Response>;
 
-const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options", "table", "kitchen_ticket", "kitchen_ticket_status", "stay_checkout", "appointment_status", "attendance_punch", "job_order_claim"];
+const ENTITIES: EntityKind[] = ["category", "sale", "refund", "void", "shift", "cash_movement", "inventory_movement", "expense", "customer", "product", "product_options", "table", "kitchen_ticket", "kitchen_ticket_status", "stay_checkout", "appointment_status", "attendance_punch", "job_order_claim", "membership_activate", "membership_checkin"];
 
 /** Which API call replays each offline operation. All validation lives in those routes. */
 function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string, unknown>): { method: string; path: string; body: unknown } {
@@ -45,6 +45,11 @@ function route(entity: EntityKind, op: Record<string, unknown>, p: Record<string
       return { method: "POST", path: "/api/v1/attendance/punch", body: { ...p, id: op.entityId } };
     case "job_order_claim":
       return { method: "POST", path: `/api/v1/job-orders/${op.entityId}/claim`, body: { saleId: p.saleId } };
+    case "membership_activate":
+      return { method: "POST", path: `/api/v1/memberships/${op.entityId}/activate`, body: { saleId: p.saleId } };
+    // A check-in made offline was already allowed by the tablet's copy of the pass list.
+    case "membership_checkin":
+      return { method: "POST", path: `/api/v1/memberships/${op.entityId}/checkin`, body: { again: true, branchId: p.branchId } };
     case "appointment_status":
       return { method: "PATCH", path: `/api/v1/appointments/${op.entityId}`, body: { status: p.status } };
     case "product_options":

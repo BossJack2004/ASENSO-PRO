@@ -9,6 +9,8 @@ import { Button, Card, ErrorText, Input, PageHeader } from "@/components/ui";
 /** Where each kind of scanned code opens. */
 const OPEN: Record<string, (id: string) => string> = {
   job_order: (id) => `/job-orders?open=${id}`,
+  deposit: (id) => `/deposits?open=${id}`,
+  membership: (id) => `/members?open=${id}`,
 };
 
 /**

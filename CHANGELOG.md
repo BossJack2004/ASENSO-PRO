@@ -2,6 +2,14 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.27.0 - 2026-11-12
+
+### Added
+- Container deposits for water refilling and LPG, on web and app: container types, deposit slips with QR, who holds how many, partial returns with damage deductions, cash-in and cash-out in the shift.
+- Memberships for gyms and studios, on web and app: plans (each with its own product), new members paid at the POS, QR passes (print, PDF, phone link), check-in by scan with offline check-in from a saved list, renewals that keep paid days, visit-limited plans, reminders.
+- Scan now opens deposit slips and member passes too; the public page `/t/<code>` shows a member's pass.
+- Migration 0020. `docs/guides/deposits-and-memberships.md`. Tests: core 46, API 73.
+
 ## 0.26.0 - 2026-11-12
 
 ### Added
