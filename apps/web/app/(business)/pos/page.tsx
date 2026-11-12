@@ -1,6 +1,6 @@
 "use client";
 
-import { applyPayments, computeCart, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
+import { applyPayments, computeCart, isMeasured, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
@@ -26,7 +26,11 @@ interface Item {
  */
 function WebPos() {
   const { branchId, prompt } = useBranchRequired();
-  const { can } = useMe();
+  const { can, modules } = useMe();
+  // Palista: who the utang goes to.
+  const [customerId, setCustomerId] = useState<string>("");
+  const [custs, setCusts] = useState<any[] | null>(null);
+  const [newSuki, setNewSuki] = useState("");
   const toast = useToast();
   const router = useRouter();
   const params = useSearchParams();
@@ -125,8 +129,19 @@ function WebPos() {
     attemptKey.current = null;
   };
 
+  // Sold by kilo, liter or meter: ask for the weight or the peso amount first.
+  const [weigh, setWeigh] = useState<{ p: any; lineId?: string; by: "qty" | "amount"; value: string } | null>(null);
+  const weighQty = weigh ? (weigh.by === "qty" ? Number(weigh.value) || 0 : quantityForAmount(toCentavos(weigh.value), weigh.p.selling_price)) : 0;
+  const confirmWeigh = () => {
+    if (!weigh || weighQty <= 0) return;
+    if (weigh.lineId) setQty(weigh.lineId, weighQty);
+    else setCart((c) => [...c, { product: weigh.p, line: { lineId: String(++lineSeq.current), productId: weigh.p.id, name: weigh.p.name, unitPrice: weigh.p.selling_price, quantity: weighQty, vatExempt: !!weigh.p.vat_exempt } }]);
+    setWeigh(null);
+    changed();
+  };
   const add = async (p: any) => {
     if (p.option_count > 0) return setPicking(await api(`/products/${p.id}`));
+    if (isMeasured(p.unit)) return setWeigh({ p, by: "qty", value: "" });
     setCart((c) => {
       const i = c.findIndex((x) => x.product.id === p.id && !x.line.modifiers && !x.line.variantId && !x.product.is_service);
       if (i >= 0) return c.map((x, j) => (j === i ? { ...x, line: { ...x.line, quantity: x.line.quantity + 1 } } : x));
@@ -187,6 +202,7 @@ function WebPos() {
     if (!v) return setError("Enter an amount");
     if (REFERENCE_REQUIRED.has(pm) && !ref.trim()) return setError(`${label(pm)} needs the reference number`);
     if (pm !== "cash" && v > remaining) return setError("Non-cash payment cannot be more than the balance");
+    if (pm === "credit" && !customerId) return setError("Pick the suki this utang goes to");
     setPayments([...payments, { method: pm, amount: v, reference: ref.trim() || undefined }]);
     setRef("");
     setAmt("");
@@ -213,6 +229,7 @@ function WebPos() {
           scPwd: sc ? [sc] : undefined,
           clientTotal: totals.total,
           payments,
+          customerId: customerId || undefined,
           rxReference: rx.trim() || undefined,
         },
       });
@@ -279,11 +296,15 @@ function WebPos() {
               {split && <input type="checkbox" checked={split.has(c.line.lineId)} onChange={(e) => { const n = new Set(split); e.target.checked ? n.add(c.line.lineId) : n.delete(c.line.lineId); setSplit(n); changed(); }} aria-label={`Pay ${c.product.name} now`} />}
               <div className="flex-1">{c.product.name}{(c.sent ?? 0) > 0 && <span className="ml-1 text-xs text-emerald-700">· {c.sent} in kitchen</span>}<div className="text-xs text-stone-500">{peso(c.line.unitPrice + (c.line.modifierTotal ?? 0))}</div></div>
               {!stayId && (
+                isMeasured((c.product as any).unit) ? (
+                  <button onClick={() => setWeigh({ p: c.product, lineId: c.line.lineId, by: "qty", value: String(c.line.quantity) })} className="rounded-full border border-stone-300 px-3 py-1.5 text-sm tabular-nums">{c.line.quantity} {(c.product as any).unit}</button>
+                ) : (
                 <div className="flex items-center gap-2">
                   <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">−</button>
                   <span className="w-6 text-center">{c.line.quantity}</span>
                   <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">+</button>
                 </div>
+                )
               )}
               <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
             </div>
@@ -317,6 +338,25 @@ function WebPos() {
 
       {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
 
+      <Modal open={!!weigh} title={weigh ? `${weigh.p.name} · ${peso(weigh.p.selling_price)}/${weigh.p.unit}` : ""} onClose={() => setWeigh(null)} footer={<Button disabled={weighQty <= 0} onClick={confirmWeigh}>{weigh?.lineId ? "Update" : "Add to order"}</Button>}>
+        {weigh && (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Button variant={weigh.by === "qty" ? "primary" : "secondary"} onClick={() => setWeigh({ ...weigh, by: "qty", value: "" })}>By {weigh.p.unit}</Button>
+              <Button variant={weigh.by === "amount" ? "primary" : "secondary"} onClick={() => setWeigh({ ...weigh, by: "amount", value: "" })}>By peso amount</Button>
+            </div>
+            <Field label={weigh.by === "qty" ? "Weight from the scale" : "How much will they buy? (₱)"}>
+              <Input autoFocus inputMode="decimal" value={weigh.value} onChange={(e) => setWeigh({ ...weigh, value: e.target.value })} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              {(weigh.by === "qty" ? (weigh.p.unit === "kg" ? ["0.25", "0.5", "1", "2"] : ["1", "2", "3", "5"]) : ["20", "50", "100", "200"]).map((v) => (
+                <button key={v} onClick={() => setWeigh({ ...weigh, value: v })} className="rounded-full border border-stone-300 px-3 py-1 text-sm">{weigh.by === "amount" ? `₱${v}` : `${v} ${weigh.p.unit}`}</button>
+              ))}
+            </div>
+            {weighQty > 0 && <p className="text-center tabular-nums">{weighQty} {weigh.p.unit} = {peso(Math.round(weighQty * weigh.p.selling_price))}</p>}
+          </div>
+        )}
+      </Modal>
       <Modal open={!!scForm} title="Senior Citizen / PWD" onClose={() => setScForm(null)} footer={<Button disabled={!scForm?.idNumber} onClick={() => { setSc({ type: scForm!.type, idNumber: scForm!.idNumber, name: scForm!.name, share: 1 / scForm!.party }); setScForm(null); changed(); }}>Apply</Button>}>
         {scForm && (
           <>
@@ -331,10 +371,20 @@ function WebPos() {
       <Modal open={payOpen} title={`Charge ${totals ? peso(totals.total) : ""}`} onClose={() => setPayOpen(false)} footer={<Button disabled={remaining > 0 || busy} onClick={charge}>{busy ? "Saving…" : "Complete sale"}</Button>}>
         {needsRx && <Field label="Prescription reference" hint="Doctor, PRC number and Rx date. Required for prescription medicine."><Input value={rx} onChange={(e) => setRx(e.target.value)} /></Field>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Select value={pm} onChange={(e) => setPm(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select>
+          <Select value={pm} onChange={(e) => { const m = e.target.value as PaymentMethod; setPm(m); if (m === "credit" && !custs) api<any[]>("/customers").then(setCusts).catch(() => setCusts([])); }}>{PAYMENT_METHODS.filter((m) => m !== "credit" || modules.includes("credit")).map((m) => <option key={m} value={m}>{m === "credit" ? "Palista (utang)" : label(m)}</option>)}</Select>
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>
         </div>
+        {pm === "credit" && (
+          <div className="space-y-2 rounded-xl bg-page p-3">
+            <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label="Suki">
+              <option value="">Pick the suki</option>
+              {(custs ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.credit_balance ? ` (owes ${peso(c.credit_balance)})` : ""}</option>)}
+            </Select>
+            <div className="flex gap-2"><Input placeholder="Or add a new suki" value={newSuki} onChange={(e) => setNewSuki(e.target.value)} /><Button variant="secondary" disabled={newSuki.trim().length < 2} onClick={async () => { const c = await api<{ id: string }>("/customers", { body: { name: newSuki.trim() } }); setCusts([...(custs ?? []), { id: c.id, name: newSuki.trim(), credit_balance: 0 }]); setCustomerId(c.id); setNewSuki(""); }}>Add</Button></div>
+            {(() => { const c = custs?.find((x) => x.id === customerId); return c?.credit_limit != null && c.credit_balance + (toCentavos(amt) ?? 0) > c.credit_limit ? <p className="text-xs font-semibold text-red-700">Over this suki&apos;s limit of {peso(c.credit_limit)}.</p> : null; })()}
+          </div>
+        )}
         {REFERENCE_REQUIRED.has(pm) && <Input placeholder={`${label(pm)} reference number`} value={ref} onChange={(e) => setRef(e.target.value)} />}
         <ul className="text-sm">{payments.map((p, i) => <li key={i} className="flex justify-between"><span>{label(p.method)} {p.reference && `· ${p.reference}`}</span><span>{peso(p.amount)} <button onClick={() => setPayments(payments.filter((_, j) => j !== i))} aria-label="Remove">✕</button></span></li>)}</ul>
         <div className="flex justify-between text-sm"><span>Balance</span><b>{peso(remaining)}</b></div>

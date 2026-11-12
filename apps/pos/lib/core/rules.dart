@@ -5,7 +5,8 @@ import 'dart:math';
 
 // Payments -----------------------------------------------------------------
 
-const paymentMethods = ['cash', 'gcash', 'maya', 'debit_card', 'credit_card', 'bank_transfer', 'other'];
+// 'credit' is utang on the palista; the sale needs a customer.
+const paymentMethods = ['cash', 'gcash', 'maya', 'debit_card', 'credit_card', 'bank_transfer', 'credit', 'other'];
 const referenceRequired = {'gcash', 'maya', 'bank_transfer'};
 
 const paymentLabels = {
@@ -15,6 +16,7 @@ const paymentLabels = {
   'debit_card': 'Debit card',
   'credit_card': 'Credit card',
   'bank_transfer': 'Bank transfer',
+  'credit': 'Palista (utang)',
   'other': 'Other',
 };
 

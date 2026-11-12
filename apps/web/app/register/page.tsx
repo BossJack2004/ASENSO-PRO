@@ -9,11 +9,12 @@ import { AuthFrame, GoogleButton, OrDivider } from "@/components/auth-frame";
 import { Button, ErrorText, Field, Input, Select } from "@/components/ui";
 
 const ICONS: Record<string, string> = {
+  wet_market_meat: "🥩", wet_market_fish: "🐟", wet_market_produce: "🥬", rice_dealer: "🍚", eggs_poultry: "🥚", market_dry_goods: "🧂", lpg_dealer: "🔥", ukay_ukay: "👕", catering: "🍱", gym: "🏋️",
   grocery: "🛒", retail: "🛍️", construction_supply: "🧱", auto_parts: "🔧", electronics: "📱", agrivet: "🌾", school_supplies: "✏️", water_refilling: "💧",
   cafe: "☕", restaurant: "🍽️", carinderia: "🍲", fast_food: "🍔", food_kiosk: "🧋", bakery: "🥐", bar: "🍻",
   salon: "✂️", spa: "💆", laundry: "🧺", repair_shop: "🛠️", pharmacy: "💊", clinic: "🩺", hotel: "🏨", resort: "🏝️", custom: "✨",
 };
-const GROUPS = ["Stores", "Food and drinks", "Services", "Health", "Stay", "Other"] as const;
+const GROUPS = ["Markets", "Stores", "Food and drinks", "Services", "Health", "Stay", "Other"] as const;
 const MODES = { standalone_tablet: "One tablet or phone", tablet_with_printer: "Tablet with receipt printer", desktop: "Desktop or laptop", multi_terminal: "Several counters, one branch", multi_branch: "Several branches" };
 const STEPS = ["You", "Business", "Features", "Setup", "Details", "Account"];
 const LAST = STEPS.length - 1;

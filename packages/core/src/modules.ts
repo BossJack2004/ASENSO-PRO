@@ -22,6 +22,8 @@ export const MODULES: ModuleDef[] = [
   { id: "modifiers", label: "Add-ons", description: "Extra shot, less sugar, extra rice", group: "Selling" },
   { id: "combos", label: "Combo meals", description: "Bundles sold at one price", group: "Selling" },
   { id: "bulk_pricing", label: "Wholesale pricing", description: "Lower price by quantity", group: "Selling" },
+  { id: "credit", label: "Palista (credit)", description: "Suki buy now, pay later: limits, balances, payments, reminders", group: "Selling" },
+  { id: "daily_prices", label: "Today's prices", description: "Change many prices each morning in one screen", group: "Selling" },
   { id: "split_bill", label: "Split bill", description: "Each guest pays their own items", group: "Selling" },
   { id: "tables", label: "Tables", description: "Table map, open orders per table, transfers", group: "Food service", tab: "tables" },
   { id: "kitchen_tickets", label: "Kitchen screen", description: "Send orders to the kitchen with daily numbers", group: "Food service", tab: "orders" },

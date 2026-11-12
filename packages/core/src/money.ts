@@ -49,3 +49,13 @@ export function allocate(total: Centavos, weights: number[]): Centavos[] {
   }
   return parts;
 }
+
+/** Units sold by weight or measure, where the quantity is typed or computed from an amount. */
+export const MEASURED_UNITS: ReadonlySet<string> = new Set(["kg", "g", "liter", "l", "ml", "m", "ft", "cu.m", "ganta", "cup"]);
+export const isMeasured = (unit: string | null | undefined) => !!unit && MEASURED_UNITS.has(unit.toLowerCase());
+
+/** "₱100 worth" of something at a unit price: quantity to 3 decimals, never more than the amount. */
+export function quantityForAmount(amount: number, unitPrice: number): number {
+  if (unitPrice <= 0 || amount <= 0) return 0;
+  return Math.floor((amount / unitPrice) * 1000) / 1000;
+}

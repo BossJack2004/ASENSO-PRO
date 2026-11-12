@@ -3,7 +3,7 @@
 import { MODULES, TOOL_MODULES, availableTabs, TAB_LABELS, type TabId } from "@precodes/core";
 
 const GROUPS: { title: string; ids: string[] }[] = [
-  { title: "Selling", ids: ["barcode", "variants", "modifiers", "combos", "bulk_pricing", "split_bill"] },
+  { title: "Selling", ids: ["credit", "daily_prices", "barcode", "variants", "modifiers", "combos", "bulk_pricing", "split_bill"] },
   { title: "Food and orders", ids: ["tables", "kitchen_tickets", "order_queue", "pickup_numbers", "recipes", "delivery_platforms"] },
   { title: "Bookings and stays", ids: ["appointments", "rooms"] },
   { title: "Stock", ids: ["purchasing", "transfers", "delivery", "batches", "expiry"] },

@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/option_sheet.dart';
+import '../widgets/weigh_sheet.dart';
 import 'payment_screen.dart';
 
 const channels = {'dine_in': 'Dine-in', 'takeout': 'Takeout', 'delivery': 'Delivery', 'pickup': 'Pickup'};
@@ -164,6 +165,12 @@ class _ProductTileState extends State<_ProductTile> {
     final app = context.read<AppState>();
     final product = widget.product;
     if (!product.hasOptions) {
+      // Sold by kilo, liter or meter: ask for the weight or the peso amount.
+      if (isMeasured(product.unit)) {
+        final q = await askQuantity(context, product);
+        if (q != null) app.add(product, quantity: q);
+        return;
+      }
       app.add(product);
       return;
     }
@@ -474,7 +481,10 @@ class CartPanel extends StatelessWidget {
                               ]),
                             ),
                             const SizedBox(width: 8),
-                            QtyStepper(value: qty, onMinus: () => app.setQuantity(it, it.quantity - 1), onPlus: () => app.setQuantity(it, it.quantity + 1)),
+                            if (isMeasured(it.product.unit))
+                              ActionChip(label: Text('$qty ${it.product.unit}', style: const TextStyle(fontWeight: FontWeight.w700)), onPressed: () async { final q = await askQuantity(context, it.product, current: it.quantity); if (q != null) app.setQuantity(it, q); })
+                            else
+                              QtyStepper(value: qty, onMinus: () => app.setQuantity(it, it.quantity - 1), onPlus: () => app.setQuantity(it, it.quantity + 1)),
                             SizedBox(width: 84, child: Text(formatPHP(((it.unitPrice + it.modifierTotal) * it.quantity).round()), textAlign: TextAlign.right, style: numStyle(15))),
                           ]),
                         ),

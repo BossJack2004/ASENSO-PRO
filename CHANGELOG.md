@@ -2,6 +2,16 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.25.0 - 2026-11-12
+
+### Added
+- Markets group: meat, fish, gulay and fruit stalls, rice dealer, eggs and poultry, market dry goods. Also LPG dealer, ukay-ukay, catering and gym. 34 business types in all.
+- Palista (utang): credit as a payment for a named suki on tablet and web, balances, limits, due days, payments, adjustments, reminders.
+- Today's prices: bulk price editor with a percent raise and price history.
+- Sell by weight or by peso amount on the tablet and web POS for kg, liter, meter and similar units.
+- Download data: CSV or JSON for 13 data sets, filtered by date and branch, checked by permission and plan, and audited.
+- Migration 0018. `docs/guides/business-types-and-gaps.md` lists each business type and its gaps. Tests: core 42, API 70.
+
 ## 0.24.0 - 2026-11-12
 
 ### Added
