@@ -20,6 +20,7 @@ import '../../sync/sync_service.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/printer_settings.dart';
 import '../widgets/scale_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -27,10 +28,10 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(length: 5,
+    return DefaultTabController(length: 6,
       child: Column(children: [
-        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Scale'), Tab(text: 'Backup')])),
-        const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), ScaleSettings(), _BackupTab()])),
+        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Printer'), Tab(text: 'Scale'), Tab(text: 'Backup')])),
+        const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), PrinterSettings(), ScaleSettings(), _BackupTab()])),
       ]),
     );
   }

@@ -17,6 +17,7 @@ import { auditStmt, requireAuth, type Ctx } from "../context.js";
 import { checkLoginPlace, slugIfFree } from "./business-link.js";
 import { notifyAdmin } from "../notify.js";
 import { isBootstrapDisabledInDb, logSecurityEvent } from "../security-center.js";
+import { addStarterItems } from "./catalog.js";
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 86_400_000;
@@ -202,6 +203,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       if (isUniqueViolation(e)) throw conflict("an account with this email already exists");
       throw e;
     }
+    // Optional sample items for the chosen kind of business. A failure here never blocks sign-up.
+    if (b.starterCatalog === true) await addStarterItems(ctx, tenantId).catch(() => undefined);
     const tokens = await issueSession(ctx, userId, tenantId);
     if (plan!.billing_period === "trial") {
       await sendLater(ctx, sendEmail(ctx, { to: email, toName: v.str(b, "ownerName"), tenantId, template: "welcome", data: { name: v.str(b, "ownerName").split(" ")[0], business: v.str(b, "businessName"), trialEnds: expires.slice(0, 10) } }));

@@ -39,6 +39,7 @@ type Templates = {
   admin_alert: { kind: string; message: string };
   support_reply: { name: string; subject: string; body: string; url: string };
   staff_password: { name: string; business: string; email: string; tempPassword: string; by: string; loginUrl: string };
+  daily_summary: { name: string; business: string; day: string; sales: string; count: number; average: string; voids: number; payments: { label: string; amount: string }[]; top: { name: string; qty: string; amount: string }[] };
   test: Record<string, never>;
 };
 export type TemplateName = keyof Templates;
@@ -101,6 +102,25 @@ function render<T extends TemplateName>(t: T, d: Templates[T], web: string): { s
     case "password_reset": {
       const x = d as Templates["password_reset"] & { url?: string };
       return { subject: "Reset your AsensoPro password", text: `Open this link within ${x.minutes} minutes: ${x.url}`, html: layout("Reset your password", p(`Hi ${esc(x.name)}, use the button below within ${x.minutes} minutes to choose a new password. If you did not ask for this, ignore this email; your password stays the same.`), { label: "Choose a new password", url: x.url! }) };
+    }
+    case "daily_summary": {
+      const x = d as Templates["daily_summary"];
+      const rows = (r: [string, string][]) =>
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;font-size:14px">${r
+          .map(([a, b]) => `<tr><td style="padding:4px 0;border-bottom:1px solid #eef1f6">${esc(a)}</td><td align="right" style="padding:4px 0;border-bottom:1px solid #eef1f6;font-weight:bold">${esc(b)}</td></tr>`)
+          .join("")}</table>`;
+      const body =
+        p(`Hi ${esc(x.name)}, here is ${esc(x.business)} on ${esc(x.day)}.`) +
+        `<p style="margin:0 0 4px;font-size:30px;font-weight:bold;color:#02205f">${esc(x.sales)}</p>` +
+        p(`${x.count} sale${x.count === 1 ? "" : "s"}, ${esc(x.average)} on average${x.voids ? `, ${x.voids} voided` : ""}.`) +
+        (x.payments.length ? `<p style="margin:12px 0 4px;font-weight:bold">How customers paid</p>` + rows(x.payments.map((y) => [y.label, y.amount])) : "") +
+        (x.top.length ? `<p style="margin:12px 0 4px;font-weight:bold">Best sellers</p>` + rows(x.top.map((y) => [`${y.name} x ${y.qty}`, y.amount])) : "") +
+        p(`<span style="font-size:12px;color:#6b7690">Turn this email off in Settings, Daily summary.</span>`);
+      return {
+        subject: `${x.business}: ${x.sales} on ${x.day}`,
+        text: `${x.business} on ${x.day}: ${x.sales} from ${x.count} sales. Best sellers: ${x.top.map((y) => `${y.name} x${y.qty}`).join(", ")}`,
+        html: layout(`Yesterday at ${esc(x.business)}`, body, { label: "Open your dashboard", url: `${web}/` }),
+      };
     }
     default:
       return { subject: "AsensoPro test email", text: "Brevo is connected.", html: layout("Brevo is connected", p("This test email came from the AsensoPro provider console.")) };

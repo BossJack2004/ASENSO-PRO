@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/cart.dart';
 import '../../core/money.dart';
@@ -97,12 +98,12 @@ class _PosScreenState extends State<PosScreen> {
           controller: search,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Search or scan a barcode',
+            hintText: tr('Search or scan a barcode'),
             prefixIcon: const Icon(Icons.search, color: brandNavy),
             suffixIcon: search.text.isEmpty
                 ? const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.qr_code_scanner, color: muted))
                 : IconButton(
-                    tooltip: 'Clear search',
+                    tooltip: tr('Clear search'),
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       search.clear();
@@ -282,7 +283,7 @@ class _CartButton extends StatelessWidget {
                 child: Text(_fmt(count), style: numStyle(14, color: Colors.white, weight: FontWeight.w700)),
               ),
               const SizedBox(width: 12),
-              const Expanded(child: Text('View cart', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16))),
+              Expanded(child: Text(tr('View cart'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16))),
               Text(t == null ? '' : formatPHP(t.total), style: numStyle(18, color: Colors.white, weight: FontWeight.w800)),
             ]),
           ),
@@ -304,25 +305,25 @@ class CartPanel extends StatelessWidget {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('Senior Citizen / PWD'),
+          title: Text(tr('Senior Citizen / PWD')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            SegmentedButton(segments: const [ButtonSegment(value: 'SC', label: Text('Senior')), ButtonSegment(value: 'PWD', label: Text('PWD'))], selected: {type}, onSelectionChanged: (s) => set(() => type = s.first)),
+            SegmentedButton(segments: [ButtonSegment(value: 'SC', label: Text(tr('Senior'))), const ButtonSegment(value: 'PWD', label: Text('PWD'))], selected: {type}, onSelectionChanged: (s) => set(() => type = s.first)),
             const SizedBox(height: 12),
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name on ID')),
+            TextField(controller: nameCtrl, decoration: InputDecoration(labelText: tr('Name on ID'))),
             const SizedBox(height: 12),
-            TextField(controller: idCtrl, decoration: const InputDecoration(labelText: 'ID number')),
+            TextField(controller: idCtrl, decoration: InputDecoration(labelText: tr('ID number'))),
             const SizedBox(height: 12),
             Row(children: [
-              const Expanded(child: Text('Sharing the order with (people, including them)')),
+              Expanded(child: Text(tr('Sharing the order with (people, including them)'))),
               IconButton(onPressed: partyOf > 1 ? () => set(() => partyOf--) : null, icon: const Icon(Icons.remove)),
               Text('$partyOf'),
               IconButton(onPressed: () => set(() => partyOf++), icon: const Icon(Icons.add)),
             ]),
-            const Text('For a shared order, the discount applies to their share only.', style: TextStyle(fontSize: 13)),
+            Text(tr('For a shared order, the discount applies to their share only.'), style: const TextStyle(fontSize: 13)),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, ScPwdClaim(type: type, idNumber: idCtrl.text.trim(), name: nameCtrl.text.trim(), share: 1 / partyOf)), child: const Text('Apply')),
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(c, ScPwdClaim(type: type, idNumber: idCtrl.text.trim(), name: nameCtrl.text.trim(), share: 1 / partyOf)), child: Text(tr('Apply'))),
           ],
         ),
       ),
@@ -344,13 +345,13 @@ class CartPanel extends StatelessWidget {
             TextField(controller: ctrl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: percent ? 'Percent' : 'Amount')),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, null), child: const Text('Remove')),
+            TextButton(onPressed: () => Navigator.pop(c, null), child: Text(tr('Remove'))),
             FilledButton(
               onPressed: () {
                 final v = double.tryParse(ctrl.text) ?? 0;
                 Navigator.pop(c, percent ? PercentDiscount((v * 100).round().clamp(0, 10000).toInt()) : FixedDiscount(pesosToCentavos(v)));
               },
-              child: const Text('Apply'),
+              child: Text(tr('Apply')),
             ),
           ],
         ),
@@ -361,7 +362,7 @@ class CartPanel extends StatelessWidget {
 
   Future<void> _hold(BuildContext context, AppState app) async {
     final ctrl = TextEditingController(text: 'Order ${TimeOfDay.now().format(context)}');
-    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Hold order'), content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Label (table, name)')), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hold'))]));
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text(tr('Hold order')), content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Label (table, name)')), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Hold')))]));
     if (ok == true) await app.hold(ctrl.text);
   }
 
@@ -371,7 +372,7 @@ class CartPanel extends StatelessWidget {
     await showModalBottomSheet(
       context: context,
       builder: (c) => rows.isEmpty
-          ? const Padding(padding: EdgeInsets.all(24), child: Text('No held orders'))
+          ? Padding(padding: const EdgeInsets.all(24), child: Text(tr('No held orders')))
           : ListView(children: [
               for (final r in rows)
                 ListTile(
@@ -446,10 +447,10 @@ class CartPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
           child: Row(children: [
             Expanded(child: Text(app.table != null ? 'Table ${app.table!['label']}' : 'Current order', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: brandNavy, letterSpacing: -0.3))),
-            IconButton(tooltip: 'Held orders', icon: const Icon(Icons.pending_actions, color: brandNavy), onPressed: () => _held(context, app)),
+            IconButton(tooltip: tr('Held orders'), icon: const Icon(Icons.pending_actions, color: brandNavy), onPressed: () => _held(context, app)),
             if (!empty)
               IconButton(
-                tooltip: 'Clear order',
+                tooltip: tr('Clear order'),
                 icon: const Icon(Icons.delete_sweep_outlined, color: muted),
                 onPressed: () async {
                   if (await confirm(context, 'Clear the order?', 'All items will be removed from the cart.', action: 'Clear')) app.clearCart();
@@ -534,7 +535,7 @@ class CartPanel extends StatelessWidget {
                 if (app.business!.vatRegistered) _row('VAT included', tot.vatAmount, faint: true),
                 const DashedRule(padding: EdgeInsets.symmetric(vertical: 8)),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  const Text('Total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brandNavy)),
+                  Text(tr('Total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brandNavy)),
                   TweenAnimationBuilder<double>(
                     tween: Tween(end: tot.total.toDouble()),
                     duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 260),

@@ -244,4 +244,37 @@ void main() {
     expect((await store.business())!.name, 'Test Store');
     sync.dispose();
   });
+
+  test('first-run setup adds a cashier and starter items once, without duplicates', () async {
+    final fresh = await Directory.systemTemp.createTemp('pos-setup');
+    final s2 = await LocalStore.open(overridePath: fresh.path);
+    final sync = SyncService(s2, ApiClient(s2));
+    final app = AppState(s2, sync);
+    await app.load();
+    const salon = Business(name: 'Ana Salon', address: 'QC', businessType: 'salon', industry: 'salon', vatRegistered: false);
+    await app.completeSetup(salon, 'Ana', '1234', cashierName: 'Joy', cashierPin: '5678', starterItems: true);
+    final staff = await s2.staff();
+    expect(staff.map((x) => x.role), containsAll(['owner', 'cashier']));
+    final items = await s2.products();
+    expect(items.any((p) => p.name == 'Haircut (men)' && !p.trackStock && p.isService), isTrue);
+    expect(await app.addStarterItems(), 0);
+    expect((await s2.products()).length, items.length);
+    sync.dispose();
+    await s2.close();
+    await fresh.delete(recursive: true);
+  });
+
+  test('desktop data moves once from the old start-folder location to app data', () async {
+    final root = await Directory.systemTemp.createTemp('pos-mig');
+    final oldDir = Directory('${root.path}/start/.dart_tool/sqflite_common_ffi/databases')..createSync(recursive: true);
+    File('${oldDir.path}/precodes_pos.db').writeAsStringSync('old-data');
+    final target = Directory('${root.path}/appdata')..createSync();
+    await migrateLegacyDesktopDb(target.path, ['${root.path}/start', '${root.path}/nowhere']);
+    expect(File('${target.path}/precodes_pos.db').readAsStringSync(), 'old-data');
+    // Never overwrites data already in the new place.
+    File('${oldDir.path}/precodes_pos.db').writeAsStringSync('newer-old');
+    await migrateLegacyDesktopDb(target.path, ['${root.path}/start']);
+    expect(File('${target.path}/precodes_pos.db').readAsStringSync(), 'old-data');
+    await root.delete(recursive: true);
+  });
 }

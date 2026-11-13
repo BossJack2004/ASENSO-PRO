@@ -89,12 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // CompanyName and ProductName name the data folder under %APPDATA%. Changing them moves where sales are kept.
             VALUE "CompanyName", "Precodes IT Solutions - Jack Daniel Pineda (09150652600)" "\0"
             VALUE "FileDescription", "AsensoPro POS by Precodes IT Solutions" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "precodes_pos" "\0"
+            VALUE "InternalName", "AsensoPro" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Precodes IT Solutions - Jack Daniel Pineda (09150652600). All rights reserved." "\0"
-            VALUE "OriginalFilename", "precodes_pos.exe" "\0"
+            VALUE "OriginalFilename", "AsensoPro.exe" "\0"
             VALUE "ProductName", "AsensoPro POS" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

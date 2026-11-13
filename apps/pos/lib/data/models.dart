@@ -293,6 +293,8 @@ class Product {
         'min_stock': minStock,
         'vat_exempt': vatExempt ? 1 : 0,
         'is_ingredient': isIngredient ? 1 : 0,
+        'rx_required': rxRequired ? 1 : 0,
+        'is_service': isService ? 1 : 0,
       };
 }
 

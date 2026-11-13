@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../data/store.dart';
+import '../../hardware/receipt_printer.dart';
 import '../../receipts/receipt_pdf.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
@@ -47,7 +49,7 @@ class ReceiptScreen extends StatelessWidget {
               Text('Sale saved, ${receipt.docNumber}', style: const TextStyle(color: Color(0xCCFFFFFF), fontWeight: FontWeight.w600)),
               if (receipt.change > 0) ...[
                 const SizedBox(height: 6),
-                const Text('Change', style: TextStyle(color: Color(0xCCFFFFFF))),
+                Text(tr('Change'), style: const TextStyle(color: Color(0xCCFFFFFF))),
                 Text(formatPHP(receipt.change), style: numStyle(40, weight: FontWeight.w800, color: Colors.white)),
               ],
             ]),
@@ -65,19 +67,20 @@ class ReceiptScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(12),
           child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-            OutlinedButton.icon(onPressed: () => shareReceipt(b, receipt), icon: const Icon(Icons.share), label: const Text('Share / save PDF')),
+            OutlinedButton.icon(onPressed: () => shareReceipt(b, receipt), icon: const Icon(Icons.share), label: Text(tr('Share / save PDF'))),
             OutlinedButton.icon(
               onPressed: () async {
                 try {
-                  await printReceipt(b, receipt);
+                  final note = await ReceiptPrinter(context.read<AppState>().store).printReceipt(b, receipt);
+                  if (note != null && context.mounted) toast(context, note, error: true);
                 } catch (e) {
                   if (context.mounted) toast(context, 'No printer available. The receipt is saved and can be shared instead.', error: true);
                 }
               },
               icon: const Icon(Icons.print_outlined),
-              label: const Text('Print'),
+              label: Text(tr('Print')),
             ),
-            if (justSold) FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.add_shopping_cart), label: const Text('New sale')),
+            if (justSold) FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.add_shopping_cart), label: Text(tr('New sale'))),
           ]),
         ),
       ]),

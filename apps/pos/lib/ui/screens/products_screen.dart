@@ -101,7 +101,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ),
         Expanded(
           child: items.isEmpty
-              ? EmptyState(icon: Icons.inventory_2_outlined, title: search.text.isEmpty ? 'No products yet' : 'No match', body: search.text.isEmpty ? 'Add your first product, or import a CSV saved from Excel or Google Sheets.' : 'Try another word or SKU.', action: search.text.isEmpty ? FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add a product')) : null)
+              ? EmptyState(icon: Icons.inventory_2_outlined, title: search.text.isEmpty ? 'No products yet' : 'No match', body: search.text.isEmpty ? 'Add your first product, start with typical items for your kind of business, or import a CSV saved from Excel or Google Sheets.' : 'Try another word or SKU.', action: search.text.isEmpty
+                      ? Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+                          FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add a product')),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final n = await context.read<AppState>().addStarterItems();
+                              await _load();
+                              if (context.mounted) toast(context, n == 0 ? 'Sample items are already in your list' : 'Added $n sample items. Tap one to change its price.');
+                            },
+                            icon: const Icon(Icons.auto_awesome_outlined),
+                            label: const Text('Add sample items'),
+                          ),
+                        ])
+                      : null)
               : CardList(
                   itemCount: items.length,
                   itemBuilder: (_, i) {
@@ -190,6 +203,9 @@ class _ProductFormState extends State<ProductForm> {
       minStock: double.tryParse(minStock.text) ?? 0,
       vatExempt: vatExempt,
       isIngredient: isIngredient,
+      // Set on the web or by starter items; the tablet form keeps them as they are.
+      rxRequired: widget.product?.rxRequired ?? false,
+      isService: widget.product?.isService ?? false,
       version: widget.product?.version ?? 1,
       recipe: recipe,
     );

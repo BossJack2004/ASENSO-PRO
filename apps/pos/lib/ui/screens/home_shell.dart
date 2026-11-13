@@ -6,7 +6,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/i18n.dart';
+import '../../sync/update_check.dart';
+import '../../version.dart';
 import '../../app_state.dart';
 import '../../core/industries.dart';
 import '../../core/rules.dart';
@@ -75,6 +79,19 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  UpdateInfo? update;
+
+  @override
+  void initState() {
+    super.initState();
+    // Only owners and managers decide when to install; cashiers are not interrupted.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final app = context.read<AppState>();
+      if (!app.can('settings.manage')) return;
+      final u = await checkForUpdate(app.store);
+      if (u != null && !await isDismissed(app.store, u.version) && mounted) setState(() => update = u);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,11 +123,27 @@ class _HomeShellState extends State<HomeShell> {
         });
     }
     if (index >= dests.length) index = 0;
-    String tabLabel(_Dest d) => industryTabLabel(biz.industry, biz.businessType, d.id, d.label);
+    String tabLabel(_Dest d) => tr(industryTabLabel(biz.industry, biz.businessType, d.id, d.label));
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final lic = sync.license;
 
     final body = Column(children: [
+      if (update != null)
+        MaterialBanner(
+          leading: const Icon(Icons.system_update_alt, color: brandNavy),
+          content: Text('AsensoPro ${update!.version} is available (you have $appVersion). Your data stays on this device when you update.'),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final u = update!;
+                await dismissUpdate(app.store, u.version);
+                setState(() => update = null);
+              },
+              child: const Text('Later'),
+            ),
+            FilledButton(onPressed: () => launchUrl(Uri.parse(update!.downloadUrl), mode: LaunchMode.externalApplication), child: const Text('Download')),
+          ],
+        ),
       if (lic != null && lic.mode != LicenseMode.full)
         MaterialBanner(
           backgroundColor: lic.mode == LicenseMode.restricted ? Theme.of(context).colorScheme.errorContainer : null,

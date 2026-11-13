@@ -40,7 +40,8 @@ export function registerOrgRoutes(r: Router<Ctx>) {
       }
     }
     for (const k of ["vat_rate_bps", "sc_pwd_discount_bps", "onboarding_step"]) if (k in b) fields[k] = v.int(b, k, { min: 0, max: 10000 });
-    for (const k of ["vat_registered", "sc_pwd_vat_exempt"]) if (k in b) fields[k] = v.bool(b, k) ? 1 : 0;
+    if ("loyalty_pesos_per_point" in b) fields.loyalty_pesos_per_point = v.int(b, "loyalty_pesos_per_point", { min: 0, max: 100000 });
+    for (const k of ["vat_registered", "sc_pwd_vat_exempt", "daily_summary_email"]) if (k in b) fields[k] = v.bool(b, k) ? 1 : 0;
     if ("deployment_mode" in b) fields.deployment_mode = v.oneOf(b, "deployment_mode", ["standalone_tablet", "tablet_with_printer", "desktop", "multi_terminal", "multi_branch"] as const);
     if ("enabled_modules" in b) {
       if (!Array.isArray(b.enabled_modules)) throw badRequest("enabled_modules must be an array");

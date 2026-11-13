@@ -161,6 +161,19 @@ export default function ProductsPage() {
     setImportInfo({ columns: r.columns, unknown: r.unknown });
     setImportResult(null);
   };
+  const [addingStarters, setAddingStarters] = useState(false);
+  const addStarters = async () => {
+    setAddingStarters(true);
+    try {
+      const r = await api<{ created: number }>("/products/starter", { method: "POST", body: {} });
+      toast(`Added ${r.created} sample ${r.created === 1 ? "item" : "items"}. Tap one to change its price.`);
+      await Promise.all([products.reload(), cats.reload()]);
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setAddingStarters(false);
+    }
+  };
   const runImport = async () => {
     try {
       const r = await api("/products/import", { body: { rows: importRows, branchId: branchId ?? undefined } });
@@ -190,6 +203,16 @@ export default function ProductsPage() {
             <Input placeholder="Search name, SKU or barcode" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Show archived</label>
           </div>
+          {canManage && products.data && products.data.items.length === 0 && !q && !archived && (
+            <div className="mb-4 rounded-lg border border-dashed border-emerald-300 bg-emerald-50 p-4 text-sm">
+              <p className="font-medium text-emerald-900">No {profile.nav.products.toLowerCase()} yet.</p>
+              <p className="mt-1 text-emerald-900/80">Start with typical {isFreelance ? "services and rates" : "items and prices"} for your kind of business, then edit them. Or import your list from Excel.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button onClick={addStarters} disabled={addingStarters}>{addingStarters ? "Adding…" : "Add sample items"}</Button>
+                <Button variant="secondary" onClick={() => (setImportOpen(true), setImportRows(null), setImportResult(null))}>Import from Excel / CSV</Button>
+              </div>
+            </div>
+          )}
           <Table
             rows={products.data?.items}
             onRowClick={canManage ? open : undefined}

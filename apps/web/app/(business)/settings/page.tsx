@@ -47,6 +47,8 @@ export default function SettingsPage() {
           sc_pwd_vat_exempt: !!f.sc_pwd_vat_exempt,
           deployment_mode: f.deployment_mode,
           enabled_modules: f.enabled_modules,
+          loyalty_pesos_per_point: Math.max(0, Math.floor(Number(f.loyalty_pesos_per_point) || 0)),
+          daily_summary_email: !!f.daily_summary_email,
         },
       });
       toast("Saved. Workspace menus and terminals updated.");
@@ -89,6 +91,20 @@ export default function SettingsPage() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.vat_registered} onChange={set("vat_registered")} /> VAT-registered ({f.vat_rate_bps / 100}% included in prices)</label>
         {!isFreelance && <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.sc_pwd_vat_exempt} onChange={set("sc_pwd_vat_exempt")} /> Senior/PWD purchases are VAT-exempt ({f.sc_pwd_discount_bps / 100}% discount after removing VAT)</label>}
       </Card>
+      <Card title="Daily summary">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={!!f.daily_summary_email} onChange={set("daily_summary_email")} />
+          <span>Email me yesterday&apos;s {profile.terms.salePlural.toLowerCase()} every morning at 9<br /><span className="text-xs text-stone-500">Total, how customers paid and the best sellers, sent to {f.email}. No email on days with no {profile.terms.salePlural.toLowerCase()}.</span></span>
+        </label>
+      </Card>
+      {!isFreelance && (
+        <Card title="Suki points">
+          <p className="mb-3 text-sm text-stone-600">Named customers earn points when they pay. Use them for rewards from the {profile.nav.customers} page. Points are taken back if a sale is voided.</p>
+          <Field label="1 point for every … pesos spent (0 = off)" hint={Number(f.loyalty_pesos_per_point) > 0 ? `A ₱500 sale earns ${Math.floor(500 / Number(f.loyalty_pesos_per_point))} points.` : "Points are off."}>
+            <Input type="number" min={0} step={1} inputMode="numeric" value={f.loyalty_pesos_per_point ?? 0} onChange={set("loyalty_pesos_per_point")} className="max-w-[10rem]" />
+          </Field>
+        </Card>
+      )}
       <Card title="Setup & active modules">
         <Field label="Deployment"><Select value={f.deployment_mode} onChange={set("deployment_mode")}>{["standalone_tablet", "tablet_with_printer", "desktop", "multi_terminal", "multi_branch"].map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select></Field>
         <fieldset className="mt-4 grid grid-cols-1 gap-1.5 sm:grid-cols-2">

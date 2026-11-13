@@ -33,13 +33,21 @@ class PinScreen extends StatelessWidget {
               Text(
                 app.isPinLocked
                     ? 'Too many wrong PIN attempts. Try again in ${(app.pinLockedUntil!.difference(DateTime.now().toUtc()).inMinutes + 1).clamp(1, 15)} min.'
-                    : 'Enter your PIN to start',
+                    : (app.language == 'fil' ? 'Ilagay ang PIN mo para magsimula' : 'Enter your PIN to start'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: app.isPinLocked ? const Color(0xFFFC5E00) : const Color(0xB3FFFFFF), fontWeight: app.isPinLocked ? FontWeight.w700 : FontWeight.w400),
               ),
               const SizedBox(height: 28),
               PinPad(onSubmit: app.signIn, dark: true),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
+              SegmentedButton<String>(
+                style: SegmentedButton.styleFrom(foregroundColor: Colors.white, selectedForegroundColor: const Color(0xFF02205F), selectedBackgroundColor: Colors.white, side: const BorderSide(color: Color(0x66FFFFFF))),
+                segments: const [ButtonSegment(value: 'en', label: Text('English')), ButtonSegment(value: 'fil', label: Text('Filipino'))],
+                selected: {app.language},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => app.setLanguage(s.first),
+              ),
+              const SizedBox(height: 20),
               Text((app.business?.brand['displayName']?.isNotEmpty ?? false) ? 'Powered by AsensoPro' : 'AsensoPro by Precodes IT Solutions', style: const TextStyle(color: Color(0x80FFFFFF), fontSize: 12)),
             ]),
           ),

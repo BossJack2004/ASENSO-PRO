@@ -100,7 +100,26 @@ Staff created only on the tablet have no cloud login. Their sales upload under t
 
 `receipts/receipt_pdf.dart` builds one PDF used for preview, sharing and printing, so every copy matches. Printing goes through the OS print system (`printing` package): Android print services (many thermal printer vendors ship one), AirPrint, and desktop USB or network printers.
 
-Not built yet: direct Bluetooth ESC/POS printing for printers with no OS driver, cash drawer kick, and customer display. The receipt code is separated so an ESC/POS adapter can be added without touching checkout.
+On Android, a paired Bluetooth thermal printer gets ESC/POS bytes directly (`hardware/escpos.dart` builds them, `hardware/receipt_printer.dart` sends them through `print_bluetooth_thermal`). Set it in Settings, Printer: pick the paper width (58 mm = 32 characters, 80 mm = 48), tap Find paired printers, choose one, and print a test page. Text is sent as plain ASCII (the peso sign prints as P) because cheap printers only know a basic code page. If the printer is off or out of range, Print falls back to the system print dialog and says so.
+
+Not built yet: cash drawer kick. The web POS has a customer screen (`/display`) for a second monitor.
+
+## Where data is kept
+
+Android and iOS use the platform databases folder. Windows, macOS and Linux keep `precodes_pos.db` in the user's app-data folder (on Windows, `%APPDATA%` under the CompanyName and ProductName in `windows/runner/Runner.rc`; do not change those). Before 0.2.0 the desktop app kept it in `.dart_tool\sqflite_common_ffi\databases` under whatever folder it was started from; on first run 0.2.0 copies the newest such file it finds (start folder, app folder, and one or two folders deep in Desktop, Downloads, Documents and `C:\AsensoPro`). The old file is left in place.
+
+## Releases
+
+```
+cd apps/pos
+flutter build windows --release --obfuscate --split-debug-info=build/symbols/windows
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols/apk
+cd ../.. && node scripts/stage-releases.mjs
+```
+
+`stage-releases.mjs` reads the version from `pubspec.yaml` (keep `lib/version.dart` the same; a test checks), adds the Microsoft C++ runtime DLLs next to `AsensoPro.exe`, builds `AsensoPro-Setup-x64-v<ver>.exe` with Inno Setup 6 (`windows/installer/AsensoPro.iss`, per-user install, no admin prompt), makes a portable ZIP, and writes the arm64 and armv7 APKs and `apps/site/releases/manifest.json`. Add a row to `application_versions` with a migration for each release.
+
+The Android release is still signed with the debug key of the build PC. Before a Play Store listing, create an upload key; installs signed with a different key cannot update in place.
 
 ## Backup and restore
 
@@ -118,7 +137,7 @@ The TypeScript suite also checks the fixture file (`packages/core/test/core.test
 
 ## Not in this version
 
-- iOS-specific polish and App Store packaging; desktop installers; Shorebird OTA updates.
+- iOS-specific polish and App Store packaging; Shorebird OTA updates. Windows has an installer and the app shows a notice when a newer version is on the download page.
 - Camera barcode scanning.
 - Customer list screen (customers can be created through sync; SC/PWD details are typed at checkout).
 - Kitchen tickets, tables and other industry modules.

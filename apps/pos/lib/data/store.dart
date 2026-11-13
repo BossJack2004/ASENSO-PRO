@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -67,6 +68,64 @@ class SaleReceipt {
       );
 }
 
+/// Where the database lives. On Windows, macOS and Linux this is the user's
+/// app-data folder (on Windows: %APPDATA% under the CompanyName and ProductName in Runner.rc),
+/// so data survives updates, reinstalls and being started from any shortcut.
+/// Phones and tablets keep the platform's databases folder.
+Future<String> dataDirectory() async {
+  if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) return getDatabasesPath();
+  final dir = (await getApplicationSupportDirectory()).path;
+  await Directory(dir).create(recursive: true);
+  if (!await File(p.join(dir, 'precodes_pos.db')).exists()) {
+    await migrateLegacyDesktopDb(dir, [Directory.current.path, File(Platform.resolvedExecutable).parent.path, ...await _likelyOldInstallFolders()]);
+  }
+  return dir;
+}
+
+/// Where people usually extracted the 0.1.0 ZIP: one or two folders deep in
+/// Desktop, Downloads and Documents, and C:\AsensoPro.
+Future<List<String>> _likelyOldInstallFolders() async {
+  final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+  final roots = [if (home != null) ...['Desktop', 'Downloads', 'Documents'].map((d) => p.join(home, d)), if (Platform.isWindows) r'C:\AsensoPro'];
+  final out = <String>[];
+  for (final r in roots) {
+    final dir = Directory(r);
+    if (!await dir.exists()) continue;
+    out.add(r);
+    try {
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is! Directory) continue;
+        out.add(e.path);
+        try {
+          await for (final e2 in e.list(followLinks: false)) {
+            if (e2 is Directory) out.add(e2.path);
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  return out;
+}
+
+/// Versions before 0.2.0 kept the database in `.dart_tool\sqflite_common_ffi\databases`
+/// under whatever folder the app was started from. Copy the newest one found into
+/// [target] once, if [target] has no database yet. The old file is left in place.
+Future<void> migrateLegacyDesktopDb(String target, List<String> startFolders) async {
+  final dest = File(p.join(target, 'precodes_pos.db'));
+  if (await dest.exists()) return;
+  File? best;
+  for (final base in startFolders.toSet()) {
+    final f = File(p.join(base, '.dart_tool', 'sqflite_common_ffi', 'databases', 'precodes_pos.db'));
+    if (await f.exists() && (best == null || (await f.lastModified()).isAfter(await best.lastModified()))) best = f;
+  }
+  if (best == null) return;
+  await best.copy(dest.path);
+  for (final ext in ['-wal', '-shm']) {
+    final side = File('${best.path}$ext');
+    if (await side.exists()) await side.copy('${dest.path}$ext');
+  }
+}
+
 /// All local persistence. Every write that must reach the cloud inserts its
 /// pending op in the same SQLite transaction, so a crash leaves both or neither.
 class LocalStore {
@@ -75,7 +134,7 @@ class LocalStore {
   final String path;
 
   static Future<LocalStore> open({String? overridePath}) async {
-    final dir = overridePath ?? await getDatabasesPath();
+    final dir = overridePath ?? await dataDirectory();
     final path = p.join(dir, 'precodes_pos.db');
     final db = await openDatabase(
       path,
@@ -315,7 +374,7 @@ class LocalStore {
       for (final r in prod.recipe) {
         await t.insert('product_recipes', {'product_id': prod.id, 'ingredient_id': r.ingredientId, 'quantity': r.quantity});
       }
-      final payload = {...cols, 'track_stock': prod.trackStock, 'vat_exempt': prod.vatExempt, 'is_ingredient': prod.isIngredient, if (isNew) 'recipe': [for (final r in prod.recipe) {'ingredient_id': r.ingredientId, 'quantity': r.quantity}]};
+      final payload = {...cols, 'track_stock': prod.trackStock, 'vat_exempt': prod.vatExempt, 'is_ingredient': prod.isIngredient, 'rx_required': prod.rxRequired, 'is_service': prod.isService, if (isNew) 'recipe': [for (final r in prod.recipe) {'ingredient_id': r.ingredientId, 'quantity': r.quantity}]};
       payload.removeWhere((k, v) => v == null);
       await _enqueue(t, 'product', prod.id, payload, key: 'product:${prod.id}:v${isNew ? 1 : prod.version + 1}', baseVersion: isNew ? null : prod.version);
     });

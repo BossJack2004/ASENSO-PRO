@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
@@ -62,7 +63,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
       builder: (c) => AlertDialog(
         title: Text(type == 'cash_in' ? 'Cash in' : 'Cash out'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [PesoField(controller: amt, label: 'Amount', autofocus: true), const SizedBox(height: 12), TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason (e.g. change fund, ice delivery)'))]),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save')))],
       ),
     );
     final v = parsePesos(amt.text);
@@ -79,15 +80,15 @@ class _ShiftScreenState extends State<ShiftScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Close shift'),
+        title: Text(tr('Close shift')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Count the cash in the drawer and enter the total.'),
+          Text(tr('Count the cash in the drawer and enter the total.')),
           const SizedBox(height: 12),
           PesoField(controller: counted, label: 'Cash counted', autofocus: true),
           const SizedBox(height: 12),
           TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (optional)')),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Close shift'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Close shift')))],
       ),
     );
     final v = parsePesos(counted.text);
@@ -99,9 +100,9 @@ class _ShiftScreenState extends State<ShiftScreen> {
     await showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Shift closed'),
+        title: Text(tr('Shift closed')),
         content: Text('Expected ${formatPHP(s.expected)}\nCounted ${formatPHP(v)}\n${d == 0 ? 'Balanced' : d < 0 ? 'Short ${formatPHP(-d)}' : 'Over ${formatPHP(d)}'}${d != 0 ? '\n\nA manager should review this shift.' : ''}'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
       ),
     );
     _load();
@@ -120,13 +121,13 @@ class _ShiftScreenState extends State<ShiftScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 Container(width: 56, height: 56, decoration: const BoxDecoration(color: softNavy, shape: BoxShape.circle), child: const Icon(Icons.point_of_sale, color: brandNavy)),
                 const SizedBox(height: 14),
-                const Text('Open your shift', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy)),
+                Text(tr('Open your shift'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy)),
                 const SizedBox(height: 6),
                 const Text('Count the cash in the drawer first. Sales still work without a shift, but cash will not be checked against a drawer.', style: TextStyle(color: slate)),
                 const SizedBox(height: 18),
                 PesoField(controller: opening, label: 'Opening cash in drawer'),
                 const SizedBox(height: 16),
-                SizedBox(height: 56, child: FilledButton(onPressed: _open, child: const Text('Open shift', style: TextStyle(fontWeight: FontWeight.w700)))),
+                SizedBox(height: 56, child: FilledButton(onPressed: _open, child: Text(tr('Open shift'), style: const TextStyle(fontWeight: FontWeight.w700)))),
               ]),
             ),
           ),
@@ -145,7 +146,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
         child: Panel(
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Expected in drawer', style: TextStyle(color: muted)),
+            Text(tr('Expected in drawer'), style: const TextStyle(color: muted)),
             Text(formatPHP(s.expected), style: numStyle(36, weight: FontWeight.w800)),
             const DashedRule(),
             row('Opening cash', s.opening),
@@ -158,12 +159,12 @@ class _ShiftScreenState extends State<ShiftScreen> {
       ),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_in'), icon: const Icon(Icons.add), label: const Text('Cash in')))),
+        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_in'), icon: const Icon(Icons.add), label: Text(tr('Cash in'))))),
         const SizedBox(width: 10),
-        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_out'), icon: const Icon(Icons.remove), label: const Text('Cash out')))),
+        Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _move('cash_out'), icon: const Icon(Icons.remove), label: Text(tr('Cash out'))))),
       ]),
       const SizedBox(height: 10),
-      SizedBox(height: 56, child: FilledButton.icon(onPressed: _close, icon: const Icon(Icons.lock_clock), label: const Text('Count drawer and close shift', style: TextStyle(fontWeight: FontWeight.w700)))),
+      SizedBox(height: 56, child: FilledButton.icon(onPressed: _close, icon: const Icon(Icons.lock_clock), label: Text(tr('Count drawer and close shift'), style: const TextStyle(fontWeight: FontWeight.w700)))),
     ]);
   }
 }

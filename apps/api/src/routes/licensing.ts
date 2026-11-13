@@ -14,6 +14,9 @@ import { sendEmail, sendLater } from "../email.js";
 import { planLimit } from "./plans.js";
 import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Ctx } from "../context.js";
 
+/** businesses.onboarding_step at or above this means the owner hid the setup checklist. */
+const ONBOARDING_DISMISSED_STEP = 99;
+
 export interface LicenseRow {
   id: string;
   license_key: string;
@@ -172,7 +175,18 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
               (SELECT COUNT(*) FROM tables WHERE tenant_id = ?1 AND archived_at IS NULL) AS tables,
               (SELECT COUNT(*) FROM rooms WHERE tenant_id = ?1) AS rooms,
               (SELECT COUNT(*) FROM registered_devices WHERE tenant_id = ?1 AND status = 'active') AS devices,
-              (SELECT COUNT(*) FROM sales WHERE tenant_id = ?1) AS sales`,
+              (SELECT COUNT(*) FROM sales WHERE tenant_id = ?1) AS sales,
+              (SELECT COUNT(*) FROM price_history WHERE tenant_id = ?1) AS prices,
+              (SELECT COUNT(*) FROM product_batches WHERE tenant_id = ?1) AS batches,
+              (SELECT COUNT(*) FROM quotations WHERE tenant_id = ?1) AS quotes,
+              (SELECT COUNT(*) FROM job_orders WHERE tenant_id = ?1) AS jobs,
+              (SELECT COUNT(*) FROM membership_plans WHERE tenant_id = ?1) AS plans,
+              (SELECT COUNT(*) FROM container_types WHERE tenant_id = ?1) AS deposits,
+              (SELECT COUNT(*) FROM kitchen_tickets WHERE tenant_id = ?1) AS kitchen,
+              (SELECT COUNT(*) FROM appointments WHERE tenant_id = ?1) AS appointments,
+              (SELECT COUNT(*) FROM businesses WHERE tenant_id = ?1 AND COALESCE(TRIM(tin), '') <> '') AS tin,
+              (SELECT COUNT(*) FROM businesses WHERE tenant_id = ?1 AND COALESCE(TRIM(receipt_header), '') <> '') AS receipt,
+              (SELECT onboarding_step FROM businesses WHERE tenant_id = ?1) AS step`,
       a.tenantId,
     );
     const trial = lic.plan_code === "trial";
@@ -185,6 +199,8 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
       daysLeft: Math.max(0, Math.ceil((endsAt - Date.now()) / 86_400_000)),
       locked: lic.status !== "active" || endsAt < Date.now(),
       counts: c,
+      /** The owner hid the setup checklist (stored as onboarding_step >= 99). */
+      checklistDismissed: Number(c?.step ?? 0) >= ONBOARDING_DISMISSED_STEP,
     });
   });
 

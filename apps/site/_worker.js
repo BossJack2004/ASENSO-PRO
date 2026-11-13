@@ -40,6 +40,8 @@ function withSecurityHeaders(res) {
   return out;
 }
 
+const SITE_FILES = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt"]);
+
 const EDGE_BUCKETS = new Map();
 const EDGE_MAX_KEYS = 8192;
 
@@ -244,6 +246,15 @@ export default {
 
     if (pathname.startsWith("/releases/")) {
       return serveRelease(request, env, ctx, url);
+    }
+
+    // Public marketing pages and the files search and AI answer engines read.
+    // These must come from the static site, never from the signed-in app.
+    if (SITE_FILES.has(pathname) || pathname.startsWith("/for/") || pathname === "/for" || pathname.startsWith("/fil/") || pathname === "/fil") {
+      const res = await env.ASSETS.fetch(request);
+      const out = withSecurityHeaders(res);
+      if (res.ok) out.headers.set("cache-control", "public, max-age=3600");
+      return out;
     }
 
     const cookie = request.headers.get("cookie") || "";

@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
@@ -120,7 +121,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('Refund'),
+          title: Text(tr('Refund')),
           content: SizedBox(
             width: 420,
             child: ListView(shrinkWrap: true, children: [
@@ -138,13 +139,13 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
                     ]),
                   );
                 }(),
-              TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
+              TextField(controller: reason, decoration: InputDecoration(labelText: tr('Reason'))),
               const SizedBox(height: 8),
-              DropdownButtonFormField(value: method, decoration: const InputDecoration(labelText: 'Pay back by'), items: [for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(paymentLabels[m]!))], onChanged: (v) => set(() => method = v!)),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Return items to stock'), value: toStock, onChanged: (v) => set(() => toStock = v)),
+              DropdownButtonFormField(value: method, decoration: InputDecoration(labelText: tr('Pay back by')), items: [for (final m in paymentMethods) DropdownMenuItem(value: m, child: Text(paymentLabels[m]!))], onChanged: (v) => set(() => method = v!)),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Return items to stock')), value: toStock, onChanged: (v) => set(() => toStock = v)),
             ]),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Continue')))],
         ),
       ),
     );
@@ -166,7 +167,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
   Future<void> _void() async {
     final app = context.read<AppState>();
     final reason = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Void sale'), content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Void'))]));
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: Text(tr('Void sale')), content: TextField(controller: reason, decoration: InputDecoration(labelText: tr('Reason'))), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Void')))]));
     if (ok != true || reason.text.trim().isEmpty || !mounted) return;
     final approver = await requireApproval(context, 'voids.approve', 'void');
     if (approver == null || !mounted) return;
@@ -191,7 +192,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
               Panel(
                 child: Row(children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Total', style: TextStyle(color: muted)),
+                    Text(tr('Total'), style: const TextStyle(color: muted)),
                     Text(formatPHP(s['total'] as int), style: numStyle(30, weight: FontWeight.w800)),
                   ])),
                   Pill((s['status'] as String).replaceAll('_', ' '), color: s['status'] == 'completed' ? const Color(0xFF1E7B48) : const Color(0xFFB54708), background: s['status'] == 'completed' ? const Color(0xFFE3F1E8) : softOrange),
@@ -200,7 +201,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
               const SizedBox(height: 12),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Items', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                  Text(tr('Items'), style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
                   for (final i in (s['items'] as List).cast<Map<String, Object?>>())
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -213,7 +214,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
                       ]),
                     ),
                   const DashedRule(),
-                  const Text('Payments', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                  Text(tr('Payments'), style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
                   for (final p in (s['payments'] as List).cast<Map<String, Object?>>())
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -221,7 +222,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
                     ),
                   if ((s['refunds'] as List).isNotEmpty) ...[
                     const DashedRule(),
-                    const Text('Refunds', style: TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
+                    Text(tr('Refunds'), style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy)),
                     for (final r in (s['refunds'] as List).cast<Map<String, Object?>>()) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${r['doc_number']}, ${formatPHP(r['amount'] as int)}, ${r['reason']}')),
                   ],
                 ]),
@@ -230,14 +231,14 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.receipt),
-                  label: const Text('Reprint / share'),
+                  label: Text(tr('Reprint / share')),
                   onPressed: () async {
                     final r = await app.store.reprintReceipt(widget.saleId);
                     if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(receipt: r)));
                   },
                 ),
-                if (s['status'] != 'voided' && s['status'] != 'refunded') OutlinedButton.icon(icon: const Icon(Icons.undo), label: const Text('Refund'), onPressed: _refund),
-                if (s['status'] == 'completed') OutlinedButton.icon(icon: const Icon(Icons.block), label: const Text('Void'), onPressed: _void),
+                if (s['status'] != 'voided' && s['status'] != 'refunded') OutlinedButton.icon(icon: const Icon(Icons.undo), label: Text(tr('Refund')), onPressed: _refund),
+                if (s['status'] == 'completed') OutlinedButton.icon(icon: const Icon(Icons.block), label: Text(tr('Void')), onPressed: _void),
               ]),
             ]),
     );

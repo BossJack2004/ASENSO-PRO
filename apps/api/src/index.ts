@@ -26,6 +26,7 @@ import { registerIndustryRoutes } from "./routes/industry.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerBillingRoutes } from "./routes/billing.js";
 import { registerPlatformRoutes, sendTrialReminders } from "./routes/platform.js";
+import { sendDailySummaries } from "./daily-summary.js";
 import { registerBuilderRoutes } from "./routes/builder.js";
 import { registerPeopleRoutes } from "./routes/people.js";
 import { registerKioskRoutes } from "./routes/kiosk.js";
@@ -260,6 +261,7 @@ export default {
     const ctx: Ctx = { env, db: env.DB, ip: "cron" };
     if (event?.cron === "0 1 * * *") {
       await sendTrialReminders(ctx);
+      await sendDailySummaries(ctx);
       await dailyAdminChecks(ctx);
       return;
     }

@@ -2,6 +2,33 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.31.0 - 2026-11-13 (apps 0.2.0)
+
+### Added
+- Starter items: typical items and prices for each of the 39 business types (`packages/core/src/starters.ts`). Offered at web sign-up (on by default) and tablet setup, and as "Add sample items" on an empty Products page on web and tablet. Never duplicates.
+- Tablet setup can add a first cashier with their own PIN.
+- Bluetooth thermal printing on Android: Settings, Printer, with paper width, paired printer and a test page. ESC/POS bytes are built in Dart and tested; falls back to the print dialog.
+- Update notice in the app for owners when a newer version is on the download page.
+- Windows installer (`AsensoPro-Setup-x64-v0.2.0.exe`, per-user, no admin prompt, Start menu and desktop shortcuts, C++ runtime included) and a portable ZIP. Android APKs per CPU type: 25.7 MB and 21.6 MB instead of 78 MB.
+- Filipino for cashier screens (sell, pay, receipt, shift, sales and tab names), switched on the PIN screen per device.
+- Suki points: 1 point per ₱N set in Settings, taken back on void, given or used by hand on the Customers page.
+- Daily summary email at 9 AM with yesterday's sales, payments and best sellers; off until the owner turns it on.
+- Customer screen for the web POS (`/display`) on a second monitor: order lines, total, and "Salamat po" with the change.
+- Website: English and Filipino pages for 12 kinds of business, hub pages, `sitemap.xml`, `robots.txt` (open to search and AI crawlers, app pages closed), `llms.txt`, Open Graph image, canonical and hreflang tags, and schema.org data built from the plans and the FAQ (`npm run site:generate`). Sign-up accepts `?industry=` from those pages.
+- Tests: web alignment of every business type against the web menu, pages and tablet tabs and modules; checklist counts; starters; loyalty; daily summary; ESC/POS; update check; data folder move; Filipino strings. Core 54, API 95, web 6, app 47.
+- Migrations 0026 (release 0.2.0 rows) and 0027 (loyalty rule, points notes, daily summary switch).
+
+### Fixed
+- Setup checklist steps for prices, quotes, job orders, plans, deposits, kitchen, bookings, batches, TIN and receipt header never ticked, so the card never went away. They now tick from real counts, and the owner can hide the list.
+- Windows app kept its database under the folder it was started from, so a different shortcut or a new version showed an empty store. It now uses the Windows profile and moves 0.1.0 data on first run.
+- Voiding a palista sale left the amount on the customer's balance.
+- The tablet did not save "service" and "prescription required" on products it created.
+- Cafés on the tablet were missing the Tables and Split bill modules the web gives them (generated file was out of date).
+- The dashboard is `noindex`; only sign-up and downloads are open to search engines.
+
+### Changed
+- Windows program is now `AsensoPro.exe` with the window title "AsensoPro POS".
+
 ## 0.30.0 - 2026-11-12
 
 ### Added

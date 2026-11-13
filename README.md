@@ -26,13 +26,13 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 
 | Part | Status | Location |
 |---|---|---|
-| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 48 tests, shared fixtures | `packages/core` |
-| Database schema, 102 tables in 13 migrations | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 77 end-to-end tests | `apps/api` |
+| Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 54 tests, shared fixtures | `packages/core` |
+| Database schema, 127 tables in 27 migrations | Done | `apps/api/migrations` |
+| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 95 end-to-end tests | `apps/api` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
-| Flutter POS: standalone tablet, offline sales, receipts, shifts, stock, reports, cloud sync, backup | Written, not yet compiled (no Flutter SDK in the build environment) | `apps/pos` |
-| Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Written, not yet built (no Next.js install in the build environment); syntax and API routes checked, screens checked in a preview harness | `apps/web` |
-| Public website for asensopro.com (one static page) | Done | `apps/site` |
+| Flutter POS: standalone tablet, offline sales, receipts, Bluetooth printing, shifts, stock, reports, cloud sync, backup, Filipino cashier screens | Built and tested (47 tests). Windows installer and Android APKs on the download page | `apps/pos` |
+| Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Production build passes; 6 tests including an alignment check of all business types against the web menu and tablet tabs | `apps/web` |
+| Public website for asensopro.com: home page plus English and Filipino pages per business type, sitemap, robots.txt, llms.txt and schema.org data (`npm run site:generate`) | Done | `apps/site` |
 
 [docs/roadmap.md](docs/roadmap.md) maps every PRD section to what exists and what does not.
 

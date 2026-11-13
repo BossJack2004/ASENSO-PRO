@@ -103,8 +103,8 @@ Future<void> shareReceipt(Business b, SaleReceipt r, {PaperWidth width = PaperWi
 }
 
 /// Sends to any printer the OS knows: Android print services, AirPrint,
-/// desktop USB and network printers. Bluetooth ESC/POS printers that do not
-/// register with the OS need the adapter described in docs/pos-app.md.
-Future<void> printReceipt(Business b, SaleReceipt r, {PaperWidth width = PaperWidth.mm80}) async {
+/// desktop USB and network printers. Bluetooth thermal printers on Android
+/// go through hardware/receipt_printer.dart instead.
+Future<void> printReceiptPdf(Business b, SaleReceipt r, {PaperWidth width = PaperWidth.mm80}) async {
   await Printing.layoutPdf(name: r.docNumber, format: width == PaperWidth.mm58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80, onLayout: (_) => buildReceiptPdf(b, r, width: width));
 }

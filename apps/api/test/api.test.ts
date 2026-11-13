@@ -880,3 +880,46 @@ test("digital menu: table QR, customer orders with server prices, limits, cashie
   const list = await call("GET", `/api/v1/menu-orders?branchId=${biz.branchId}`, undefined, T);
   assert.equal(list.data.filter((o: any) => o.state === "pending").length, 0);
 });
+
+test("suki points: earned per peso rule, reversed on void with the palista charge, and used by hand", async () => {
+  assert.equal((await call("PATCH", "/api/v1/businesses/me", { loyalty_pesos_per_point: 50 }, T)).status, 200);
+  const cid = (await call("POST", "/api/v1/customers", { name: "Mang Tonyo" }, T)).data.id;
+  const sale = (doc: string, payments: unknown[]) => ({ idempotencyKey: `pts-${doc}`, branchId: biz.branchId, deviceId, docNumber: doc, channel: "takeout", localCreatedAt: iso(), lines: [{ lineId: "1", productId: milktea, unitPrice: 9500, quantity: 2 }], clientTotal: 19000, payments, customerId: cid });
+  const a = await call("POST", "/api/v1/sales", sale(nextDoc(), [{ method: "cash", amount: 19000 }]), T);
+  assert.equal(a.status, 201, JSON.stringify(a.data));
+  assert.equal((await call("GET", `/api/v1/customers/${cid}/points`, undefined, T)).data.points, 3, "₱190 at ₱50 per point");
+
+  const b = await call("POST", "/api/v1/sales", sale(nextDoc(), [{ method: "credit", amount: 19000 }]), T);
+  assert.equal(b.status, 201, JSON.stringify(b.data));
+  assert.equal((await call("GET", `/api/v1/customers/${cid}/points`, undefined, T)).data.points, 6);
+  const balance = async () => (await call("GET", "/api/v1/palista", undefined, T)).data.customers.find((c: any) => c.id === cid)?.credit_balance ?? 0;
+  assert.equal(await balance(), 19000);
+  const v = await call("POST", `/api/v1/sales/${b.data.id ?? b.data.saleId}/void`, { reason: "wrong customer" }, T);
+  assert.equal(v.status, 200, JSON.stringify(v.data));
+  assert.equal(await balance(), 0, "a voided palista sale is not owed");
+  assert.equal((await call("GET", `/api/v1/customers/${cid}/points`, undefined, T)).data.points, 3);
+
+  assert.equal((await call("POST", `/api/v1/customers/${cid}/points`, { delta: -5, note: "Free coffee" }, T)).status, 400, "cannot go below zero");
+  const use = await call("POST", `/api/v1/customers/${cid}/points`, { delta: -3, note: "Free coffee" }, T);
+  assert.equal(use.data.points, 0);
+  const hist = (await call("GET", `/api/v1/customers/${cid}/points`, undefined, T)).data.history;
+  assert.ok(hist.some((h: any) => h.note === "Free coffee" && h.points_delta === -3));
+  await call("PATCH", "/api/v1/businesses/me", { loyalty_pesos_per_point: 0 }, T);
+});
+
+test("daily summary: off by default, then one email per owner for yesterday's sales", async () => {
+  const { sendDailySummaries, manilaYesterday } = await import("../src/daily-summary.ts");
+  const ctx = { env, db: env.DB, ip: "test" } as any;
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  const log = () => d1.db.prepare("SELECT * FROM email_log WHERE template = 'daily_summary' AND tenant_id = ?").all(biz.tenantId) as any[];
+  await sendDailySummaries(ctx, tomorrow);
+  assert.equal(log().length, 0, "nothing until the owner turns it on");
+  assert.equal((await call("PATCH", "/api/v1/businesses/me", { daily_summary_email: true }, T)).status, 200);
+  await sendDailySummaries(ctx, tomorrow);
+  await sendDailySummaries(ctx, tomorrow);
+  assert.equal(log().length, 1, "one email per day, even if the job runs twice");
+  const y = manilaYesterday(new Date("2026-11-13T01:00:00Z"));
+  assert.equal(y.from, "2026-11-11T16:00:00.000Z");
+  assert.equal(y.to, "2026-11-12T16:00:00.000Z");
+  await call("PATCH", "/api/v1/businesses/me", { daily_summary_email: false }, T);
+});

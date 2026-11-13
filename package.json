@@ -18,6 +18,7 @@
     "test": "npm run test -w @precodes/core && npm run test -w @precodes/api && npm run test -w @precodes/web",
     "typecheck": "tsc -p packages/core && tsc -p apps/api",
     "seed:generate": "tsx scripts/gen-seed.ts",
+    "site:generate": "tsx scripts/gen-site-pages.ts",
     "keys:generate": "tsx scripts/gen-keys.ts"
   },
   "devDependencies": {

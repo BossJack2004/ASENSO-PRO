@@ -18,6 +18,7 @@ import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, useTo
 import { OptionPicker, type Picked } from "@/components/options";
 import { imageUrl } from "@/lib/image";
 import { readScale, webSerialAvailable } from "@/lib/scale";
+import { DISPLAY_CHANNEL, openCustomerDisplay, type DisplayState } from "@/lib/customer-display";
 
 type Line = CartLine & { variantId?: string; modifiers?: { modifierId: string; name: string; priceDelta: number }[]; staffId?: string };
 /** A cart entry. `sent` counts how many of this line have gone to the kitchen already. */
@@ -119,13 +120,13 @@ function WebPos() {
     if (deviceId) {
       const valid = existingDevices.data.some((d) => d.id === deviceId && d.branch_id === branchId && d.status === "active");
       if (!valid) {
-        try { localStorage.removeItem(storageKey); } catch {}
+        try { localStorage.removeItem(storageKey); } catch { }
         setDeviceId(null);
       }
       return;
     }
     if (!switchTerminal && existingWebTerminals.length === 1) {
-      try { localStorage.setItem(storageKey, existingWebTerminals[0].id); } catch {}
+      try { localStorage.setItem(storageKey, existingWebTerminals[0].id); } catch { }
       setDeviceId(existingWebTerminals[0].id);
     }
   }, [storageChecked, storageKey, existingDevices.data, deviceId, branchId, switchTerminal, existingWebTerminals]);
@@ -221,7 +222,31 @@ function WebPos() {
   }, [paying, sc, tax, quoteDiscount]);
   const changed = () => {
     attemptKey.current = null;
+    setDone(null);
   };
+
+  // Customer screen: send the order to the display window whenever it changes.
+  const display = useRef<BroadcastChannel | null>(null);
+  const lastDisplay = useRef<DisplayState | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(DISPLAY_CHANNEL);
+    ch.onmessage = () => {
+      if (lastDisplay.current) ch.postMessage(lastDisplay.current);
+    };
+    display.current = ch;
+    return () => ch.close();
+  }, []);
+  useEffect(() => {
+    const state: DisplayState = {
+      business: biz.data?.name ?? "",
+      lines: paying.map((c) => ({ name: c.line.name, qty: c.line.quantity, amount: Math.round((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity) })),
+      total: totals?.total ?? 0,
+      paid: done && cart.length === 0 ? { total: done.total ?? 0, change: done.change ?? 0 } : null,
+    };
+    lastDisplay.current = state;
+    display.current?.postMessage(state);
+  }, [paying, totals, done, cart.length, biz.data?.name]);
 
   // Sold by kilo, liter or meter: ask for the weight or the peso amount first.
   const [weigh, setWeigh] = useState<{ p: any; lineId?: string; by: "qty" | "amount"; value: string } | null>(null);
@@ -435,80 +460,93 @@ function WebPos() {
         </a>
       )}
       <div id="cart" className="scroll-mt-20">
-      <Card
-        title={title ?? (isFreelance ? "Client invoice" : "Cart")}
-        actions={
-          <div className="flex items-center gap-2">
-            {currentTerminal && (can("devices.manage") || existingWebTerminals.length > 1) && (
-              <button
-                type="button"
-                onClick={() => {
-                  try { localStorage.removeItem(storageKey!); } catch {}
-                  setSwitchTerminal(true);
-                  setDeviceId(null);
-                }}
-                title="Switch or register terminal"
-                className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-600 hover:border-navy hover:text-navy"
-              >
-                {currentTerminal.terminal_code}
-              </button>
-            )}
-            {!stayId && isFood && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select>}
-          </div>
-        }
-      >
-        {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
-        {cart.length === 0 && <p className="text-sm text-stone-500">Click a {profile.terms.itemSingular.toLowerCase()} to add it.</p>}
-        {cart.map((c) => (
-          <div key={c.line.lineId} className="border-b border-stone-100 py-2 text-sm">
-            <div className="flex items-center justify-between gap-2">
-              {split && <input type="checkbox" checked={split.has(c.line.lineId)} onChange={(e) => { const n = new Set(split); e.target.checked ? n.add(c.line.lineId) : n.delete(c.line.lineId); setSplit(n); changed(); }} aria-label={`Pay ${c.product.name} now`} />}
-              <div className="flex-1">{c.product.name}{(c.sent ?? 0) > 0 && <span className="ml-1 text-xs text-emerald-700">· {c.sent} in kitchen</span>}<div className="text-xs text-stone-500">{peso(c.line.unitPrice + (c.line.modifierTotal ?? 0))}</div></div>
-              {!stayId && (
-                isMeasured((c.product as any).unit) ? (
-                  <button onClick={() => setWeigh({ p: c.product, lineId: c.line.lineId, by: "qty", value: String(c.line.quantity) })} className="rounded-full border border-stone-300 px-3 py-1.5 text-sm tabular-nums">{c.line.quantity} {(c.product as any).unit}</button>
-                ) : (
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">−</button>
-                  <span className="w-6 text-center">{c.line.quantity}</span>
-                  <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">+</button>
-                </div>
-                )
+        <Card
+          title={title ?? (isFreelance ? "Client invoice" : "Cart")}
+          actions={
+            <div className="flex items-center gap-2">
+              {!isFreelance && (
+                <button
+                  type="button"
+                  onClick={openCustomerDisplay}
+                  title="Open a screen for the customer (second monitor)"
+                  className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-600 hover:border-navy hover:text-navy"
+                >
+                  Customer screen
+                </button>
               )}
-              <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
+              {currentTerminal && (can("devices.manage") || existingWebTerminals.length > 1) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { localStorage.removeItem(storageKey!); } catch { }
+                    setSwitchTerminal(true);
+                    setDeviceId(null);
+                  }}
+                  title="Switch or register terminal"
+                  className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-600 hover:border-navy hover:text-navy"
+                >
+                  {currentTerminal.terminal_code}
+                </button>
+              )}
+              {!stayId && isFood && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select>}
             </div>
-            {!!c.product.is_service && !isFreelance && (
-              <Select className="mt-1" value={c.line.staffId ?? ""} onChange={(e) => setStaff(c.line.lineId, e.target.value)} aria-label="Done by">
-                <option value="">Done by…</option>
-                {staffDir.data?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
-              </Select>
-            )}
+          }
+        >
+          {tableRow && <div className="mb-3 flex items-center gap-2 text-sm"><span>Guests</span><Input className="w-16" type="number" min={1} value={guests} onChange={(e) => setGuests(e.target.value)} /></div>}
+          {cart.length === 0 && <p className="text-sm text-stone-500">Click a {profile.terms.itemSingular.toLowerCase()} to add it.</p>}
+          {cart.map((c) => (
+            <div key={c.line.lineId} className="border-b border-stone-100 py-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                {split && <input type="checkbox" checked={split.has(c.line.lineId)} onChange={(e) => { const n = new Set(split); e.target.checked ? n.add(c.line.lineId) : n.delete(c.line.lineId); setSplit(n); changed(); }} aria-label={`Pay ${c.product.name} now`} />}
+                <div className="flex-1">{c.product.name}{(c.sent ?? 0) > 0 && <span className="ml-1 text-xs text-emerald-700">· {c.sent} in kitchen</span>}<div className="text-xs text-stone-500">{peso(c.line.unitPrice + (c.line.modifierTotal ?? 0))}</div></div>
+                {!stayId && (
+                  isMeasured((c.product as any).unit) ? (
+                    <button onClick={() => setWeigh({ p: c.product, lineId: c.line.lineId, by: "qty", value: String(c.line.quantity) })} className="rounded-full border border-stone-300 px-3 py-1.5 text-sm tabular-nums">{c.line.quantity} {(c.product as any).unit}</button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setQty(c.line.lineId, c.line.quantity - 1)} aria-label="Less" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">−</button>
+                      <span className="w-6 text-center">{c.line.quantity}</span>
+                      <button onClick={() => setQty(c.line.lineId, c.line.quantity + 1)} aria-label="More" className="grid h-9 w-9 place-items-center rounded-full border border-stone-300 text-lg">+</button>
+                    </div>
+                  )
+                )}
+                <span className="w-20 text-right tabular-nums">{peso((c.line.unitPrice + (c.line.modifierTotal ?? 0)) * c.line.quantity)}</span>
+              </div>
+              {!!c.product.is_service && !isFreelance && (
+                <Select className="mt-1" value={c.line.staffId ?? ""} onChange={(e) => setStaff(c.line.lineId, e.target.value)} aria-label="Done by">
+                  <option value="">Done by…</option>
+                  {staffDir.data?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                </Select>
+              )}
+            </div>
+          ))}
+          {totals && (
+            <div className="mt-3 space-y-1 text-sm">
+              {split && <div className="text-xs text-stone-500">Paying {paying.length} of {cart.length} line(s)</div>}
+              <div className="flex justify-between"><span>Subtotal</span><span>{peso(totals.grossSales)}</span></div>
+              {totals.scPwdDiscount > 0 && <div className="flex justify-between"><span>SC/PWD (VAT removed + 20%)</span><span>-{peso(totals.scPwdDiscount + totals.scPwdVatRemoved)}</span></div>}
+              {tax?.vatRegistered && <div className="flex justify-between text-stone-500"><span>VAT included</span><span>{peso(totals.vatAmount)}</span></div>}
+              <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{peso(totals.total)}</span></div>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {can("kitchen.view") && hasKitchen && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
+            {tableId && can("pos.hold") && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
+            {cart.length > 1 && modules.includes("split_bill") && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
+            {!isFreelance && <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>}
+            <Button className="flex-1" disabled={!totals} onClick={() => {
+              setPayOpen(true);
+              setError(null);
+              if (Number(biz.data?.loyalty_pesos_per_point) > 0 && can("customers.manage") && !custs) {
+                api<any[]>("/customers").then(setCusts).catch(() => setCusts([]));
+              }
+              const dep = job && totals ? Math.min(job.deposit, totals.total) : 0;
+              if (dep > 0) setPayments([{ method: "deposit", amount: dep }]);
+              setAmt(totals ? ((totals.total - dep) / 100).toFixed(2) : "");
+            }}>{isFreelance ? "Issue invoice" : "Charge"} {totals ? peso(totals.total) : ""}</Button>
           </div>
-        ))}
-        {totals && (
-          <div className="mt-3 space-y-1 text-sm">
-            {split && <div className="text-xs text-stone-500">Paying {paying.length} of {cart.length} line(s)</div>}
-            <div className="flex justify-between"><span>Subtotal</span><span>{peso(totals.grossSales)}</span></div>
-            {totals.scPwdDiscount > 0 && <div className="flex justify-between"><span>SC/PWD (VAT removed + 20%)</span><span>-{peso(totals.scPwdDiscount + totals.scPwdVatRemoved)}</span></div>}
-            {tax?.vatRegistered && <div className="flex justify-between text-stone-500"><span>VAT included</span><span>{peso(totals.vatAmount)}</span></div>}
-            <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{peso(totals.total)}</span></div>
-          </div>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {can("kitchen.view") && hasKitchen && !stayId && <Button variant="secondary" disabled={!cart.length} onClick={sendToKitchen}>Send to kitchen</Button>}
-          {tableId && can("pos.hold") && <Button variant="secondary" disabled={!cart.length} onClick={async () => { await saveToTable(); toast("Saved to table"); router.push("/tables"); }}>Save to table</Button>}
-          {cart.length > 1 && modules.includes("split_bill") && <Button variant="secondary" onClick={() => { setSplit(split ? null : new Set()); changed(); }}>{split ? "Cancel split" : "Split bill"}</Button>}
-          {!isFreelance && <Button variant="secondary" disabled={!cart.length} onClick={() => (sc ? setSc(null) : setScForm({ type: "SC", idNumber: "", name: "", party: Number(guests) || 1 }))}>{sc ? "Remove SC/PWD" : "SC / PWD"}</Button>}
-          <Button className="flex-1" disabled={!totals} onClick={() => {
-            setPayOpen(true);
-            setError(null);
-            const dep = job && totals ? Math.min(job.deposit, totals.total) : 0;
-            if (dep > 0) setPayments([{ method: "deposit", amount: dep }]);
-            setAmt(totals ? ((totals.total - dep) / 100).toFixed(2) : "");
-          }}>{isFreelance ? "Issue invoice" : "Charge"} {totals ? peso(totals.total) : ""}</Button>
-        </div>
-        {done && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
-      </Card>
+          {done && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm">Saved {done.docNumber}. {done.change > 0 && <b>Change {peso(done.change)}</b>} <a className="underline" href={`/sales/${done.saleId}`}>View</a>{(stayId || appointmentId) && " · Checked out."}</p>}
+        </Card>
       </div>
 
       {picking && <OptionPicker product={picking} variants={picking.variants} modifiers={picking.modifiers} onClose={() => setPicking(null)} onPick={(pick) => addPicked(picking, pick)} />}
@@ -553,14 +591,14 @@ function WebPos() {
           <Input inputMode="decimal" placeholder="Amount ₱" value={amt} onChange={(e) => setAmt(e.target.value)} />
           <Button variant="secondary" onClick={addPayment} disabled={remaining === 0}>Add</Button>
         </div>
-        {pm === "credit" && (
+        {(pm === "credit" || (Number(biz.data?.loyalty_pesos_per_point) > 0 && can("customers.manage"))) && (
           <div className="space-y-2 rounded-xl bg-page p-3">
             <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label={profile.terms.customerSingular}>
-              <option value="">Pick {profile.terms.customerSingular.toLowerCase()}</option>
-              {(custs ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.credit_balance ? ` (owes ${peso(c.credit_balance)})` : ""}</option>)}
+              <option value="">{pm === "credit" ? `Pick ${profile.terms.customerSingular.toLowerCase()}` : `Optional: pick ${profile.terms.customerSingular.toLowerCase()} for suki points`}</option>
+              {(custs ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.credit_balance ? ` (owes ${peso(c.credit_balance)})` : ""}{c.loyalty_points ? ` · ${c.loyalty_points} pts` : ""}</option>)}
             </Select>
-            <div className="flex gap-2"><Input placeholder={`Or add new ${profile.terms.customerSingular.toLowerCase()}`} value={newSuki} onChange={(e) => setNewSuki(e.target.value)} /><Button variant="secondary" disabled={newSuki.trim().length < 2} onClick={async () => { const c = await api<{ id: string }>("/customers", { body: { name: newSuki.trim() } }); setCusts([...(custs ?? []), { id: c.id, name: newSuki.trim(), credit_balance: 0 }]); setCustomerId(c.id); setNewSuki(""); }}>Add</Button></div>
-            {(() => { const c = custs?.find((x) => x.id === customerId); return c?.credit_limit != null && c.credit_balance + (toCentavos(amt) ?? 0) > c.credit_limit ? <p className="text-xs font-semibold text-red-700">Over this {profile.terms.customerSingular.toLowerCase()}&apos;s limit of {peso(c.credit_limit)}.</p> : null; })()}
+            <div className="flex gap-2"><Input placeholder={`Or add new ${profile.terms.customerSingular.toLowerCase()}`} value={newSuki} onChange={(e) => setNewSuki(e.target.value)} /><Button variant="secondary" disabled={newSuki.trim().length < 2} onClick={async () => { const c = await api<{ id: string }>("/customers", { body: { name: newSuki.trim() } }); setCusts([...(custs ?? []), { id: c.id, name: newSuki.trim(), credit_balance: 0, loyalty_points: 0 }]); setCustomerId(c.id); setNewSuki(""); }}>Add</Button></div>
+            {pm === "credit" && (() => { const c = custs?.find((x) => x.id === customerId); return c?.credit_limit != null && c.credit_balance + (toCentavos(amt) ?? 0) > c.credit_limit ? <p className="text-xs font-semibold text-red-700">Over this {profile.terms.customerSingular.toLowerCase()}&apos;s limit of {peso(c.credit_limit)}.</p> : null; })()}
           </div>
         )}
         {REFERENCE_REQUIRED.has(pm) && <Input placeholder={`${label(pm)} reference number`} value={ref} onChange={(e) => setRef(e.target.value)} />}

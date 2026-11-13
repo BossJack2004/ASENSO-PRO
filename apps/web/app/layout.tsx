@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   applicationName: "AsensoPro",
   authors: [{ name: "Precodes IT Solutions" }],
   publisher: "Precodes IT Solutions",
+  metadataBase: new URL("https://app.asensopro.com"),
+  // Dashboards, receipts, passes and menu links are private. Only sign-up and downloads opt back in.
+  robots: { index: false, follow: false },
+  icons: { icon: "/mark-192.png", apple: "/mark-192.png" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

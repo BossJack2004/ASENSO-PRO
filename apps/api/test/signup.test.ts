@@ -31,6 +31,23 @@ test("sign-up stores the website, rejects a bad one, and starts a 14-day trial",
   assert.equal(ob.data.counts.users, 1);
 });
 
+test("setup checklist counts settings and can be dismissed", async () => {
+  const reg = await call("POST", "/api/v1/auth/register", { ...base, email: "list@cafe.ph", businessName: "List Cafe", businessType: "cafe" });
+  const T = reg.data.accessToken;
+  const ob = await call("GET", "/api/v1/onboarding", undefined, T);
+  assert.equal(ob.data.checklistDismissed, false);
+  for (const k of ["prices", "batches", "quotes", "jobs", "plans", "deposits", "kitchen", "appointments", "tin", "receipt"]) {
+    assert.equal(typeof ob.data.counts[k], "number", `missing count ${k}`);
+  }
+  assert.equal(ob.data.counts.tin, 0);
+  assert.equal((await call("PATCH", "/api/v1/businesses/me", { tin: "123-456-789-00000", receipt_header: "List Cafe" }, T)).status, 200);
+  const filled = await call("GET", "/api/v1/onboarding", undefined, T);
+  assert.equal(filled.data.counts.tin, 1);
+  assert.equal(filled.data.counts.receipt, 1);
+  assert.equal((await call("PATCH", "/api/v1/businesses/me", { onboarding_step: 99 }, T)).status, 200);
+  assert.equal((await call("GET", "/api/v1/onboarding", undefined, T)).data.checklistDismissed, true);
+});
+
 test("after the trial ends selling stops until the owner activates a license key", async () => {
   const reg = await call("POST", "/api/v1/auth/register", { ...base, email: "owner@store.ph", businessName: "Store", businessType: "retail" });
   const T = reg.data.accessToken;
@@ -136,4 +153,25 @@ test("web terminal registration reclaims unused web terminal, returns terminalCo
   assert.equal(winDl.status, 302);
   const andDl = await call("GET", "/api/v1/public/download/android");
   assert.equal(andDl.status, 302);
+});
+
+test("starter items: added at sign-up for the business type, and never duplicated", async () => {
+  const reg = await call("POST", "/api/v1/auth/register", { ...base, email: "starter@cafe.ph", businessName: "Starter Cafe", industry: "cafe", starterCatalog: true });
+  assert.equal(reg.status, 201, JSON.stringify(reg.data));
+  const T = reg.data.accessToken;
+  const products = await call("GET", "/api/v1/products", undefined, T);
+  const list = (Array.isArray(products.data) ? products.data : products.data.items) as { name: string }[];
+  assert.ok(list.some((p) => p.name === "Americano"), "cafe starter items missing");
+  const again = await call("POST", "/api/v1/products/starter", undefined, T);
+  assert.equal(again.status, 201);
+  assert.equal(again.data.created, 0);
+
+  const salon = await call("POST", "/api/v1/auth/register", { ...base, email: "starter@salon.ph", businessName: "Starter Salon", industry: "salon" });
+  const S = salon.data.accessToken;
+  assert.equal((await call("GET", "/api/v1/onboarding", undefined, S)).data.counts.products, 0);
+  const add = await call("POST", "/api/v1/products/starter", undefined, S);
+  assert.ok(add.data.created >= 5);
+  const haircut = (await call("GET", "/api/v1/products", undefined, S)).data;
+  const rows = (Array.isArray(haircut) ? haircut : haircut.items) as { name: string; track_stock: number }[];
+  assert.equal(rows.find((p) => p.name === "Haircut (men)")?.track_stock, 0);
 });

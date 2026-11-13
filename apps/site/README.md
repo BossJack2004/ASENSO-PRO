@@ -1,6 +1,16 @@
 # asensopro.com marketing site
 
-One static page with no build step. Deploy it to Cloudflare Pages with `apps/site` as the output folder and attach the `asensopro.com` domain.
+A static home page plus generated pages, no build step at deploy. Deploy it to Cloudflare Pages with `apps/site` as the output folder and attach the `asensopro.com` domain.
+
+## Pages for search and AI answers
+
+`npm run site:generate` (`scripts/gen-site-pages.ts`) writes:
+
+- `for/<business>/` in English and `fil/para-sa/<business>/` in Filipino for 12 kinds of business, with FAQ, plan and schema.org data. Copy lives in `scripts/site-pages-data.ts`; list only what the product does today.
+- `for/` and `fil/` hub pages, `sitemap.xml`, `robots.txt` and `llms.txt`.
+- The `seo`, `biz-links` and `foot-links` blocks inside `index.html` (canonical, Open Graph, hreflang, and SoftwareApplication, Organization and FAQPage data read from the visible FAQ and the plan prices in `packages/core`).
+
+Run it again after changing plans, the FAQ or the page copy. `_worker.js` serves these paths from the static site; everything else goes to the app. `assets/og-image.png` is the 1200×630 share image.
 
 The demo form only shows a thank-you message for now. Connect it to an email or a Worker endpoint before launch.
 

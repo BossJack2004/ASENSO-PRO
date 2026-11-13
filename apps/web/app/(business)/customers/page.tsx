@@ -23,6 +23,19 @@ export default function CustomersPage() {
   const [f, setF] = useState({ name: "", contact_number: "", email: "", notes: "", sc_pwd_type: "", sc_pwd_id: "" });
   const [hist, setHist] = useState<any | null>(null);
   const history = useApi<any[]>(hist ? `/customers/${hist.id}/history` : null);
+  const points = useApi<{ points: number; history: any[] }>(hist && !isFreelance ? `/customers/${hist.id}/points` : null);
+  const [pts, setPts] = useState({ delta: "", note: "" });
+  const [ptsError, setPtsError] = useState<string | null>(null);
+  const changePoints = async (sign: 1 | -1) => {
+    setPtsError(null);
+    try {
+      await api(`/customers/${hist.id}/points`, { body: { delta: sign * Math.abs(Math.floor(Number(pts.delta))), note: pts.note || (sign < 0 ? "Reward" : "Bonus") } });
+      setPts({ delta: "", note: "" });
+      await Promise.all([points.reload(), list.reload()]);
+    } catch (e) {
+      setPtsError((e as Error).message);
+    }
+  };
 
   const save = async () => {
     await api("/customers", { body: { ...f, sc_pwd_type: f.sc_pwd_type || undefined, sc_pwd_id: f.sc_pwd_id || undefined } });
@@ -59,6 +72,23 @@ export default function CustomersPage() {
         <Field label={isFreelance ? "TIN, billing address & notes" : "Notes"}><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       </Modal>
       <Modal open={!!hist} title={`${profile.terms.salePlural}: ${hist?.name ?? ""}`} onClose={() => setHist(null)}>
+        {!isFreelance && points.data && (
+          <div className="mb-4 rounded-lg border border-stone-200 p-3 text-sm">
+            <div className="flex items-baseline justify-between"><b>Suki points</b><span className="text-lg font-bold">{points.data.points}</span></div>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <Input type="number" min={1} inputMode="numeric" placeholder="Points" value={pts.delta} onChange={(e) => setPts({ ...pts, delta: e.target.value })} className="max-w-[7rem]" />
+              <Input placeholder="What for (e.g. free coffee)" value={pts.note} onChange={(e) => setPts({ ...pts, note: e.target.value })} className="max-w-xs" />
+              <Button variant="secondary" disabled={!Number(pts.delta)} onClick={() => changePoints(-1)}>Use</Button>
+              <Button variant="secondary" disabled={!Number(pts.delta)} onClick={() => changePoints(1)}>Give</Button>
+            </div>
+            {ptsError && <p className="mt-2 text-red-700">{ptsError}</p>}
+            {points.data.history.length > 0 && (
+              <ul className="mt-2 max-h-32 overflow-auto text-xs text-stone-600">
+                {points.data.history.map((h, i) => <li key={i}>{manilaTime(h.created_at)} · {h.points_delta > 0 ? "+" : ""}{h.points_delta} · {h.note ?? ""}</li>)}
+              </ul>
+            )}
+          </div>
+        )}
         <Table rows={history.data} empty={`No ${profile.terms.salePlural.toLowerCase()} yet`} columns={[{ key: "doc_number", header: profile.terms.saleSingular }, { key: "local_created_at", header: "When", render: (r) => manilaTime(r.local_created_at) }, { key: "total", header: "Total", align: "right", render: (r) => peso(r.total) }]} />
       </Modal>
     </div>

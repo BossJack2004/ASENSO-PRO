@@ -10,6 +10,42 @@ import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { assertBranch, auditStmt, changeFeedStmt, hasAny, requireTenant, type Ctx } from "../context.js";
 import { ledgerStatements } from "../ledger.js";
+import { starterCatalog } from "@precodes/core";
+
+/**
+ * Adds the starter items for the business's kind of business. Items whose name
+ * already exists are skipped, so pressing it twice never duplicates anything.
+ */
+export async function addStarterItems(ctx: Ctx, tenantId: string): Promise<{ created: number; skipped: number }> {
+  const biz = await first<{ industry: string | null; business_type: string }>(ctx.db, "SELECT industry, business_type FROM businesses WHERE tenant_id = ?", tenantId);
+  const items = starterCatalog(biz?.industry, biz?.business_type);
+  const names = new Set((await all<{ name: string }>(ctx.db, "SELECT name FROM products WHERE tenant_id = ? AND archived_at IS NULL", tenantId)).map((r) => r.name.toLowerCase()));
+  const cats = new Map((await all<{ id: string; name: string }>(ctx.db, "SELECT id, name FROM product_categories WHERE tenant_id = ?", tenantId)).map((c) => [c.name.toLowerCase(), c.id]));
+  const now = nowIso();
+  const stmts: ReturnType<typeof stmt>[] = [];
+  let created = 0;
+  for (const it of items) {
+    if (names.has(it.name.toLowerCase())) continue;
+    let catId = cats.get(it.category.toLowerCase());
+    if (!catId) {
+      catId = uuid();
+      cats.set(it.category.toLowerCase(), catId);
+      stmts.push(stmt(ctx.db, "INSERT INTO product_categories (id, tenant_id, name, sort_order, updated_at) VALUES (?,?,?,?,?)", catId, tenantId, it.category, cats.size, now), changeFeedStmt(ctx, tenantId, "category", catId));
+    }
+    const id = uuid();
+    stmts.push(
+      stmt(ctx.db, "INSERT INTO products (id, tenant_id, category_id, name, unit, selling_price, track_stock, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)", id, tenantId, catId, it.name, it.unit, it.price, it.service ? 0 : 1, now, now),
+      changeFeedStmt(ctx, tenantId, "product", id),
+    );
+    names.add(it.name.toLowerCase());
+    created += 1;
+  }
+  if (stmts.length) {
+    stmts.push(auditStmt(ctx, "products.starter_added", { tenantId, type: "product", after: { created } }));
+    await ctx.db.batch(stmts);
+  }
+  return { created, skipped: items.length - created };
+}
 
 const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices", "is_service", "duration_min", "commission_bps", "track_batches", "rx_required", "classification"] as const;
 
@@ -237,6 +273,11 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
    * Rows match existing products by SKU, then barcode; matches are updated,
    * others created. Bad rows are reported and skipped; good rows still import.
    */
+  r.post("/api/v1/products/starter", async (_req, ctx) => {
+    const a = requireTenant(ctx, "products.manage");
+    return json(await addStarterItems(ctx, a.tenantId), 201);
+  });
+
   r.post("/api/v1/products/import", async (req, ctx) => {
     const a = requireTenant(ctx, "products.manage");
     const b = await readJson(req);
@@ -410,6 +451,35 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
   r.get("/api/v1/customers/:id/history", async (_req, ctx, p) => {
     const a = requireTenant(ctx, "customers.manage");
     return json(await all(ctx.db, "SELECT id, doc_number, total, status, local_created_at FROM sales WHERE tenant_id = ? AND customer_id = ? ORDER BY local_created_at DESC LIMIT 100", a.tenantId, p.id));
+  });
+
+  // Suki points ------------------------------------------------------------
+  r.get("/api/v1/customers/:id/points", async (_req, ctx, p) => {
+    const a = requireTenant(ctx, "customers.manage");
+    const c = await first<{ loyalty_points: number }>(ctx.db, "SELECT loyalty_points FROM customers WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
+    if (!c) throw notFound("customer");
+    const history = await all(ctx.db, "SELECT points_delta, note, sale_id, created_at FROM customer_transactions WHERE tenant_id = ? AND customer_id = ? AND points_delta <> 0 ORDER BY created_at DESC LIMIT 100", a.tenantId, p.id);
+    return json({ points: c.loyalty_points, history });
+  });
+
+  /** Give or use points by hand, for example a free coffee for 50 points. */
+  r.post("/api/v1/customers/:id/points", async (req, ctx, p) => {
+    const a = requireTenant(ctx, "customers.manage");
+    const b = await readJson(req);
+    const delta = v.int(b, "delta", { min: -1_000_000, max: 1_000_000 });
+    if (delta === 0) throw badRequest("delta must not be zero");
+    const note = v.str(b, "note", { max: 200 });
+    const c = await first<{ loyalty_points: number }>(ctx.db, "SELECT loyalty_points FROM customers WHERE id = ? AND tenant_id = ?", p.id, a.tenantId);
+    if (!c) throw notFound("customer");
+    if (c.loyalty_points + delta < 0) throw badRequest(`only ${c.loyalty_points} points available`);
+    const now = nowIso();
+    await ctx.db.batch([
+      stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, points_delta, amount, note, created_at) VALUES (?,?,?,?,0,?,?)", uuid(), a.tenantId, p.id, delta, note, now),
+      stmt(ctx.db, "UPDATE customers SET loyalty_points = loyalty_points + ?, updated_at = ? WHERE id = ? AND tenant_id = ?", delta, now, p.id, a.tenantId),
+      changeFeedStmt(ctx, a.tenantId, "customer", p.id),
+      auditStmt(ctx, "customer.points", { type: "customer", id: p.id, before: { points: c.loyalty_points }, after: { delta, note } }),
+    ]);
+    return json({ points: c.loyalty_points + delta });
   });
 
   // Suppliers

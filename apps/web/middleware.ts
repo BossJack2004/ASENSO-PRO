@@ -11,7 +11,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Pages need a session cookie; the API itself still checks every request. */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const open = ["/login", "/register", "/forgot", "/reset", "/downloads", "/api/", "/_next", "/t/", "/m/"];
+  const open = ["/login", "/register", "/forgot", "/reset", "/downloads", "/display", "/api/", "/_next", "/t/", "/m/"];
   // A business's own staff login page: /<business>/login.
   if (open.some((p) => pathname.startsWith(p)) || /^\/[a-z0-9-]{3,40}\/login\/?$/.test(pathname) || /\.(png|ico|svg|webmanifest)$/.test(pathname)) {
     return NextResponse.next();

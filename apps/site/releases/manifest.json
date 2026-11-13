@@ -1,37 +1,64 @@
 {
-  "generatedAt": "2026-11-12T07:50:40.320Z",
+  "generatedAt": "2026-11-13T03:11:57.959Z",
+  "version": "0.2.0",
   "items": [
     {
       "platform": "windows",
-      "version": "0.1.0",
-      "file": "AsensoPro-Windows-x64-v0.1.0.zip",
-      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.1.0.zip",
-      "contentType": "application/zip",
-      "sizeBytes": 16429440,
-      "sizeMb": 15.7,
-      "sha256": "23338759659ea2b5dde3fdbb6d7b234ec0b3b35d8fd4c1a36e2445869304b418",
+      "version": "0.2.0",
+      "file": "AsensoPro-Setup-x64-v0.2.0.exe",
+      "downloadUrl": "/releases/AsensoPro-Setup-x64-v0.2.0.exe",
+      "contentType": "application/vnd.microsoft.portable-executable",
+      "sizeBytes": 13713195,
+      "sizeMb": 13.1,
+      "sha256": "4e539f085ed01c9b07b377076b67dfd99e7062a74cfe24738fe50a74f30ddee0",
       "parts": [
-        "/releases/chunks/AsensoPro-Windows-x64-v0.1.0.zip.part00"
+        "/releases/chunks/AsensoPro-Setup-x64-v0.2.0.exe.part00"
       ],
-      "installHint": "Extract the ZIP folder on Windows 10/11 (64-bit) and open precodes_pos.exe."
+      "installHint": "Run the setup on Windows 10 or 11 (64-bit). No administrator password needed. If SmartScreen appears, click More info, then Run anyway."
+    },
+    {
+      "platform": "windows-portable",
+      "version": "0.2.0",
+      "file": "AsensoPro-Windows-x64-v0.2.0.zip",
+      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.2.0.zip",
+      "contentType": "application/zip",
+      "sizeBytes": 16142463,
+      "sizeMb": 15.4,
+      "sha256": "b4efcf441a2fbb745e7487c528b94a65c68a094d94e7c6adead2b95e2fe14ad2",
+      "parts": [
+        "/releases/chunks/AsensoPro-Windows-x64-v0.2.0.zip.part00"
+      ],
+      "installHint": "For PCs where you cannot install programs: extract the folder and open AsensoPro.exe."
     },
     {
       "platform": "android",
-      "version": "0.1.0",
-      "file": "AsensoPro-Android-v0.1.0.apk",
-      "downloadUrl": "/releases/AsensoPro-Android-v0.1.0.apk",
+      "version": "0.2.0",
+      "file": "AsensoPro-Android-v0.2.0.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-v0.2.0.apk",
       "contentType": "application/vnd.android.package-archive",
-      "sizeBytes": 82024214,
-      "sizeMb": 78.2,
-      "sha256": "ab2520f1648f1f5f95f11e3f95be5af37542de115cf55225861d2c1dd44c10f2",
+      "sizeBytes": 26946403,
+      "sizeMb": 25.7,
+      "sha256": "dff57ad06a2a6e9042a9a78175ae80836f9ea47936456d310d39a2dfd155dd4b",
       "parts": [
-        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part00",
-        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part01",
-        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part02",
-        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part03",
-        "/releases/chunks/AsensoPro-Android-v0.1.0.apk.part04"
+        "/releases/chunks/AsensoPro-Android-v0.2.0.apk.part00",
+        "/releases/chunks/AsensoPro-Android-v0.2.0.apk.part01"
       ],
-      "installHint": "Open the APK on your Android 8+ phone or tablet and allow installation."
+      "installHint": "For most phones and tablets (64-bit), Android 8 or newer. Open the file and allow installing from this source."
+    },
+    {
+      "platform": "android-armv7",
+      "version": "0.2.0",
+      "file": "AsensoPro-Android-armv7-v0.2.0.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-armv7-v0.2.0.apk",
+      "contentType": "application/vnd.android.package-archive",
+      "sizeBytes": 22619603,
+      "sizeMb": 21.6,
+      "sha256": "2574c91e91cad18481fc9daba357021936e9cbe34d0cd54ee4ec05ee21fe770f",
+      "parts": [
+        "/releases/chunks/AsensoPro-Android-armv7-v0.2.0.apk.part00",
+        "/releases/chunks/AsensoPro-Android-armv7-v0.2.0.apk.part01"
+      ],
+      "installHint": "For older 32-bit phones and tablets, Android 8 or newer. Open the file and allow installing from this source."
     }
   ]
 }

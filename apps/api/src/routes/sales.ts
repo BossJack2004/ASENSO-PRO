@@ -7,7 +7,7 @@
  */
 
 import { depositPaymentStmts } from "./codes-jobs.js";
-import {
+import { loyaltyPointsEarned,
   applyPayments,
   computeCart,
   saleMovements,
@@ -349,7 +349,13 @@ export async function recordSale(ctx: Ctx, a: TenantAuth, b: Obj): Promise<SaleR
   // Deposit taken at drop-off (job orders), counted as already paid.
   const fromDeposit = pay.applied.filter((p) => p.method === "deposit").reduce((x, p) => x + p.amount, 0);
   s.push(...(await depositPaymentStmts(ctx, a.tenantId, b.depositFrom as { type?: string; id?: string } | undefined, fromDeposit, saleId)));
-  if (customerId) s.push(stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, sale_id, amount, created_at) VALUES (?,?,?,?,?,?)", uuid(), a.tenantId, customerId, saleId, totals.total, now));
+  if (customerId) {
+    // Suki points, when the owner turned them on in Settings.
+    const rule = await first<{ loyalty_pesos_per_point: number }>(ctx.db, "SELECT loyalty_pesos_per_point FROM businesses WHERE tenant_id = ?", a.tenantId);
+    const points = loyaltyPointsEarned(totals.total, rule?.loyalty_pesos_per_point);
+    s.push(stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, sale_id, points_delta, amount, note, created_at) VALUES (?,?,?,?,?,?,?,?)", uuid(), a.tenantId, customerId, saleId, points, totals.total, points ? `Sale ${docNumber}` : null, now));
+    if (points) s.push(stmt(ctx.db, "UPDATE customers SET loyalty_points = loyalty_points + ?, updated_at = ? WHERE id = ? AND tenant_id = ?", points, now, customerId, a.tenantId));
+  }
 
   // Inventory: recipes and ingredient-linked modifiers deduct ingredients.
   const recipes = await all<{ product_id: string; ingredient_id: string; quantity: number }>(
@@ -599,6 +605,22 @@ export function registerSalesRoutes(r: Router<Ctx>) {
     ];
     if (sale.shift_id && cash && cash.amount > 0) {
       s.push(stmt(ctx.db, "INSERT INTO cash_movements (id, tenant_id, shift_id, type, amount, reason, reference_id, user_id, created_at) VALUES (?,?,?, 'cash_refund', ?, 'void', ?,?,?)", uuid(), a.tenantId, sale.shift_id, cash.amount, p.id, a.userId, nowIso()));
+    }
+    // A voided palista sale is no longer owed, and its suki points are taken back.
+    const now = nowIso();
+    const credit = await all<{ customer_id: string; amount: number }>(ctx.db, "SELECT customer_id, SUM(amount) AS amount FROM customer_ledger WHERE tenant_id = ? AND sale_id = ? AND kind = 'charge' GROUP BY customer_id", a.tenantId, p.id);
+    for (const c of credit.filter((x) => x.amount > 0)) {
+      s.push(
+        stmt(ctx.db, "INSERT INTO customer_ledger (id, tenant_id, customer_id, branch_id, kind, amount, sale_id, note, recorded_by, created_at) VALUES (?,?,?,?, 'adjust', ?, ?, ?, ?, ?)", uuid(), a.tenantId, c.customer_id, sale.branch_id, -c.amount, p.id, `Void ${sale.doc_number}`, a.userId, now),
+        stmt(ctx.db, "UPDATE customers SET credit_balance = credit_balance - ?, updated_at = ? WHERE id = ? AND tenant_id = ?", c.amount, now, c.customer_id, a.tenantId),
+      );
+    }
+    const pts = await all<{ customer_id: string; points: number }>(ctx.db, "SELECT customer_id, SUM(points_delta) AS points FROM customer_transactions WHERE tenant_id = ? AND sale_id = ? GROUP BY customer_id", a.tenantId, p.id);
+    for (const c of pts.filter((x) => x.points > 0)) {
+      s.push(
+        stmt(ctx.db, "INSERT INTO customer_transactions (id, tenant_id, customer_id, sale_id, points_delta, amount, note, created_at) VALUES (?,?,?,?,?,0,?,?)", uuid(), a.tenantId, c.customer_id, p.id, -c.points, `Void ${sale.doc_number}`, now),
+        stmt(ctx.db, "UPDATE customers SET loyalty_points = MAX(0, loyalty_points - ?), updated_at = ? WHERE id = ? AND tenant_id = ?", c.points, now, c.customer_id, a.tenantId),
+      );
     }
     await ctx.db.batch(s);
     return json({ ok: true });

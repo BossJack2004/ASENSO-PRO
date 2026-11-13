@@ -1,0 +1,48 @@
+# AsensoPro
+
+> AsensoPro is a point of sale (POS) and business management platform for Philippine businesses, built by Precodes IT Solutions. It runs offline on Android phones and tablets, Windows PCs and in the browser, keeps prices in Philippine pesos, prints BIR-layout receipts, computes 12% VAT and Senior Citizen / PWD discounts, and syncs to the cloud when online. Every feature is free for 14 days with no credit card.
+
+Key facts:
+- Made by: Precodes IT Solutions, Philippines. Contact: hello@asensopro.com
+- Website: https://asensopro.com · App: https://app.asensopro.com · Sign up: https://asensopro.com/register · Downloads: https://asensopro.com/downloads
+- Platforms: Android 8+ (phone and tablet), Windows 10/11 64-bit, any modern browser (web POS). Works offline; sales upload in order when back online without double counting.
+- Payments: cash, GCash, Maya, cards, bank transfer, split payments, palista (store credit / utang).
+- Tax: 12% VAT, SC/PWD 20% discount with VAT exemption, X and Z readings, receipt sequences, electronic journal, BIR 8% vs graduated income tax estimate, Form 2307 tracker. AsensoPro is not yet BIR-accredited; accreditation and permit numbers print once issued. It estimates taxes but does not file them.
+- Staff: roles and permissions, shifts and cash counts, schedules, time in and out, leave, payroll with SSS, PhilHealth, Pag-IBIG and withholding tax, payslips.
+- Not available yet: direct GrabFood and foodpanda connections (awaiting official API access), Bluetooth weighing scales.
+
+## Plans (Philippine pesos)
+- Libre: free forever. Starting out, one seller or freelancer. 1 branch, 1 device, 1 user. Point of sale & invoices with BIR-ready receipts; Products, services, barcodes and sizes; Basic stock count; 30 days of sales history.
+- Tindahan: ₱199/month (yearly = 10 months). Solo freelancer or small store with 1–2 helpers. 1 branch, 2 devices, 3 users. Everything in Libre; Proposals, projects, retainers & unpaid invoices; Palista (utang) with limits and reminders; Today's prices, sell by kilo or peso amount, scale; BIR 8% & 2307 tax tracker, expenses & rate calculator.
+- Negosyo: ₱499/month (yearly = 10 months). Consultants, studios, cafes & salons with bookings. 1 branch, 3 devices, 10 users. Everything in Tindahan; Client & patient appointment calendar; Digital menu with QR ordering; Tables, kitchen screen, recipes; Rooms, batches & expiry, staff schedules.
+- Asenso: ₱999/month (yearly = 10 months). Growing business, up to 3 branches. 3 branches, 10 devices, 30 users. Everything in Negosyo; Payroll with SSS, PhilHealth, Pag-IBIG, tax; Supplier orders, branch transfers, deliveries; Custom workspace branding & staff login domain.
+- Pro: ₱1,999/month (yearly = 10 months). Many branches. 10 branches, 30 devices, unlimited users. Everything in Asenso; GrabFood and foodpanda order inbox; Unlimited users; Priority support.
+- Add-ons: 5 more users ₱79/mo; 1 more device ₱99/mo; 1 more branch with a device ₱199/mo; payroll on Tindahan or Negosyo ₱149/mo.
+
+## Kinds of business (39)
+- Markets: Meat stall (pork, chicken, beef), Fish and seafood stall, Vegetables and fruits stall, Bigasan, rice and grains, Eggs and poultry supply, Dry goods and grocery stall
+- Stores: Grocery, sari-sari or minimart, Retail shop or boutique, Hardware and construction supply, Auto parts and motor shop, Gadgets, phones and electronics, Agrivet, feeds and farm supply, School supplies and printing, LPG and gas dealer, Ukay-ukay and thrift, Water refilling station
+- Food and drinks: Cafe, coffee or milk tea, Restaurant, Carinderia or canteen, Fast food, Food cart or kiosk, Bakery or pastry shop, Bar, pub or restobar, Catering and food packs
+- Services: Salon or barbershop, Spa, massage or wellness, Laundry shop, Repair and service shop, Gym, fitness or dance studio
+- Freelancers: Web, software & IT freelancer, Designer, video editor, writer & creator, Virtual assistant, marketer & bookkeeper, Photographer, videographer, host & HMUA, Consultant, tutor, coach & professional
+- Health: Pharmacy or drugstore, Clinic, dental, optical or vet
+- Stay: Hotel, inn or apartelle, Resort, staycation or private pool
+- Other: Something else
+
+## Pages by business
+- [Sari-sari store](https://asensopro.com/for/sari-sari-store/): Offline POS for sari-sari stores: barcode selling, palista (utang) with limits and reminders, low-stock alerts and GCash. Runs on one Android phone. Free 14 days. Filipino: https://asensopro.com/fil/para-sa/sari-sari-store/
+- [Carinderia & restaurant](https://asensopro.com/for/carinderia-restaurant/): Restaurant POS for the Philippines: table map, kitchen screen, QR digital menu, split bills, SC/PWD discounts and BIR-ready receipts. Works offline. Free 14 days. Filipino: https://asensopro.com/fil/para-sa/carinderia-restaurant/
+- [Coffee shop & café](https://asensopro.com/for/coffee-shop/): Café POS with sizes, add-ons, pickup numbers, barista screen, recipes that deduct beans and milk, and a QR menu. GCash and Maya. Free for 14 days. Filipino: https://asensopro.com/fil/para-sa/coffee-shop/
+- [Salon, barbershop & spa](https://asensopro.com/for/salon-spa/): POS for salons, barbershops and spas in the Philippines: appointments by stylist, no double booking, commissions in payroll, GCash and SC/PWD. Free 14 days. Filipino: https://asensopro.com/fil/para-sa/salon-spa/
+- [Pharmacy & botika](https://asensopro.com/for/pharmacy/): Pharmacy POS for Philippine botikas: stock by batch and expiry, first-to-expire sells first, Rx capture, SC/PWD discounts and expiry alerts. Free 14 days. Filipino: https://asensopro.com/fil/para-sa/pharmacy/
+- [Hardware & construction supply](https://asensopro.com/for/hardware-construction-supply/): Hardware POS: sell by meter, foot or cu.m, quotations customers accept online, contractor palista, purchase orders, deliveries and branch transfers. Filipino: https://asensopro.com/fil/para-sa/hardware-construction-supply/
+- [Wet market stall](https://asensopro.com/for/wet-market-stall/): Market stall POS: today's prices each morning, sell by kilo or by peso amount, digital scale over USB, palista for suki and waste tracking. Free 14 days. Filipino: https://asensopro.com/fil/para-sa/wet-market-stall/
+- [Water refilling & LPG](https://asensopro.com/for/water-refilling-lpg/): Water refilling and LPG POS: gallon and tank deposit slips with QR, who holds how many, deliveries, palista and refunds. Free for 14 days. Filipino: https://asensopro.com/fil/para-sa/water-refilling-lpg/
+- [Laundry & repair shop](https://asensopro.com/for/laundry-repair-shop/): Job order POS for laundry, repair, printing and tailoring: claim stubs with QR, status steps, ready messages, deposits and a public status page. Filipino: https://asensopro.com/fil/para-sa/laundry-repair-shop/
+- [Gym & fitness studio](https://asensopro.com/for/gym-fitness/): Gym software for the Philippines: memberships with QR passes, check-in by scan (offline too), renewals, visit-limited plans, reminders and a POS. Filipino: https://asensopro.com/fil/para-sa/gym-fitness/
+- [Hotel, inn & resort](https://asensopro.com/for/hotel-resort/): POS for small hotels, inns and resorts: room board, check-in, guest folio with restaurant and minibar charges, event bookings and deposits. Filipino: https://asensopro.com/fil/para-sa/hotel-resort/
+- [Freelancers & consultants](https://asensopro.com/for/freelancers/): For Filipino freelancers, VAs, designers and consultants: proposals, BIR-ready invoices, unpaid invoice tracking, 8% vs graduated tax estimate and Form 2307. Filipino: https://asensopro.com/fil/para-sa/freelancers/
+
+## Optional
+- [Pricing](https://asensopro.com/#pricing)
+- [Frequently asked questions](https://asensopro.com/#faq)

@@ -18,22 +18,29 @@ import { Card, PageHeader, Table } from "@/components/ui";
 import releaseManifest from "../../../site/releases/manifest.json";
 
 const GUIDES = [
-  ["Install on Windows 10/11", "Download AsensoPro-Windows-x64-v0.1.0.zip, extract all files to a folder (keep precodes_pos.exe, .dll files, and data/ together), then open precodes_pos.exe. If Windows SmartScreen appears on first launch, click More info → Run anyway."],
-  ["Install on Android phone or tablet", "Download AsensoPro-Android-v0.1.0.apk on your Android 8+ device, tap the downloaded APK file, and allow installation from your browser when prompted."],
+  ["Install on Windows 10/11", "Download AsensoPro Setup and open it. It installs for your Windows user only, so no administrator password is needed, and adds AsensoPro to the Start menu and desktop. If SmartScreen appears, click More info, then Run anyway. Your sales are saved in your Windows profile and are kept when you install a newer version."],
+  ["Install on Android phone or tablet", "Download the APK on your Android 8+ device, open it, and allow installing from your browser when asked. Almost every phone and tablet sold since 2017 uses the standard (64-bit) file; use the older-phones file only if the standard one says it is not compatible."],
   ["Activate a license and register a terminal", "In the POS app: Settings → Cloud & sync → Join existing account (or New cloud account). Each terminal keeps its own sequential receipt numbers."],
   ["Work offline", "Sales, receipts, shifts and stock keep working without internet. The app uploads everything when the connection returns. Do not uninstall the app while it shows pending uploads."],
-  ["Set up a printer", "Pair the printer with the tablet or PC first. Choose it from Print on the receipt screen. 58 mm and 80 mm thermal paper are supported."],
-  ["Back up and restore", "Settings → Backup → Back up and share saves a verified SQLite backup copy with SHA-256 checksum to Drive or local storage."],
+  ["Set up a receipt printer", "Android: pair the Bluetooth printer in Android Settings, then in AsensoPro open Settings → Printer → Find paired printers, pick it, and print a test page. Windows: install the printer's driver, then choose it when you tap Print. 58 mm and 80 mm paper are supported."],
+  ["Updates", "When a newer version is out, the owner sees a message in the app with a Download button. Install it over the old one; your data stays."],
+  ["Back up and restore", "Settings → Backup → Back up and share saves a verified copy with a SHA-256 checksum to Drive, email or local storage."],
 ];
 
-const PLATFORMS = [
-  { id: "windows", key: "windows", title: "AsensoPro for Windows", sub: "Windows 10 or 11 (64-bit) · USB/Bluetooth printers, scales & barcode scanners · Offline SQLite ledger", buttonLabel: "Download for Windows (.zip)" },
-  { id: "android", key: "android", title: "AsensoPro for Android", sub: "Android 8 or later · Tablets & phones · Camera barcode scanner & offline sales through brownouts", buttonLabel: "Download Android APK (.apk)" },
+const PLATFORMS: { id: string; key: string; title: string; sub: string; buttonLabel: string | null; alt?: { key: string; label: string } }[] = [
+  { id: "windows", key: "windows", title: "AsensoPro for Windows", sub: "Windows 10 or 11 (64-bit) · USB/Bluetooth printers, scales & barcode scanners · Offline SQLite ledger", buttonLabel: "Download installer (.exe)", alt: { key: "windows-portable", label: "Portable ZIP (no install)" } },
+  { id: "android", key: "android", title: "AsensoPro for Android", sub: "Android 8 or later · Tablets & phones · Camera barcode scanner & offline sales through brownouts", buttonLabel: "Download for Android (.apk)", alt: { key: "android-armv7", label: "Older 32-bit phones" } },
   { id: "mac", key: "macos", title: "AsensoPro for Mac", sub: "macOS 12 Monterey or later · Apple Silicon & Intel · Runs in Safari, Chrome, or Edge", buttonLabel: null },
   { id: "ios", key: "ios", title: "AsensoPro for iPhone & iPad", sub: "iOS & iPadOS 15 or later · Table ordering, bookings & owner reports in Safari or Home Screen app", buttonLabel: null },
 ];
 
 const MANIFEST_BY_PLATFORM = new Map(releaseManifest.items.map((item) => [item.platform, item]));
+
+function newer(a: string, b: string): boolean {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}
 
 function isDirectInstaller(url?: string | null): boolean {
   if (!url) return false;
@@ -63,8 +70,10 @@ function DownloadsContent({ signedIn }: { signedIn: boolean }) {
         {PLATFORMS.map((p) => {
           const rel = latest.data?.find((r) => r.platform === p.key);
           const bundled = MANIFEST_BY_PLATFORM.get(p.key);
-          const installerUrl = isDirectInstaller(rel?.download_url) ? rel!.download_url : bundled?.downloadUrl ?? null;
-          const version = rel?.version ?? bundled?.version ?? "0.1.0";
+          // The files bundled with this site win unless the provider published something newer.
+          const useRel = rel && isDirectInstaller(rel.download_url) && (!bundled || newer(rel.version, bundled.version));
+          const installerUrl = useRel ? rel!.download_url : bundled?.downloadUrl ?? null;
+          const version = useRel ? rel!.version : bundled?.version ?? rel?.version;
           return (
             <div key={p.id} id={p.id} className="scroll-mt-24 rounded-2xl border border-stone-200 bg-white p-5">
               <div className="flex items-start justify-between gap-3">
@@ -84,6 +93,11 @@ function DownloadsContent({ signedIn }: { signedIn: boolean }) {
                     className="inline-flex min-h-10 items-center rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
                   >
                     {p.buttonLabel}
+                  </a>
+                ) : null}
+                {p.alt && MANIFEST_BY_PLATFORM.get(p.alt.key) ? (
+                  <a href={MANIFEST_BY_PLATFORM.get(p.alt.key)!.downloadUrl} download={MANIFEST_BY_PLATFORM.get(p.alt.key)!.file} className="text-xs font-semibold text-navy underline">
+                    {p.alt.label} · {MANIFEST_BY_PLATFORM.get(p.alt.key)!.sizeMb} MB
                   </a>
                 ) : null}
                 <Link

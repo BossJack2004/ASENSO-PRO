@@ -34,7 +34,9 @@ try {
   }
 
   Write-Host "Building hardened AOT release ($Target) with Dart symbol obfuscation..."
-  & flutter build $Target --release --obfuscate "--split-debug-info=$symbolsDir" @defines
+  $extra = @()
+  if ($Target -eq "apk") { $extra += "--split-per-abi" }  # ~25 MB per phone instead of one 78 MB file
+  & flutter build $Target --release --obfuscate "--split-debug-info=$symbolsDir" @extra @defines
   if ($LASTEXITCODE -ne 0) {
     throw "flutter build $Target failed with exit code $LASTEXITCODE"
   }
@@ -49,12 +51,15 @@ try {
     Write-Host "Packaged: $zipPath"
     Write-Host "SHA-256 : $hash"
   } elseif ($Target -eq "apk") {
-    $apkPath = Join-Path $posDir "build\app\outputs\flutter-apk\app-release.apk"
-    $hash = (Get-FileHash -Path $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -Path "$apkPath.sha256" -Value "$hash  app-release.apk" -NoNewline
-    Write-Host "APK     : $apkPath"
-    Write-Host "SHA-256 : $hash"
+    foreach ($abi in @("arm64-v8a", "armeabi-v7a", "x86_64")) {
+      $apkPath = Join-Path $posDir "build\app\outputs\flutter-apk\app-$abi-release.apk"
+      if (-not (Test-Path $apkPath)) { continue }
+      $hash = (Get-FileHash -Path $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+      Write-Host "APK $abi : $apkPath ($([math]::Round((Get-Item $apkPath).Length / 1MB, 1)) MB)"
+      Write-Host "SHA-256 : $hash"
+    }
   }
+  Write-Host "Next: node scripts/stage-releases.mjs (needs both the Windows and the APK builds)"
 } finally {
   Pop-Location
 }

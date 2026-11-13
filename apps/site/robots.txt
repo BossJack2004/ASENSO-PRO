@@ -1,0 +1,88 @@
+# asensopro.com — public pages are open to search and AI answer engines.
+# The signed-in app, receipts, passes and menu links are private.
+
+User-agent: *
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: GPTBot
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: OAI-SearchBot
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: ClaudeBot
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: Claude-SearchBot
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: PerplexityBot
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+User-agent: Google-Extended
+Allow: /$
+Allow: /for/
+Allow: /fil/
+Allow: /assets/
+Allow: /register
+Allow: /downloads
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /releases/manifest.json
+Disallow: /
+
+Sitemap: https://asensopro.com/sitemap.xml

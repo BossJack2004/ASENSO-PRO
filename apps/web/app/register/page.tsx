@@ -89,7 +89,13 @@ function RegisterForm() {
     setFeatures(next);
     setTabs((t) => { const av = availableTabs(next); return [...t.filter((x) => av.includes(x)), ...av.filter((x) => !t.includes(x))]; });
   };
-  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "", slug: "" });
+  const [f, setF] = useState({ businessName: "", ownerName: params.get("name") ?? "", email: params.get("email") ?? "", password: "", contactNumber: "", address: "", industry: "", industryLabel: "", deploymentMode: "standalone_tablet", vatRegistered: false, tin: "", licenseKey: "", website: "", slug: "", starterCatalog: true });
+  // Landing pages link to /register?industry=<id> so the right screens are already picked.
+  useEffect(() => {
+    const pre = params.get("industry");
+    if (pre && INDUSTRY_BY_ID[pre]) pickIndustry(pre);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Follows the business name until the owner types their own.
   const [slugEdited, setSlugEdited] = useState(false);
   const slug = slugEdited ? f.slug : f.businessName ? slugify(f.businessName) : "";
@@ -250,6 +256,10 @@ function RegisterForm() {
             <input type="checkbox" checked={f.vatRegistered} onChange={set("vatRegistered")} /> VAT-registered (prices include 12% VAT)
           </label>
           {f.vatRegistered && <Field label="TIN"><Input value={f.tin} onChange={set("tin")} /></Field>}
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={f.starterCatalog} onChange={set("starterCatalog")} />
+            <span>Start with sample {isFreelanceIndustry(f.industry) ? "services and rates" : "items and prices"} for my kind of business<br /><span className="text-xs text-stone-500">So you can try a sale right away. Edit or delete them any time.</span></span>
+          </label>
         </div>
       )}
 

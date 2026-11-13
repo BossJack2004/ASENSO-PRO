@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
 import '../../core/rules.dart';
@@ -92,7 +93,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final done = remaining == 0;
     final needsRx = context.read<AppState>().needsRx;
     return Scaffold(
-      appBar: AppBar(title: const Text('Payment')),
+      appBar: AppBar(title: Text(tr('Payment'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
@@ -112,11 +113,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             const SizedBox(height: 16),
             if (needsRx) ...[
-              TextField(controller: rx, decoration: const InputDecoration(labelText: 'Prescription reference', helperText: 'Doctor, PRC number and Rx date. Required for prescription medicine.')),
+              TextField(controller: rx, decoration: InputDecoration(labelText: tr('Prescription reference'), helperText: 'Doctor, PRC number and Rx date. Required for prescription medicine.')),
               const SizedBox(height: 16),
             ],
             if (!done) ...[
-              const Text('How is the customer paying?', style: TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
+              Text(tr('How is the customer paying?'), style: const TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
               const SizedBox(height: 10),
               LayoutBuilder(builder: (_, c) {
                 final cols = c.maxWidth > 480 ? 4 : 3;
@@ -154,7 +155,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               if (method == 'cash') ...[
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  ActionChip(label: const Text('Exact'), onPressed: () => amount.text = (remaining / 100).toStringAsFixed(2)),
+                  ActionChip(label: Text(tr('Exact')), onPressed: () => amount.text = (remaining / 100).toStringAsFixed(2)),
                   for (final bill in [2000, 5000, 10000, 20000, 50000, 100000])
                     if (bill >= remaining) ActionChip(label: Text(formatPHP(bill), style: const TextStyle(fontFeatures: tabular)), onPressed: () => amount.text = (bill / 100).toStringAsFixed(2)),
                 ]),
@@ -181,7 +182,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       leading: Icon(_icons[p.method] ?? Icons.payments_outlined, color: brandNavy),
                       title: Text(paymentLabels[p.method]!, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: p.reference == null ? null : Text('Ref ${p.reference}'),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(formatPHP(p.amount), style: numStyle(16)), IconButton(tooltip: 'Remove', icon: const Icon(Icons.close, color: muted), onPressed: () => setState(() => payments.remove(p)))]),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(formatPHP(p.amount), style: numStyle(16)), IconButton(tooltip: tr('Remove'), icon: const Icon(Icons.close, color: muted), onPressed: () => setState(() => payments.remove(p)))]),
                     ),
                 ]),
               ),

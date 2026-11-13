@@ -33,8 +33,11 @@ class _SetupScreenState extends State<SetupScreen> {
   final pin2 = TextEditingController();
   final custom = TextEditingController();
   final header = TextEditingController(text: 'Salamat po!');
+  final cashier = TextEditingController();
+  final cashierPin = TextEditingController();
   String? industry;
   bool vat = false;
+  bool starters = true;
   bool saving = false;
 
   Future<void> _pickIndustry() async {
@@ -93,7 +96,14 @@ class _SetupScreenState extends State<SetupScreen> {
       vatRegistered: vat,
       receiptHeader: header.text.trim().isEmpty ? null : header.text.trim(),
     );
-    await context.read<AppState>().completeSetup(b, owner.text.trim(), pin.text);
+    await context.read<AppState>().completeSetup(
+      b,
+      owner.text.trim(),
+      pin.text,
+      cashierName: cashier.text.trim().isEmpty ? null : cashier.text.trim(),
+      cashierPin: cashier.text.trim().isEmpty ? null : cashierPin.text,
+      starterItems: starters,
+    );
   }
 
   @override
@@ -175,6 +185,38 @@ class _SetupScreenState extends State<SetupScreen> {
                         const SizedBox(width: 12),
                         Expanded(child: TextFormField(controller: pin2, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'Repeat PIN'), validator: (v) => v == pin.text ? null : 'PINs do not match')),
                       ]),
+                    ]),
+                    card('First cashier (optional)', [
+                      const Text('Add one now so you can hand over the tablet. You can add more staff later in Settings.', style: TextStyle(fontSize: 13, color: slate)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: TextFormField(controller: cashier, decoration: const InputDecoration(labelText: 'Cashier name'))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: cashierPin,
+                            obscureText: true,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            decoration: const InputDecoration(labelText: 'Cashier PIN'),
+                            validator: (v) {
+                              if (cashier.text.trim().isEmpty) return null;
+                              if (!RegExp(r'^\d{4,6}$').hasMatch(v ?? '')) return '4 to 6 digits';
+                              if (v == pin.text) return 'Use a different PIN from the owner';
+                              return null;
+                            },
+                          ),
+                        ),
+                      ]),
+                    ]),
+                    card('Products', [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(isFreelanceIndustry(industry) ? 'Start with sample services and rates' : 'Start with sample items and prices'),
+                        subtitle: Text(ind == null ? 'Typical items for your kind of business. Edit or delete them any time.' : 'Typical items for ${ind.label.toLowerCase()}. Edit or delete them any time.'),
+                        value: starters,
+                        onChanged: (v) => setState(() => starters = v),
+                      ),
                     ]),
                     const Text('Your data is saved on this tablet. If the tablet is lost, broken or reset, unsynced data is lost too. Back up from Settings, or connect to AsensoPro cloud.', style: TextStyle(fontSize: 13, color: slate)),
                     const SizedBox(height: 20),

@@ -4,7 +4,7 @@
 name: precodes_pos
 description: AsensoPro by Precodes IT Solutions (Jack Daniel Pineda | 09150652600), for Android tablets, phones, iOS and desktop. Works offline on one device; syncs to AsensoPro cloud when connected.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -31,6 +31,8 @@ dependencies:
   mobile_scanner: ^6.0.2           # camera QR scan on Android, iOS, macOS
   flutter_libserialport: ^0.6.0     # weighing scale on Windows, macOS, Linux
   usb_serial: ^0.5.2                # weighing scale on Android (USB-OTG)
+  print_bluetooth_thermal: ^1.2.1
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

@@ -7,7 +7,9 @@
 import 'package:flutter/foundation.dart';
 
 import 'core/cart.dart';
+import 'core/i18n.dart';
 import 'core/rules.dart';
+import 'core/starters.dart';
 import 'data/crypto_util.dart';
 import 'data/models.dart';
 import 'data/store.dart';
@@ -64,19 +66,55 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     business = await store.business();
+    appLanguage = await store.getSetting('language') == 'fil' ? 'fil' : 'en';
     final until = await store.getSetting('pin_locked_until');
     pinLockedUntil = until == null || until.isEmpty ? null : DateTime.tryParse(until);
     notifyListeners();
   }
 
+  /// Cashier screens in English or Filipino, for this device.
+  String get language => appLanguage;
+  Future<void> setLanguage(String lang) async {
+    appLanguage = lang == 'fil' ? 'fil' : 'en';
+    await store.setSetting('language', appLanguage);
+    notifyListeners();
+  }
+
   // Setup and sign-in ---------------------------------------------------------
 
-  Future<void> completeSetup(Business b, String ownerName, String ownerPin) async {
+  Future<void> completeSetup(Business b, String ownerName, String ownerPin, {String? cashierName, String? cashierPin, bool starterItems = false}) async {
     await store.saveBusiness(b);
     await store.setSetting('setup_at', DateTime.now().toUtc().toIso8601String());
     staff = await store.addStaff(ownerName, ownerPin, 'owner');
+    if (cashierName != null && cashierName.trim().isNotEmpty && cashierPin != null) {
+      await store.addStaff(cashierName.trim(), cashierPin, 'cashier');
+    }
     business = b;
+    if (starterItems) await addStarterItems();
     notifyListeners();
+  }
+
+  /// Adds typical items for this kind of business. Names that already exist are skipped.
+  /// Returns how many were added.
+  Future<int> addStarterItems() async {
+    final b = business;
+    if (b == null) return 0;
+    final items = starterCatalog(b.industry, b.businessType);
+    final existing = {for (final p in await store.products(includeIngredients: true)) p.name.toLowerCase()};
+    final cats = {for (final c in await store.categories()) c.name.toLowerCase(): c.id};
+    var added = 0;
+    for (final it in items) {
+      if (existing.contains(it.name.toLowerCase())) continue;
+      final catId = cats[it.category.toLowerCase()] ??= (await store.addCategory(it.category)).id;
+      await store.saveProduct(
+        Product(id: newId(), categoryId: catId, name: it.name, unit: it.unit, sellingPrice: it.price, trackStock: !it.service, isService: it.service),
+        isNew: true,
+      );
+      existing.add(it.name.toLowerCase());
+      added++;
+    }
+    notifyListeners();
+    return added;
   }
 
   Future<void> updateBusiness(Business b) async {
