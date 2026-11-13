@@ -109,6 +109,34 @@ class Business {
         brand: (j['brand'] as Map?)?.cast<String, String>() ?? const {},
       );
 
+  /// The business as the cloud sends it (a QR connection or a sync pull).
+  /// Anything the row leaves out keeps the value from [previous].
+  factory Business.fromCloud(Map<String, dynamic> j, {required String terminalCode, Business? previous}) {
+    bool flag(Object? v, bool fallback) => v == null ? fallback : v == true || v == 1;
+    List<String>? list(Object? v) => v is String && v.isNotEmpty ? (jsonDecode(v) as List).cast<String>() : null;
+    final type = j['business_type'] as String? ?? previous?.businessType ?? 'other';
+    final industry = j['industry'] as String? ?? previous?.industry;
+    final brand = j['brand'] is String && (j['brand'] as String).isNotEmpty ? (jsonDecode(j['brand'] as String) as Map).map((k, v) => MapEntry('$k', '$v')) : const <String, String>{};
+    return Business(
+      name: j['name'] as String? ?? previous?.name ?? '',
+      address: j['address'] as String? ?? previous?.address ?? '',
+      tin: j['tin'] as String? ?? previous?.tin,
+      businessType: type,
+      industry: industry,
+      industryLabel: j['industry_label'] as String? ?? previous?.industryLabel,
+      vatRegistered: flag(j['vat_registered'], previous?.vatRegistered ?? true),
+      vatRateBps: (j['vat_rate_bps'] as num?)?.toInt() ?? previous?.vatRateBps ?? 1200,
+      scPwdDiscountBps: (j['sc_pwd_discount_bps'] as num?)?.toInt() ?? previous?.scPwdDiscountBps ?? 2000,
+      scPwdVatExempt: flag(j['sc_pwd_vat_exempt'], previous?.scPwdVatExempt ?? true),
+      receiptHeader: j['receipt_header'] as String? ?? previous?.receiptHeader,
+      receiptFooter: j['receipt_footer'] as String? ?? previous?.receiptFooter,
+      terminalCode: terminalCode,
+      modules: list(j['enabled_modules']) ?? previous?.modules ?? industryById(industry)?.modules ?? defaultModules(type),
+      tabletLayout: list(j['tablet_layout']) ?? const [],
+      brand: brand,
+    );
+  }
+
   Business copyWith({String? name, String? address, String? tin, bool? vatRegistered, String? receiptHeader, String? receiptFooter, String? terminalCode, List<String>? modules, List<String>? tabletLayout, Map<String, String>? brand}) => Business(
         name: name ?? this.name,
         address: address ?? this.address,

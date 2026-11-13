@@ -61,8 +61,8 @@ test/
 
 | Screen | Functions |
 |---|---|
-| Setup | Business name, address, type, VAT status, TIN, receipt message, owner name and PIN. No hardware questions. |
-| PIN | Staff sign in with a 4 to 6 digit PIN. Works offline. |
+| Connect | First screen of a new install: a QR code and an 8-character code, nothing to fill in. Someone signed in on the website opens Connect a device, scans it and picks the branch; the app then loads the business, products and staff. Accounts are only made on the website. |
+| PIN | Staff sign in with a 4 to 6 digit PIN and see the screens their role allows. Works offline. PINs are set on the website (My account, or Staff). |
 | Sell | Product grid with photos, categories and search; tapping an item with sizes or add-ons opens a picker that enforces each group's limits; barcode scanners that type into the search box work (USB or Bluetooth HID); cart with quantity buttons; long-press a line for a line discount; order discount; Senior/PWD with ID number and group-meal share; order type; hold and resume orders. |
 | Payment | Cash with quick bills and change, GCash, Maya, bank transfer (reference required), debit/credit card (last 4 digits only), split payments. |
 | Receipt | Shown after every sale. Share as PDF (Messenger, Viber, email, Files) or print to any printer the OS knows. Never blocks the sale. |
@@ -89,10 +89,15 @@ The full protocol is in [offline-sync.md](offline-sync.md).
 
 ## From one tablet to the cloud
 
-Settings → Cloud & sync:
+A device joins a business by QR code (`lib/ui/widgets/connect_panel.dart`, `apps/api/src/routes/pairing.ts`):
 
-- **New cloud account** registers the business on the server using the tablet's business details, registers the tablet with its existing terminal code, links the local owner to the cloud owner, then uploads everything recorded so far. Categories and products go first, then shifts, sales, refunds and the rest, in the order they happened.
-- **Join existing account** registers this device under an existing business (a second terminal or a new branch).
+1. The app calls `POST /device-pairings` (no sign-in) and shows the returned link as a QR, with the code under it. Codes last 10 minutes.
+2. On the website, Connect a device (`/connect`) reads the QR with the camera, or takes the typed code. The owner picks the branch and names the device. If they have no PIN yet they choose one there. `POST /device-pairings/approve` registers the terminal.
+3. The app, which asks every 4 seconds while the code is on screen, collects its device id, license token and session once (`POST /device-pairings/:id/claim`), saves the business from the cloud, and runs a full sync.
+
+The QR is a link to `/connect?code=…`, so a phone's own camera app opens the right page too, and Approve on this device instead opens it in the browser when the app and the owner's sign-in are on the same phone. The app never asks for a server address, email, password or license key.
+
+A device that was set up on its own by an earlier version connects the same way from Settings → Cloud & sync. It keeps its terminal code, its local owner is linked to the account that approved it, and everything recorded so far uploads in the order it happened. Once connected, business and receipt details are changed on the website and sync down.
 
 Staff created only on the tablet have no cloud login. Their sales upload under the owner's account; the receipt stored on the tablet keeps the original cashier name. Staff created in the dashboard sync down with their PIN hashes and can sign in on the tablet offline.
 
@@ -161,7 +166,7 @@ The tablet, phone and desktop app share the web app's palette and shapes. `lib/u
 | Receipt | Navy banner with a check mark that pops in, the sale number and the change |
 | Tables | Free and busy counts, white tiles for free tables, orange tiles for tables with an open order |
 | Orders (kitchen) | Ticket cards with a large number, minutes waiting (red after 15), dashed divider, quantities in orange, green Ready state. The pickup display is navy with orange numbers. |
-| Setup | Navy header with the logo; cards for business, kind of business (a grouped list of 24 choices plus Something else) and owner PIN |
+| Connect | Navy panel with the logo and three numbered steps; white card with the QR, the code, a countdown and Approve on this device instead. Stacked on phones |
 | Products | Header with Category and Import CSV, search, one card list with photo or initials, pills for Service, Ingredient, Recipe, options and Rx. The form offers the units for the kind of business as chips. |
 | Stock and Receive | Low-stock count filter, large quantities in a card list, low and negative pills; Receive delivery with scan field and a fixed bottom bar |
 | Sales and sale detail | Day picker with total for the day, status pills (Paid, Voided, Refunded); detail with a large total and receipt-style items and payments |

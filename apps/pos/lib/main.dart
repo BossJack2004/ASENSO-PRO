@@ -16,7 +16,7 @@ import 'sync/api_client.dart';
 import 'sync/sync_service.dart';
 import 'ui/screens/home_shell.dart';
 import 'ui/screens/pin_screen.dart';
-import 'ui/screens/setup_screen.dart';
+import 'ui/screens/connect_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -47,7 +47,8 @@ class PrecodesPosApp extends StatelessWidget {
     final app = context.watch<AppState>();
     final Widget home;
     if (app.business == null) {
-      home = const SetupScreen();
+      // Nothing is set up on the device: the business is made on the website and this device joins it by QR.
+      home = const ConnectScreen();
     } else if (app.staff == null) {
       home = const PinScreen();
     } else {

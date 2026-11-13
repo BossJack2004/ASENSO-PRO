@@ -12,7 +12,7 @@ import { conflict, forbidden, HttpError, json, notFound, readJson, v, type Route
 import type { D1PreparedStatement } from "../db.js";
 import { sendEmail, sendLater } from "../email.js";
 import { planLimit } from "./plans.js";
-import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Ctx } from "../context.js";
+import { assertBranch, auditStmt, branchFilter, hasAny, requireTenant, type Auth, type Ctx } from "../context.js";
 
 /** businesses.onboarding_step at or above this means the owner hid the setup checklist. */
 const ONBOARDING_DISMISSED_STEP = 99;
@@ -133,7 +133,110 @@ export async function issueLicenseToken(ctx: Ctx, tenantId: string, deviceId: st
   return token;
 }
 
-const PLATFORMS = ["android", "ios", "windows", "macos", "linux", "web"] as const;
+export const PLATFORMS = ["android", "ios", "windows", "macos", "linux", "web"] as const;
+
+export interface DeviceRequest {
+  branchId: string;
+  fingerprint: string;
+  platform: (typeof PLATFORMS)[number];
+  name: string;
+  appVersion?: string;
+  /** A device that issued receipts offline asks to keep its receipt prefix. */
+  requestedCode?: string;
+}
+
+export interface DeviceResult {
+  deviceId: string;
+  /** The branch the terminal belongs to. A device registered before keeps its branch. */
+  branchId: string;
+  terminalCode: string;
+  licenseToken: string;
+  reused: boolean;
+}
+
+/**
+ * Registers a POS terminal for the caller's business, or returns the existing
+ * registration when this device (same fingerprint) is already active. Used by
+ * POST /devices and by QR pairing.
+ */
+export async function registerDevice(ctx: Ctx, a: Auth & { tenantId: string }, d: DeviceRequest): Promise<DeviceResult> {
+  const { branchId, fingerprint, platform, name, appVersion, requestedCode } = d;
+  await assertBranch(ctx, a, branchId);
+
+  const existing = await first<{ id: string; branch_id: string; terminal_code: string }>(
+    ctx.db,
+    "SELECT id, branch_id, terminal_code FROM registered_devices WHERE tenant_id = ? AND hardware_fingerprint = ? AND status = 'active'",
+    a.tenantId,
+    fingerprint,
+  );
+  if (existing) {
+    return { deviceId: existing.id, branchId: existing.branch_id, terminalCode: existing.terminal_code, licenseToken: await issueLicenseToken(ctx, a.tenantId, existing.id), reused: true };
+  }
+
+  // Reclaim an unused web terminal in the same branch when browser localStorage was cleared or never saved.
+  if (platform === "web" && !requestedCode) {
+    const unusedWeb = await first<{ id: string; terminal_code: string }>(
+      ctx.db,
+      `SELECT d.id, d.terminal_code FROM registered_devices d
+        WHERE d.tenant_id = ? AND d.branch_id = ? AND d.platform = 'web' AND d.status = 'active'
+          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.device_id = d.id)
+        ORDER BY d.created_at ASC LIMIT 1`,
+      a.tenantId,
+      branchId,
+    );
+    if (unusedWeb) {
+      const lic = await currentLicense(ctx, a.tenantId);
+      if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
+      const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, unusedWeb.id);
+      await ctx.db.batch([
+        stmt(ctx.db, "UPDATE registered_devices SET hardware_fingerprint = ?, name = ?, last_seen_at = ? WHERE id = ?", fingerprint, name, issuedAt, unusedWeb.id),
+        upsertLicenseDeviceStmt(ctx, lic.id, unusedWeb.id, issuedAt),
+      ]);
+      return { deviceId: unusedWeb.id, branchId, terminalCode: unusedWeb.terminal_code, licenseToken: token, reused: true };
+    }
+  }
+
+  const lic = await currentLicense(ctx, a.tenantId);
+  if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
+  const n = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM registered_devices WHERE tenant_id = ? AND status = 'active'", a.tenantId);
+  if (n!.n >= lic.max_terminals) await planLimit(ctx, a.tenantId, "devices", lic.max_terminals);
+
+  const id = uuid();
+  let code = requestedCode;
+  if (!code) {
+    // Revoked terminals keep their code (their receipts carry it), so take the first free number.
+    const taken = new Set((await all<{ terminal_code: string }>(ctx.db, "SELECT terminal_code FROM registered_devices WHERE tenant_id = ?", a.tenantId)).map((x) => x.terminal_code));
+    let i = n!.n + 1;
+    while (taken.has(`T${String(i).padStart(2, "0")}`)) i++;
+    code = `T${String(i).padStart(2, "0")}`;
+  }
+  // Sign before writing to D1 so a key error can never leave an orphaned device row.
+  const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, id);
+  try {
+    await ctx.db.batch([
+      stmt(
+        ctx.db,
+        "INSERT INTO registered_devices (id, tenant_id, branch_id, terminal_code, name, platform, hardware_fingerprint, app_version, last_seen_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        id,
+        a.tenantId,
+        branchId,
+        code,
+        name,
+        platform,
+        fingerprint,
+        appVersion,
+        issuedAt,
+        issuedAt,
+      ),
+      upsertLicenseDeviceStmt(ctx, lic.id, id, issuedAt),
+      auditStmt(ctx, "device.registered", { type: "device", id, after: { branchId, code } }),
+    ]);
+  } catch (e) {
+    if (isUniqueViolation(e)) throw conflict("terminal code already in use");
+    throw e;
+  }
+  return { deviceId: id, branchId, terminalCode: code, licenseToken: token, reused: false };
+}
 
 export function registerLicensingRoutes(r: Router<Ctx>) {
   r.get("/api/v1/licenses/current", async (_req, ctx) => {
@@ -222,80 +325,16 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
   r.post("/api/v1/devices", async (req, ctx) => {
     const a = requireTenant(ctx, "devices.manage");
     const b = await readJson(req);
-    const branchId = v.str(b, "branchId");
-    await assertBranch(ctx, a, branchId);
-    const fingerprint = v.str(b, "hardwareFingerprint", { max: 200 });
-    const platform = v.oneOf(b, "platform", PLATFORMS);
-    const name = v.str(b, "name", { max: 60 });
-    const appVersion = v.str(b, "appVersion", { optional: true });
-    const requestedCode = v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase();
-
-    const existing = await first<{ id: string; status: string; terminal_code: string }>(
-      ctx.db,
-      "SELECT id, status, terminal_code FROM registered_devices WHERE tenant_id = ? AND hardware_fingerprint = ?",
-      a.tenantId,
-      fingerprint,
-    );
-    if (existing?.status === "active") {
-      return json({ deviceId: existing.id, terminalCode: existing.terminal_code, licenseToken: await issueLicenseToken(ctx, a.tenantId, existing.id), reused: true });
-    }
-
-    // Reclaim an unused web terminal in the same branch when browser localStorage was cleared or never saved.
-    if (platform === "web" && !requestedCode) {
-      const unusedWeb = await first<{ id: string; terminal_code: string }>(
-        ctx.db,
-        `SELECT d.id, d.terminal_code FROM registered_devices d
-          WHERE d.tenant_id = ? AND d.branch_id = ? AND d.platform = 'web' AND d.status = 'active'
-            AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.device_id = d.id)
-          ORDER BY d.created_at ASC LIMIT 1`,
-        a.tenantId,
-        branchId,
-      );
-      if (unusedWeb) {
-        const lic = await currentLicense(ctx, a.tenantId);
-        if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
-        const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, unusedWeb.id);
-        await ctx.db.batch([
-          stmt(ctx.db, "UPDATE registered_devices SET hardware_fingerprint = ?, name = ?, last_seen_at = ? WHERE id = ?", fingerprint, name, issuedAt, unusedWeb.id),
-          upsertLicenseDeviceStmt(ctx, lic.id, unusedWeb.id, issuedAt),
-        ]);
-        return json({ deviceId: unusedWeb.id, terminalCode: unusedWeb.terminal_code, licenseToken: token, reused: true });
-      }
-    }
-
-    const lic = await currentLicense(ctx, a.tenantId);
-    if (lic.status !== "active") throw forbidden(`license is ${lic.status}`);
-    const n = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM registered_devices WHERE tenant_id = ? AND status = 'active'", a.tenantId);
-    if (n!.n >= lic.max_terminals) await planLimit(ctx, a.tenantId, "devices", lic.max_terminals);
-
-    const id = uuid();
-    const code = requestedCode ?? `T${String(n!.n + 1).padStart(2, "0")}`;
-    // Sign before writing to D1 so a key error can never leave an orphaned device row.
-    const { token, issuedAt } = await buildSignedLicense(ctx, lic, a.tenantId, id);
-    try {
-      await ctx.db.batch([
-        stmt(
-          ctx.db,
-          "INSERT INTO registered_devices (id, tenant_id, branch_id, terminal_code, name, platform, hardware_fingerprint, app_version, last_seen_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-          id,
-          a.tenantId,
-          branchId,
-          code,
-          name,
-          platform,
-          fingerprint,
-          appVersion,
-          issuedAt,
-          issuedAt,
-        ),
-        upsertLicenseDeviceStmt(ctx, lic.id, id, issuedAt),
-        auditStmt(ctx, "device.registered", { type: "device", id, after: { branchId, code } }),
-      ]);
-    } catch (e) {
-      if (isUniqueViolation(e)) throw conflict("terminal code already in use");
-      throw e;
-    }
-    return json({ deviceId: id, terminalCode: code, licenseToken: token }, 201);
+    const out = await registerDevice(ctx, a, {
+      branchId: v.str(b, "branchId"),
+      fingerprint: v.str(b, "hardwareFingerprint", { max: 200 }),
+      platform: v.oneOf(b, "platform", PLATFORMS),
+      name: v.str(b, "name", { max: 60 }),
+      appVersion: v.str(b, "appVersion", { optional: true }),
+      requestedCode: v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase(),
+    });
+    const body = { deviceId: out.deviceId, terminalCode: out.terminalCode, licenseToken: out.licenseToken };
+    return out.reused ? json({ ...body, reused: true }) : json(body, 201);
   });
 
   /** Owners see every terminal. Staff who sell, operate shifts, or run readings see their branches' terminals. */

@@ -2,6 +2,24 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.32.0 - 2026-11-13 (apps 0.3.0)
+
+### Changed
+- Accounts are made on the website only. A new install of the app no longer shows a set-up form: it shows a QR code. The owner signs in on the website, opens Connect a device (`/connect`), scans the code with the camera (or types it), picks the branch, and the device loads the business, products and staff by itself. No server address, email, password or license key is typed on the device.
+- Settings, Cloud & sync on a device that is not connected shows the same QR instead of the New cloud account and Join existing account forms. The sync status reads in plain words.
+- Once a device is connected, business and receipt details come from the website and are read-only on the device.
+- After signing in, the website returns to the page that was asked for with its query, so a scanned code survives the sign-in.
+
+### Added
+- API: `POST /device-pairings`, `POST /device-pairings/:id/claim`, `GET /device-pairings/by-code/:code`, `POST /device-pairings/approve`, and `PUT /auth/pin` (migration 0028). Codes last 10 minutes and are collected once, only by the device that asked.
+- Website: PIN for the app in My account, and a PIN field while connecting a device for an owner who has none.
+- The website's scanner works on any camera: the browser's own QR reader where it has one, `jsqr` elsewhere (iPhone, Windows, Mac).
+
+### Fixed
+- Staff made on the website with their own access (role `custom`) could not be saved on a device, which stopped the sync and kept cashiers and managers from signing in by PIN. The local staff table accepts them now (local schema 4).
+- A new terminal could be refused with "terminal code already in use" after another terminal was revoked. The next free code is used.
+- The device sent `0.1.0` as its app version on every heartbeat.
+
 ## 0.31.0 - 2026-11-13 (apps 0.2.0)
 
 ### Added

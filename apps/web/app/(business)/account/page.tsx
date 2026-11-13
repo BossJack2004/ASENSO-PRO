@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useMe } from "@/components/me";
 import { ChangePassword } from "@/components/change-password";
+import { TerminalPin } from "@/components/terminal-pin";
 import { Button, Card, ErrorText, Field, Input, PageHeader, useToast } from "@/components/ui";
 
 /** Password and two-factor setup. */
@@ -51,6 +52,7 @@ export default function AccountPage() {
         </div>
       )}
       <ChangePassword />
+      {me && !isProvider && <TerminalPin hasPin={!!me.user.has_pin} />}
       <Card title="Two-factor authentication">
         {me?.user.has_2fa ? (
           <p className="text-sm">On. You will be asked for a code from your authenticator app at each sign-in.</p>

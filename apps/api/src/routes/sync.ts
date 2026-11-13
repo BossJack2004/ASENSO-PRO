@@ -193,7 +193,7 @@ export function registerSyncRoutes(r: Router<Ctx>, dispatch: Dispatch) {
     };
     // Business settings travel on a full pull, and whenever the owner or the Business Builder changed them.
     if (since === 0 || u.get("includeReference") === "1" || changed.some((c) => c.entity === "business")) {
-      out.business = await first(ctx.db, "SELECT name, address, tin, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt, receipt_header, receipt_footer, timezone, enabled_modules, tablet_layout, brand, industry, industry_label FROM businesses WHERE tenant_id = ?", a.tenantId);
+      out.business = await first(ctx.db, "SELECT name, address, tin, business_type, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt, receipt_header, receipt_footer, timezone, enabled_modules, tablet_layout, brand, industry, industry_label FROM businesses WHERE tenant_id = ?", a.tenantId);
     }
     // Options, recipes and photos travel with their product. On a full pull
     // that is every product; otherwise only the products that changed.

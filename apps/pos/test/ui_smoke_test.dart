@@ -4,10 +4,13 @@
 // Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
 // Proprietary & Confidential — See LICENSE in repository root.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:precodes_pos/app_state.dart';
 import 'package:precodes_pos/core/industries.dart';
 import 'package:precodes_pos/data/models.dart';
@@ -15,6 +18,7 @@ import 'package:precodes_pos/data/store.dart';
 import 'package:precodes_pos/main.dart';
 import 'package:precodes_pos/sync/api_client.dart';
 import 'package:precodes_pos/sync/sync_service.dart';
+import 'package:precodes_pos/ui/widgets/connect_panel.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -33,7 +37,7 @@ void main() {
     });
   }
 
-  Future<(Directory, LocalStore, SyncService, AppState)> openTestEnv(WidgetTester tester) async {
+  Future<(Directory, LocalStore, SyncService, AppState)> openTestEnv(WidgetTester tester, {http.Client? client}) async {
     late Directory dir;
     late LocalStore store;
     late SyncService sync;
@@ -41,7 +45,7 @@ void main() {
     await tester.runAsync(() async {
       dir = await Directory.systemTemp.createTemp('pos_ui_smoke');
       store = await LocalStore.open(overridePath: dir.path);
-      sync = SyncService(store, ApiClient(store));
+      sync = SyncService(store, ApiClient(store, client: client));
       app = AppState(store, sync);
       await app.load();
     });
@@ -64,37 +68,35 @@ void main() {
     );
   }
 
-  testWidgets('SetupScreen lists all 8 groups including Markets & Freelancers on Android phone (412x915)', (tester) async {
-    setViewport(tester, const Size(412, 915));
-    final (_, _, sync, app) = await openTestEnv(tester);
+  /// A cloud that hands out one code and never approves it.
+  http.Client waitingCloud() => MockClient((req) async {
+        if (req.url.path == '/api/v1/device-pairings') {
+          return http.Response(jsonEncode({'pairingId': 'p1', 'code': 'ABCDEFGH', 'secret': 's', 'connectUrl': 'https://app.example.ph/connect?code=ABCDEFGH', 'expiresAt': DateTime.now().toUtc().add(const Duration(minutes: 10)).toIso8601String(), 'pollSeconds': 4}), 201, headers: {'content-type': 'application/json'});
+        }
+        return http.Response(jsonEncode({'status': 'pending'}), 200, headers: {'content-type': 'application/json'});
+      });
 
-    await tester.pumpWidget(buildApp(app, sync));
-    await tester.pumpAndSettle();
+  for (final (name, size) in [('Android phone (412x915)', const Size(412, 915)), ('Windows desktop (1280x800)', const Size(1280, 800))]) {
+    testWidgets('A new install shows the QR to connect, with nothing to fill in, on $name', (tester) async {
+      setViewport(tester, size);
+      final (_, _, sync, app) = await openTestEnv(tester, client: waitingCloud());
 
-    expect(find.text('Set up your business'), findsOneWidget);
-    expect(find.text('Choose one'), findsOneWidget);
+      await tester.pumpWidget(buildApp(app, sync));
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump();
+      }
 
-    await tester.ensureVisible(find.text('Choose one'));
-    await tester.tap(find.text('Choose one'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('What kind of business is it?'), findsOneWidget);
-    expect(find.text('Markets'), findsOneWidget);
-
-    final listFinder = find.byType(Scrollable).last;
-    await tester.scrollUntilVisible(
-      find.text('Web, software & IT freelancer'),
-      250,
-      scrollable: listFinder,
-    );
-    expect(find.text('Freelancers'), findsOneWidget);
-
-    await tester.tap(find.text('Web, software & IT freelancer'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Web, software & IT freelancer'), findsOneWidget);
-    expect(find.text('Open workspace'), findsOneWidget);
-  });
+      expect(find.text('Connect this device'), findsOneWidget);
+      expect(find.byType(QrCode), findsOneWidget);
+      expect(find.text('ABCD-EFGH'), findsOneWidget);
+      expect(find.textContaining('app.example.ph'), findsOneWidget);
+      // Accounts are made on the website: no business form, email, password, server or license key here.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Create one free on the website'), findsOneWidget);
+    });
+  }
 
   testWidgets('Freelancer workspace renders clean tabs without store clutter on Windows Desktop (1280x800) & Android Phone (412x915)', (tester) async {
     setViewport(tester, const Size(1280, 800));

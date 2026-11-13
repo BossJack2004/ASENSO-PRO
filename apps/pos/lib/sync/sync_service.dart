@@ -16,6 +16,7 @@ import '../core/rules.dart';
 import '../data/crypto_util.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../version.dart';
 import 'api_client.dart';
 
 Future<String> imagesDirectory() async => '${(await getApplicationDocumentsDirectory()).path}/product_images';
@@ -26,6 +27,36 @@ const licensePublicJwk = String.fromEnvironment(
   'LICENSE_PUBLIC_JWK',
   defaultValue: '{"key_ops":["verify"],"ext":true,"crv":"Ed25519","x":"xw9WnKB5ilHwIyBa2K7GU33NwdreQuawSUVWkAw_wBI","kty":"OKP"}',
 );
+
+/// Where the app finds AsensoPro cloud. Set at build time with
+/// --dart-define=DEFAULT_API_URL=...; nobody types it in.
+const defaultApiUrl = String.fromEnvironment('DEFAULT_API_URL', defaultValue: kDebugMode ? 'http://127.0.0.1:8787' : 'https://asensopro.pages.dev');
+
+/// A code this device is showing as a QR, waiting for someone on the website to approve it.
+class DevicePairing {
+  const DevicePairing({required this.id, required this.code, required this.secret, required this.connectUrl, required this.expiresAt, this.pollSeconds = 4});
+  final String id;
+  final String code;
+  final String secret;
+
+  /// What the QR holds: the website's Connect a device page with the code filled in.
+  final String connectUrl;
+  final DateTime expiresAt;
+  final int pollSeconds;
+
+  /// ABCD-EFGH, easier to read aloud and type.
+  String get prettyCode => code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
+  bool get expired => !DateTime.now().toUtc().isBefore(expiresAt);
+
+  factory DevicePairing.fromJson(Map<String, dynamic> j) => DevicePairing(
+        id: j['pairingId'] as String,
+        code: j['code'] as String,
+        secret: j['secret'] as String,
+        connectUrl: j['connectUrl'] as String,
+        expiresAt: DateTime.parse(j['expiresAt'] as String).toUtc(),
+        pollSeconds: (j['pollSeconds'] as num?)?.toInt() ?? 4,
+      );
+}
 
 enum SyncState { standalone, synced, pending, syncing, failed, attention }
 
@@ -127,62 +158,71 @@ class SyncService extends ChangeNotifier {
   }
 
   // Connecting ----------------------------------------------------------------
+  //
+  // Accounts are made on the website. A device joins a business by showing a
+  // QR code that someone signed in on the website scans and approves; the app
+  // never asks for an email, password, server address or license key.
 
-  /// Creates a cloud account for this standalone business (onboarding steps 1-7 on the server).
-  Future<void> createCloudAccount({required String apiUrl, required Business business, required String ownerName, required String email, required String password, required String contactNumber, String? licenseKey}) async {
-    await store.setSetting('api_url', apiUrl.replaceAll(RegExp(r'/+$'), ''));
-    final r = await api.call('POST', '/api/v1/auth/register', auth: false, body: {
-      'email': email,
-      'password': password,
-      'businessName': business.name,
-      'ownerName': ownerName,
-      'contactNumber': contactNumber,
-      'address': business.address,
-      'businessType': business.businessType,
-      if (business.industry != null) 'industry': business.industry,
-      if (business.industry == 'custom') 'industryLabel': business.industryLabel,
-      'deploymentMode': 'standalone_tablet',
-      'vatRegistered': business.vatRegistered,
-      if (business.tin != null) 'tin': business.tin,
-      if (licenseKey != null && licenseKey.isNotEmpty) 'licenseKey': licenseKey,
-    }) as Map<String, dynamic>;
-    await api.saveTokens(r);
-    await _registerThisDevice(branchId: r['branchId'] as String, business: business, email: email, password: password);
-  }
-
-  /// Joins an existing cloud business (another branch, or a second terminal).
-  Future<void> connectExisting({required String apiUrl, required String email, required String password, required Business business, String? branchId, String? totp}) async {
-    await store.setSetting('api_url', apiUrl.replaceAll(RegExp(r'/+$'), ''));
-    await api.login(email, password, totp: totp);
-    final branches = (await api.call('GET', '/api/v1/branches') as List).cast<Map<String, dynamic>>();
-    if (branches.isEmpty) throw const ApiException(403, 'no_branch', 'this account has no branch assigned');
-    await _registerThisDevice(branchId: branchId ?? branches.first['id'] as String, business: business, email: email, password: password, totp: totp);
-  }
-
-  Future<void> _registerThisDevice({required String branchId, required Business business, required String email, required String password, String? totp}) async {
+  Future<String> _fingerprint() async {
     var fingerprint = await store.getSetting('device_fingerprint');
     if (fingerprint == null) {
       fingerprint = '${Platform.operatingSystem}-${List.generate(16, (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
       await store.setSetting('device_fingerprint', fingerprint);
     }
-    final dev = await api.call('POST', '/api/v1/devices', body: {
-      'branchId': branchId,
-      'name': '${business.name} ${business.terminalCode}',
+    return fingerprint;
+  }
+
+  /// Asks the server for a code to show as a QR.
+  Future<DevicePairing> startPairing() async {
+    if (await store.getSetting('api_url') == null) await store.setSetting('api_url', defaultApiUrl);
+    // A device that already sold on its own keeps its name and receipt prefix.
+    final local = await store.business();
+    final r = await api.call('POST', '/api/v1/device-pairings', auth: false, body: {
       'platform': Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.isWindows ? 'windows' : Platform.isMacOS ? 'macos' : 'linux',
-      'hardwareFingerprint': fingerprint,
-      // Keep the local document prefix so receipts issued offline keep their numbers.
-      'terminalCode': business.terminalCode,
+      'hardwareFingerprint': await _fingerprint(),
+      'appVersion': appVersion,
+      if (local != null) 'name': '${local.name} ${local.terminalCode}',
+      if (local != null) 'terminalCode': local.terminalCode,
     }) as Map<String, dynamic>;
-    await store.setSetting('device_id', dev['deviceId'] as String);
-    await store.setSetting('branch_id', branchId);
-    await store.setSetting('license_token', dev['licenseToken'] as String);
-    await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
-    // Sessions bound to the device end if the device is revoked.
-    await api.login(email, password, deviceId: dev['deviceId'] as String, totp: totp);
-    final me = await api.call('GET', '/api/v1/auth/me') as Map<String, dynamic>;
-    final owner = (await store.staff()).where((s) => s.role == 'owner' && s.serverId == null);
-    if (owner.isNotEmpty && me['isOwner'] == true) await store.linkStaffToServer(owner.first.id, (me['user'] as Map)['id'] as String);
+    return DevicePairing.fromJson(r);
+  }
+
+  /// Null while nobody has approved the code yet; the registration once they have.
+  /// Throws [ApiException] with code `pairing_expired` when a new code is needed.
+  Future<Map<String, dynamic>?> checkPairing(DevicePairing p) async {
+    final r = await api.call('POST', '/api/v1/device-pairings/${p.id}/claim', auth: false, body: {'secret': p.secret}) as Map<String, dynamic>;
+    return r['status'] == 'approved' ? r : null;
+  }
+
+  /// Saves an approved registration, then loads the business, products and staff.
+  Future<void> completePairing(Map<String, dynamic> r) async {
+    await api.saveTokens(r);
+    final now = DateTime.now().toUtc().toIso8601String();
+    await store.setSetting('device_id', r['deviceId'] as String);
+    await store.setSetting('branch_id', r['branchId'] as String);
+    await store.setSetting('license_token', r['licenseToken'] as String);
+    await store.setSetting('last_server_contact', now);
+    if (r['serverTime'] != null) await store.setSetting('last_server_time', r['serverTime'] as String);
+    await store.setSetting('pull_cursor', null);
+
+    final local = await store.business();
+    final cloud = r['business'] as Map<String, dynamic>?;
+    if (local == null) {
+      await store.saveBusiness(Business.fromCloud(cloud ?? const {}, terminalCode: r['terminalCode'] as String));
+      await store.setSetting('setup_at', now);
+    } else {
+      // This device sold on its own before: its owner becomes the cloud owner, so past sales keep their cashier.
+      try {
+        final me = await api.call('GET', '/api/v1/auth/me') as Map<String, dynamic>;
+        final owner = (await store.staff()).where((s) => s.role == 'owner' && s.serverId == null);
+        if (owner.isNotEmpty && me['isOwner'] == true) await store.linkStaffToServer(owner.first.id, (me['user'] as Map)['id'] as String);
+      } on ApiException {
+        // Not essential; sales still upload under the account that approved the device.
+      }
+    }
+    // Products and staff first, so the PIN screen that appears next already knows who may sign in.
     await run();
+    onBusinessChanged?.call();
   }
 
   Future<void> disconnect() async {
@@ -274,15 +314,12 @@ class SyncService extends ChangeNotifier {
     final branch = await store.getSetting('branch_id');
     final data = await api.call('GET', '/api/v1/sync/pull?since=$since&branchId=$branch') as Map<String, dynamic>;
     await store.applyPull(data);
-    // Modules switched on in the dashboard (Settings → Modules) apply here too.
+    // The website is where the business is set up: its name, receipt details,
+    // features, tab order and white label all apply here.
     final biz = data['business'] as Map<String, dynamic>?;
     final local = await store.business();
-    // Features, tab order and white label set in the Business Builder apply here too.
     if (biz != null && local != null) {
-      final mods = biz['enabled_modules'] == null ? null : (jsonDecode(biz['enabled_modules'] as String) as List).cast<String>();
-      final layout = biz['tablet_layout'] == null ? const <String>[] : (jsonDecode(biz['tablet_layout'] as String) as List).cast<String>();
-      final brand = biz['brand'] == null ? const <String, String>{} : (jsonDecode(biz['brand'] as String) as Map).map((k, v) => MapEntry('$k', '$v'));
-      await store.saveBusiness(local.copyWith(modules: mods, tabletLayout: layout, brand: brand));
+      await store.saveBusiness(Business.fromCloud(biz, terminalCode: local.terminalCode, previous: local));
       onBusinessChanged?.call();
     }
   }
@@ -309,8 +346,10 @@ class SyncService extends ChangeNotifier {
       }
       await store.purgeImage(im['id'] as String);
     }
+    final missing = await store.imagesToDownload();
+    if (missing.isEmpty) return;
     final dir = await imagesDirectory();
-    for (final im in await store.imagesToDownload()) {
+    for (final im in missing) {
       try {
         final bytes = await api.download('/api/v1/products/${im['product_id']}/images/${im['id']}');
         final f = File('$dir/${im['id']}.jpg');
@@ -325,7 +364,7 @@ class SyncService extends ChangeNotifier {
 
   Future<void> _heartbeat() async {
     final deviceId = await store.getSetting('device_id');
-    final r = await api.call('POST', '/api/v1/devices/$deviceId/heartbeat', body: {'appVersion': '0.1.0'}) as Map<String, dynamic>;
+    final r = await api.call('POST', '/api/v1/devices/$deviceId/heartbeat', body: {'appVersion': appVersion}) as Map<String, dynamic>;
     await store.setSetting('license_token', r['licenseToken'] as String);
     await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
     await store.setSetting('last_server_time', r['serverTime'] as String);

@@ -9,7 +9,28 @@
 /// one business, so tenant_id is omitted locally and added by the server.
 library;
 
-const schemaVersion = 3;
+const schemaVersion = 4;
+
+const _staffTable = '''(
+    id TEXT PRIMARY KEY,
+    server_id TEXT,
+    full_name TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner','branch_manager','cashier','custom')),
+    permissions TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  )''';
+
+/// Version 4: staff from the cloud carry the exact access the owner gave them
+/// (role 'custom'). The first staff table refused that role, so cashiers and
+/// managers made on the website could not be saved on the device.
+const schemaV4 = <String>[
+  'CREATE TABLE staff_v4 $_staffTable',
+  'INSERT INTO staff_v4 (id, server_id, full_name, pin_hash, role, permissions, active, created_at) SELECT id, server_id, full_name, pin_hash, role, permissions, active, created_at FROM staff',
+  'DROP TABLE staff',
+  'ALTER TABLE staff_v4 RENAME TO staff',
+];
 
 const schemaV1 = <String>[
   '''CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)''',

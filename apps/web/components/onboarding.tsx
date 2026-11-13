@@ -94,7 +94,7 @@ function checklistItems(industry?: string | null, businessType?: string | null, 
     ...middle,
     { key: "staff", label: "Add a cashier or staff login", href: "/staff", done: (c) => c.users > 1 },
     { key: "look", label: "Set your receipt header, TIN & login link", href: "/settings", done: (c) => c.receipt > 0 && c.tin > 0 },
-    { key: "device", label: "Connect your tablet or register Web POS", href: "/downloads", done: (c) => c.devices > 0 },
+    { key: "device", label: "Connect your tablet or computer (scan its QR code)", href: "/connect", done: (c) => c.devices > 0 },
     { key: "sale", label: `Record your first ${p.terms.saleSingular.toLowerCase()}`, href: "/pos", done: (c) => c.sales > 0 },
   ];
 }

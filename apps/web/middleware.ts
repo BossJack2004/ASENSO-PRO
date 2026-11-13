@@ -21,7 +21,10 @@ export function middleware(req: NextRequest) {
     // Staff go back to their business login page; everyone else to the main one.
     const biz = req.cookies.get("ap_biz")?.value;
     url.pathname = biz && /^[a-z0-9-]{3,40}$/.test(biz) ? `/${biz}/login` : "/login";
-    url.searchParams.set("next", pathname);
+    // Keep the query too: a scanned device code (/connect?code=…) must survive signing in.
+    const next = pathname + req.nextUrl.search;
+    url.search = "";
+    url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

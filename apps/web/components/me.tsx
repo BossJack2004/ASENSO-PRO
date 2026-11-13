@@ -13,7 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from "@/lib/api";
 
 export interface Me {
-  user: { id: string; tenant_id: string | null; email: string; full_name: string; has_2fa: number };
+  user: { id: string; tenant_id: string | null; email: string; full_name: string; has_2fa: number; has_pin?: number };
   permissions: string[];
   isOwner: boolean;
   branches: "all" | string[];

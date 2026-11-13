@@ -142,7 +142,7 @@ class LocalStore {
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         final batch = db.batch();
-        for (final s in [...schemaV1, ...schemaV2, ...schemaV3]) {
+        for (final s in [...schemaV1, ...schemaV2, ...schemaV3, ...schemaV4]) {
           batch.execute(s);
         }
         await batch.commit(noResult: true);
@@ -155,6 +155,11 @@ class LocalStore {
         }
         if (from < 3) {
           for (final s in schemaV3) {
+            await db.execute(s);
+          }
+        }
+        if (from < 4) {
+          for (final s in schemaV4) {
             await db.execute(s);
           }
         }

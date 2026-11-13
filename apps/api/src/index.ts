@@ -13,6 +13,7 @@ import { loadAuth, type Ctx } from "./context.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerOrgRoutes } from "./routes/org.js";
 import { registerLicensingRoutes } from "./routes/licensing.js";
+import { registerPairingRoutes } from "./routes/pairing.js";
 import { registerProviderRoutes } from "./routes/provider.js";
 import { registerCatalogRoutes } from "./routes/catalog.js";
 import { registerInventoryRoutes } from "./routes/inventory.js";
@@ -50,6 +51,7 @@ const router = new Router<Ctx>();
 registerAuthRoutes(router);
 registerOrgRoutes(router);
 registerLicensingRoutes(router);
+registerPairingRoutes(router);
 registerProviderRoutes(router);
 registerCatalogRoutes(router);
 registerInventoryRoutes(router);
@@ -89,6 +91,11 @@ const LIMITS: [RegExp, number][] = [
   [/^\/api\/v1\/auth\/(register|provider-bootstrap)\/?$/, 5],
   [/^\/api\/v1\/auth\/(login|google)\/?$/, 15],
   [/^\/api\/v1\/auth\/refresh\/?$/, 30],
+  // New QR codes for connecting a device; the app polls its own code every few seconds.
+  [/^\/api\/v1\/device-pairings\/?$/, 10],
+  [/^\/api\/v1\/device-pairings\/[^/]+\/claim\/?$/, 60],
+  // Guessing someone else's code from a signed-in account.
+  [/^\/api\/v1\/device-pairings\/(by-code\/|approve)/, 30],
   [/^\/api\/v1\/auth\/password\//, 5],
   [/^\/api\/v1\/public\/demo-requests\/?$/, 5],
   [/^\/api\/v1\/public\/menu\/[^/]+\/orders\/?$/, 15],

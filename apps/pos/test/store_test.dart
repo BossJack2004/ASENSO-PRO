@@ -8,10 +8,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
 import 'package:precodes_pos/app_state.dart';
 import 'package:precodes_pos/core/cart.dart';
 import 'package:precodes_pos/core/rules.dart';
+import 'package:precodes_pos/data/crypto_util.dart';
 import 'package:precodes_pos/data/models.dart';
+import 'package:precodes_pos/data/schema.dart';
 import 'package:precodes_pos/data/store.dart';
 import 'package:precodes_pos/sync/api_client.dart';
 import 'package:precodes_pos/sync/sync_service.dart';
@@ -243,6 +247,131 @@ void main() {
     await app.updateBusiness(biz.copyWith(name: 'Tampered Store Name'));
     expect((await store.business())!.name, 'Test Store');
     sync.dispose();
+  });
+
+  test('scanning the QR sets a new device up from the cloud: business, products, and staff with their roles', () async {
+    final fresh = await Directory.systemTemp.createTemp('pos-pair');
+    final s2 = await LocalStore.open(overridePath: fresh.path);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final ownerPin = await hashPin('4321');
+    final cashierPin = await hashPin('1111');
+    var claims = 0;
+    final calls = <String>[];
+    Response reply(Object body, [int status = 200]) => Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+    final cloud = MockClient((req) async {
+      calls.add('${req.method} ${req.url.path}');
+      if (req.url.path == '/api/v1/device-pairings') {
+        final sent = jsonDecode(req.body) as Map<String, dynamic>;
+        expect(sent.containsKey('terminalCode'), isFalse); // a new device takes the code the cloud gives it
+        return reply({'pairingId': 'p1', 'code': 'ABCDEFGH', 'secret': 'only-this-device', 'connectUrl': 'https://app.example.ph/connect?code=ABCDEFGH', 'expiresAt': DateTime.now().toUtc().add(const Duration(minutes: 10)).toIso8601String(), 'pollSeconds': 4}, 201);
+      }
+      if (req.url.path == '/api/v1/device-pairings/p1/claim') {
+        expect((jsonDecode(req.body) as Map)['secret'], 'only-this-device');
+        if (++claims == 1) return reply({'status': 'pending'});
+        return reply({
+          'status': 'approved',
+          'deviceId': 'dev-1',
+          'branchId': 'branch-1',
+          'terminalCode': 'T03',
+          'licenseToken': 'token',
+          'accessToken': 'access',
+          'refreshToken': 'sid.refresh',
+          'serverTime': now,
+          'business': {'name': 'Pair Cafe', 'address': 'Makati', 'tin': null, 'business_type': 'cafe', 'industry': 'cafe', 'vat_registered': 0, 'vat_rate_bps': 1200, 'sc_pwd_discount_bps': 2000, 'sc_pwd_vat_exempt': 1, 'receipt_header': 'Salamat po!', 'enabled_modules': '["modifiers","order_queue"]', 'tablet_layout': null, 'brand': null},
+        });
+      }
+      if (req.url.path == '/api/v1/sync/pull') {
+        expect(req.headers['authorization'], 'Bearer access');
+        expect(req.url.queryParameters['since'], '0');
+        return reply({
+          'cursor': 7,
+          'full': true,
+          'products': [
+            {'id': 'prod-1', 'name': 'Latte', 'unit': 'cup', 'cost_price': 0, 'selling_price': 12000, 'track_stock': 0, 'vat_exempt': 0, 'is_ingredient': 0, 'version': 1, 'created_at': now, 'updated_at': now},
+          ],
+          'deletedProductIds': [],
+          'categories': [],
+          'customers': [],
+          'staff': [
+            {'id': 'u-owner', 'full_name': 'Ana Cruz', 'pin_hash': ownerPin, 'permissions': 'business.manage,pos.sell,settings.manage', 'exact': true},
+            {'id': 'u-cashier', 'full_name': 'Joy', 'pin_hash': cashierPin, 'permissions': 'pos.sell,shifts.operate', 'exact': true},
+          ],
+        });
+      }
+      if (req.url.path == '/api/v1/devices/dev-1/heartbeat') return reply({'licenseToken': 'token', 'serverTime': now});
+      return reply({'error': {'code': 'not_found', 'message': 'unexpected ${req.url.path}'}}, 404);
+    });
+    final sync = SyncService(s2, ApiClient(s2, client: cloud));
+    final app = AppState(s2, sync);
+    await app.load();
+    expect(app.business, isNull);
+
+    final pairing = await sync.startPairing();
+    expect(pairing.prettyCode, 'ABCD-EFGH');
+    expect(pairing.expired, isFalse);
+    expect(await sync.checkPairing(pairing), isNull); // nobody scanned it yet
+    final approved = await sync.checkPairing(pairing);
+    expect(approved, isNotNull);
+    await sync.completePairing(approved!);
+    await app.load(); // the app reloads itself when the sync service says the business changed
+
+    // The business comes from the website; nothing was typed on the device.
+    expect(app.business!.name, 'Pair Cafe');
+    expect(app.business!.terminalCode, 'T03');
+    expect(app.business!.vatRegistered, isFalse);
+    expect(app.business!.modules, ['modifiers', 'order_queue']);
+    expect(await sync.connected, isTrue);
+    expect((await s2.products()).map((p) => p.name), ['Latte']);
+    expect(await s2.getSetting('pull_cursor'), '7');
+    expect(calls, isNot(contains('POST /api/v1/auth/login')));
+
+    // Each person signs in with their own PIN and gets what their role allows.
+    expect(await app.signIn('1111'), isTrue);
+    expect(app.staff!.fullName, 'Joy');
+    expect(app.can('pos.sell'), isTrue);
+    expect(app.can('settings.manage'), isFalse);
+    app.signOut();
+    expect(await app.signIn('4321'), isTrue);
+    expect(app.staff!.fullName, 'Ana Cruz');
+    expect(app.can('settings.manage'), isTrue);
+    sync.dispose();
+    await s2.close();
+  });
+
+  test('a device set up by an earlier version keeps its staff and can now save cloud staff with custom access', () async {
+    final dir = await Directory.systemTemp.createTemp('pos-v3');
+    final old = await openDatabase('${dir.path}/precodes_pos.db', version: 3, onCreate: (db, _) async {
+      for (final s in [...schemaV1, ...schemaV2, ...schemaV3]) {
+        await db.execute(s);
+      }
+      await db.insert('staff', {'id': 'local-owner', 'full_name': 'Ana', 'pin_hash': await hashPin('1234'), 'role': 'owner', 'created_at': DateTime.now().toIso8601String()});
+    });
+    await old.close();
+
+    final s2 = await LocalStore.open(overridePath: dir.path);
+    expect((await s2.staff()).single.fullName, 'Ana');
+    await s2.mergeCloudStaff([
+      {'id': 'u-cashier', 'full_name': 'Joy', 'pin_hash': await hashPin('1111'), 'permissions': 'pos.sell', 'exact': true},
+    ]);
+    final joy = (await s2.staff()).firstWhere((x) => x.fullName == 'Joy');
+    expect(joy.role, 'custom');
+    expect(joy.can('pos.sell'), isTrue);
+    expect(joy.can('settings.manage'), isFalse);
+    await s2.close();
+  });
+
+  test('a code that expired tells the device to get a new one', () async {
+    final fresh = await Directory.systemTemp.createTemp('pos-pair-expired');
+    final s2 = await LocalStore.open(overridePath: fresh.path);
+    final cloud = MockClient((req) async => Response(jsonEncode({'error': {'code': 'pairing_expired', 'message': 'this code has expired; get a new code on the device'}}), 410, headers: {'content-type': 'application/json'}));
+    final sync = SyncService(s2, ApiClient(s2, client: cloud));
+    await s2.setSetting('api_url', 'https://app.example.ph');
+    final old = DevicePairing(id: 'p1', code: 'ABCDEFGH', secret: 's', connectUrl: 'https://app.example.ph/connect?code=ABCDEFGH', expiresAt: DateTime.now().toUtc().subtract(const Duration(seconds: 1)));
+    expect(old.expired, isTrue);
+    await expectLater(sync.checkPairing(old), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'pairing_expired')));
+    expect(await sync.connected, isFalse);
+    sync.dispose();
+    await s2.close();
   });
 
   test('first-run setup adds a cashier and starter items once, without duplicates', () async {

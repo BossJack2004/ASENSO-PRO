@@ -8,6 +8,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { manilaTime } from "@/lib/format";
@@ -64,8 +65,8 @@ export default function BranchesPage() {
         <Table rows={branches} onRowClick={can("branches.manage") ? open : undefined} columns={[{ key: "code", header: "Code" }, { key: "name", header: "Name" }, { key: "address", header: "Address" }]} />
       </Card>
       {devices.data && (
-        <Card title="Terminals">
-          <p className="mb-3 text-sm text-stone-600">Register a tablet or desktop from the POS app (Settings → Cloud & sync). Each terminal has its own receipt series.</p>
+        <Card title="Devices" actions={<Link href="/connect" className="inline-flex min-h-10 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white hover:bg-emerald-900">Connect a device</Link>}>
+          <p className="mb-3 text-sm text-stone-600">Open the AsensoPro app on a tablet, phone or computer and scan the QR code it shows. Each device has its own receipt series.</p>
           <Table rows={devices.data} columns={[{ key: "terminal_code", header: "Code" }, { key: "name", header: "Name" }, { key: "branch_id", header: "Branch", render: (r) => branchName(r.branch_id) }, { key: "platform", header: "Platform" }, { key: "app_version", header: "Version" }, { key: "last_seen_at", header: "Last seen", render: (r) => manilaTime(r.last_seen_at) }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "x", header: "", render: (r) => (r.status === "active" ? <Button variant="ghost" onClick={() => revoke(r)}>Revoke</Button> : null) }]} />
         </Card>
       )}

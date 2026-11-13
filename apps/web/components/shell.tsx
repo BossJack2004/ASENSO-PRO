@@ -103,6 +103,7 @@ function buildBusinessNav(profile: CategoryProfile, modules: string[]): { group:
       items: [
         { href: "/staff", label: n.staff, any: ["employees.manage"] },
         { href: "/branches", label: n.branches, any: ["branches.manage", "devices.manage"] },
+        { href: "/connect", label: "Connect a device", any: ["devices.manage"] },
         { href: "/integrations", label: "GrabFood & foodpanda", any: ["integrations.manage"], module: ["delivery_platforms"] },
         { href: "/subscription", label: "Subscription", any: ["subscriptions.manage"] },
         { href: "/features", label: "Features", any: ["business.manage"] },

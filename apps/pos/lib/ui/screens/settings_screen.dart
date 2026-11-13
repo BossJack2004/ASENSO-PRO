@@ -7,7 +7,6 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -15,11 +14,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app_state.dart';
 import '../../data/store.dart';
-import '../../sync/api_client.dart';
 import '../../sync/sync_service.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/connect_panel.dart';
 import '../widgets/printer_settings.dart';
 import '../widgets/scale_settings.dart';
 
@@ -54,7 +53,9 @@ class _BusinessTabState extends State<_BusinessTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final canEdit = app.can('business.manage');
+    // Once connected, the website is where business details are changed; they sync down to every device.
+    final connected = context.watch<SyncService>().state != SyncState.standalone;
+    final canEdit = app.can('business.manage') && !connected;
     final w = MediaQuery.sizeOf(context).width;
     return ListView(padding: EdgeInsets.symmetric(horizontal: w > 760 ? (w - 720) / 2 : 16, vertical: 16), children: [
       Panel(
@@ -91,7 +92,7 @@ class _BusinessTabState extends State<_BusinessTab> {
           child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
         ))
       else
-        const Text('Only the business owner can change business and receipt details.', style: TextStyle(color: slate, fontSize: 13)),
+        Text(connected ? 'Change business and receipt details on the AsensoPro website, under Settings. They update here by themselves.' : 'Only the business owner can change business and receipt details.', style: const TextStyle(color: slate, fontSize: 13)),
     ]);
   }
 }
@@ -183,37 +184,14 @@ class _CloudTab extends StatefulWidget {
 }
 
 class _CloudTabState extends State<_CloudTab> {
-  final url = TextEditingController(
-    text: const String.fromEnvironment(
-      'DEFAULT_API_URL',
-      defaultValue: kDebugMode ? 'http://127.0.0.1:8787' : 'https://asensopro.pages.dev',
-    ),
-  );
-  final email = TextEditingController();
-  final password = TextEditingController();
-  final owner = TextEditingController();
-  final phone = TextEditingController();
-  final licenseKey = TextEditingController();
-  bool createNew = true;
-  bool busy = false;
-
-  Future<void> _connect() async {
-    final app = context.read<AppState>();
-    final sync = context.read<SyncService>();
-    setState(() => busy = true);
-    try {
-      if (createNew) {
-        await sync.createCloudAccount(apiUrl: url.text.trim(), business: app.business!, ownerName: owner.text.trim().isEmpty ? app.staff!.fullName : owner.text.trim(), email: email.text.trim(), password: password.text, contactNumber: phone.text.trim(), licenseKey: licenseKey.text.trim());
-      } else {
-        await sync.connectExisting(apiUrl: url.text.trim(), email: email.text.trim(), password: password.text, business: app.business!);
-      }
-      if (mounted) toast(context, 'Connected. Records from this tablet are uploading.');
-    } on ApiException catch (e) {
-      if (mounted) toast(context, e.message, error: true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
+  /// What the sync state means to the person at the counter.
+  static const _labels = {
+    SyncState.synced: ('Everything is saved to the cloud', Icons.cloud_done_outlined, Color(0xFF1E7B48), Color(0xFFE3F1E8)),
+    SyncState.syncing: ('Saving to the cloud…', Icons.cloud_sync_outlined, brandNavy, softNavy),
+    SyncState.pending: ('Waiting to upload', Icons.cloud_upload_outlined, Color(0xFFB54708), softOrange),
+    SyncState.failed: ('Could not upload. It will try again.', Icons.cloud_off_outlined, Color(0xFFB42318), Color(0xFFFDE4E1)),
+    SyncState.attention: ('Some records need your attention', Icons.error_outline, Color(0xFFB42318), Color(0xFFFDE4E1)),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -226,37 +204,51 @@ class _CloudTabState extends State<_CloudTab> {
         child: Text('Only the business owner can connect this device to AsensoPro cloud.', style: TextStyle(color: slate)),
       );
     }
+    // A device that is not connected: the same QR as a new install. No server address, email or license key to type.
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Connect to AsensoPro cloud to back up automatically, see reports from anywhere, add terminals or branches, and receive delivery orders. Everything recorded on this tablet so far is uploaded, with the same receipt numbers.'),
-      const SizedBox(height: 16),
-      SegmentedButton(segments: const [ButtonSegment(value: true, label: Text('New cloud account')), ButtonSegment(value: false, label: Text('Join existing account'))], selected: {createNew}, onSelectionChanged: (s) => setState(() => createNew = s.first)),
-      const SizedBox(height: 16),
-      TextField(controller: url, decoration: const InputDecoration(labelText: 'Server')),
-      const SizedBox(height: 12),
-      TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Owner email')),
-      const SizedBox(height: 12),
-      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (8+ characters)')),
-      if (createNew) ...[
-        const SizedBox(height: 12),
-        TextField(controller: owner, decoration: const InputDecoration(labelText: 'Owner full name')),
-        const SizedBox(height: 12),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact number')),
-        const SizedBox(height: 12),
-        TextField(controller: licenseKey, decoration: const InputDecoration(labelText: 'License key (leave blank for trial)')),
-      ],
-      const SizedBox(height: 16),
-      FilledButton(onPressed: busy ? null : _connect, child: Text(busy ? 'Connecting…' : 'Connect')),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(children: [
+            const Text('Connect this device', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy)),
+            const SizedBox(height: 6),
+            const Text(
+              'Sign in on the AsensoPro website, tap Connect a device, and scan this code. Everything recorded here so far uploads with the same receipt numbers.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: slate),
+            ),
+            const SizedBox(height: 20),
+            Panel(padding: const EdgeInsets.fromLTRB(20, 24, 20, 16), child: Center(child: ConnectPanel(onConnected: () => toast(context, 'Connected. Records from this device are uploading.')))),
+          ]),
+        ),
+      ),
     ]);
   }
 
   Widget _status(SyncService sync) {
     final app = context.read<AppState>();
+    final (label, icon, fg, bg) = _labels[sync.state] ?? ('Not connected', Icons.cloud_off_outlined, muted, const Color(0xFFEFF1F5));
+    final waiting = (sync.counts['pending'] ?? 0) + (sync.counts['failed'] ?? 0);
     return FutureBuilder(
       future: app.store.attentionOps(),
       builder: (_, snap) => ListView(padding: const EdgeInsets.all(16), children: [
-        ListTile(title: const Text('Status'), subtitle: Text(sync.state.name), trailing: FilledButton(onPressed: sync.run, child: const Text('Sync now'))),
-        ListTile(title: const Text('Waiting to upload'), trailing: Text('${(sync.counts['pending'] ?? 0) + (sync.counts['failed'] ?? 0)}')),
-        if (sync.lastSyncAt != null) ListTile(title: const Text('Last sync'), subtitle: Text('${sync.lastSyncAt}')),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Icon(icon, color: fg, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 17)),
+                Text(waiting == 0 ? 'Terminal ${app.business?.terminalCode ?? ''}' : '$waiting record(s) waiting · Terminal ${app.business?.terminalCode ?? ''}', style: TextStyle(color: fg, fontSize: 13)),
+              ]),
+            ),
+            FilledButton(onPressed: sync.run, child: const Text('Sync now')),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        if (sync.lastSyncAt != null) ListTile(title: const Text('Last sync'), subtitle: Text('${sync.lastSyncAt}'.split('.').first)),
         if (sync.lastError != null) ListTile(title: const Text('Last error'), subtitle: Text(sync.lastError!)),
         if (sync.license != null) ListTile(title: const Text('License'), subtitle: Text([sync.license!.mode.name, ...sync.license!.reasons].join(' · '))),
         if ((snap.data ?? const []).isNotEmpty) ...[
@@ -280,7 +272,7 @@ class _CloudTabState extends State<_CloudTab> {
         if (app.can('business.manage'))
           OutlinedButton(
             onPressed: () async {
-              if (await confirm(context, 'Disconnect from cloud?', 'This tablet keeps working on its own. Anything not yet uploaded stays here and uploads if you reconnect.')) await sync.disconnect();
+              if (await confirm(context, 'Disconnect from cloud?', 'This device keeps working on its own. Anything not yet uploaded stays here and uploads when you connect it again by QR code.')) await sync.disconnect();
             },
             child: const Text('Disconnect this device'),
           ),
