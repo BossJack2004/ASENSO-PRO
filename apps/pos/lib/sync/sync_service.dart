@@ -194,6 +194,27 @@ class SyncService extends ChangeNotifier {
     return r['status'] == 'approved' ? r : null;
   }
 
+  /// The other way to connect: the owner or manager signs in once here.
+  /// Returns the registration to pass to [completePairing]; or a map with
+  /// `status` `totp_required` or `choose_branch` (with `branches`) when more
+  /// is needed. Cashiers get an [ApiException] explaining who can connect.
+  Future<Map<String, dynamic>> connectWithAccount({required String email, required String password, String? totp, String? branchId, String? pin}) async {
+    if (await store.getSetting('api_url') == null) await store.setSetting('api_url', defaultApiUrl);
+    final local = await store.business();
+    return await api.call('POST', '/api/v1/devices/connect', auth: false, body: {
+      'email': email,
+      'password': password,
+      if (totp != null && totp.isNotEmpty) 'totpCode': totp,
+      if (branchId != null) 'branchId': branchId,
+      if (pin != null && pin.isNotEmpty) 'pin': pin,
+      'platform': Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : Platform.isWindows ? 'windows' : Platform.isMacOS ? 'macos' : 'linux',
+      'hardwareFingerprint': await _fingerprint(),
+      'appVersion': appVersion,
+      if (local != null) 'name': '${local.name} ${local.terminalCode}',
+      if (local != null) 'terminalCode': local.terminalCode,
+    }) as Map<String, dynamic>;
+  }
+
   /// Saves an approved registration, then loads the business, products and staff.
   Future<void> completePairing(Map<String, dynamic> r) async {
     await api.saveTokens(r);

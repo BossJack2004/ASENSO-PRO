@@ -360,6 +360,49 @@ void main() {
     await s2.close();
   });
 
+  test('an owner signs in once on the device; 2FA and branch choice are asked only when needed', () async {
+    final fresh = await Directory.systemTemp.createTemp('pos-connect');
+    final s2 = await LocalStore.open(overridePath: fresh.path);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final bodies = <Map<String, dynamic>>[];
+    Response reply(Object body, [int status = 200]) => Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+    final cloud = MockClient((req) async {
+      if (req.url.path == '/api/v1/devices/connect') {
+        final b = jsonDecode(req.body) as Map<String, dynamic>;
+        bodies.add(b);
+        if (b['password'] != 'owner-pass-1') return reply({'error': {'code': 'unauthorized', 'message': 'email or password is incorrect'}}, 401);
+        if (b['totpCode'] == null) return reply({'status': 'totp_required'});
+        if (b['branchId'] == null) return reply({'status': 'choose_branch', 'branches': [{'id': 'b1', 'name': 'Main'}, {'id': 'b2', 'name': 'QC'}]});
+        return reply({'status': 'approved', 'deviceId': 'dev-9', 'branchId': b['branchId'], 'terminalCode': 'T02', 'licenseToken': 'tok', 'accessToken': 'access', 'refreshToken': 'sid.r', 'hasPin': true, 'serverTime': now, 'business': {'name': 'Mia Bakeshop', 'address': '', 'business_type': 'cafe', 'industry': 'bakery', 'vat_registered': 0}});
+      }
+      if (req.url.path == '/api/v1/sync/pull') return reply({'cursor': 1, 'full': true, 'products': [], 'deletedProductIds': [], 'categories': [], 'customers': [], 'staff': []});
+      if (req.url.path.endsWith('/heartbeat')) return reply({'licenseToken': 'tok', 'serverTime': now});
+      return reply({'error': {'code': 'not_found', 'message': req.url.path}}, 404);
+    });
+    final sync = SyncService(s2, ApiClient(s2, client: cloud));
+    final app = AppState(s2, sync);
+    await app.load();
+
+    await expectLater(sync.connectWithAccount(email: 'mia@bakeshop.ph', password: 'wrong'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));
+    expect((await sync.connectWithAccount(email: 'mia@bakeshop.ph', password: 'owner-pass-1'))['status'], 'totp_required');
+    final ask = await sync.connectWithAccount(email: 'mia@bakeshop.ph', password: 'owner-pass-1', totp: '123456');
+    expect(ask['status'], 'choose_branch');
+    expect((ask['branches'] as List).length, 2);
+    final ok = await sync.connectWithAccount(email: 'mia@bakeshop.ph', password: 'owner-pass-1', totp: '123456', branchId: 'b2');
+    expect(ok['status'], 'approved');
+    await sync.completePairing(ok);
+    await app.load();
+    expect(app.business!.name, 'Mia Bakeshop');
+    expect(app.business!.terminalCode, 'T02');
+    expect(await s2.getSetting('branch_id'), 'b2');
+    expect(await sync.connected, isTrue);
+    // The device tells the server what it is, never a server address or license key typed by hand.
+    expect(bodies.last['platform'], isNotNull);
+    expect(bodies.last['hardwareFingerprint'], isNotNull);
+    sync.dispose();
+    await s2.close();
+  });
+
   test('a code that expired tells the device to get a new one', () async {
     final fresh = await Directory.systemTemp.createTemp('pos-pair-expired');
     final s2 = await LocalStore.open(overridePath: fresh.path);

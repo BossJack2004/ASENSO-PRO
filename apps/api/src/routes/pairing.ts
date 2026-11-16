@@ -6,12 +6,12 @@
  * Proprietary & Confidential — See LICENSE in repository root.
  */
 
-import { first, stmt, uuid, nowIso } from "../db.js";
-import { badRequest, conflict, HttpError, json, notFound, readJson, v, type Router } from "../http.js";
+import { all, first, stmt, uuid, nowIso } from "../db.js";
+import { badRequest, conflict, forbidden, HttpError, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword, randomToken, sha256Hex, timingSafeEqual } from "../crypto.js";
-import { auditStmt, requireTenant, type Ctx } from "../context.js";
+import { auditStmt, loadPermissions, requireTenant, type Ctx } from "../context.js";
 import { setting } from "../settings.js";
-import { issueSession } from "./auth.js";
+import { authenticate, issueSession } from "./auth.js";
 import { PLATFORMS, issueLicenseToken, registerDevice } from "./licensing.js";
 
 /** No 0/O, 1/I: the code is also read aloud and typed by hand. */
@@ -23,6 +23,11 @@ const PENDING_TTL_MS = 10 * 60_000;
 const CLAIM_TTL_MS = 10 * 60_000;
 /** The app asks this often whether someone approved it. */
 const POLL_SECONDS = 4;
+
+/** What a device needs to know about its business, sent with the registration and on every full pull. */
+const BUSINESS_SQL = `SELECT name, address, tin, business_type, industry, industry_label, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt,
+       receipt_header, receipt_footer, enabled_modules, tablet_layout, brand
+  FROM businesses WHERE tenant_id = ?`;
 
 const PLATFORM_LABEL: Record<string, string> = { android: "Android device", ios: "iPhone or iPad", windows: "Windows computer", macos: "Mac", linux: "Linux computer", web: "Browser" };
 
@@ -127,13 +132,7 @@ export function registerPairingRoutes(r: Router<Ctx>) {
 
     const licenseToken = await issueLicenseToken(ctx, row.tenant_id!, row.device_id!);
     const tokens = await issueSession(ctx, row.approved_by!, row.tenant_id!, row.device_id!);
-    const business = await first(
-      ctx.db,
-      `SELECT name, address, tin, business_type, industry, industry_label, vat_registered, vat_rate_bps, sc_pwd_discount_bps, sc_pwd_vat_exempt,
-              receipt_header, receipt_footer, enabled_modules, tablet_layout, brand
-         FROM businesses WHERE tenant_id = ?`,
-      row.tenant_id,
-    );
+    const business = await first(ctx.db, BUSINESS_SQL, row.tenant_id);
     return json({ status: "approved", deviceId: row.device_id, branchId: dev.branch_id, terminalCode: dev.terminal_code, licenseToken, ...tokens, business, serverTime: nowIso() });
   });
 
@@ -189,6 +188,49 @@ export function registerPairingRoutes(r: Router<Ctx>) {
     ]);
     if (!out[0].meta.changes) throw conflict("this code was already used; get a new code on the device");
     return json({ deviceId: dev.deviceId, branchId: dev.branchId, terminalCode: dev.terminalCode, name, reused: dev.reused });
+  });
+
+  /**
+   * The other way to connect: the owner or manager signs in once on the
+   * device itself. Registers the device and returns the same registration the
+   * QR flow does. Cashiers cannot do this; their owner connects the device.
+   * With several branches and none chosen, answers `choose_branch` first.
+   */
+  r.post("/api/v1/devices/connect", async (req, ctx) => {
+    const b = await readJson(req);
+    const { user, totpRequired } = await authenticate(ctx, b);
+    if (totpRequired) return json({ status: "totp_required" });
+    if (!user.tenant_id) throw forbidden("business account required");
+    const a = await loadPermissions(ctx, user.id, user.tenant_id);
+    if (!a.permissions.has("devices.manage")) throw forbidden("Only the owner or a manager can connect a device. Ask them to sign in here, or to scan the code from the website.");
+
+    const branches = await all<{ id: string; name: string }>(ctx.db, "SELECT id, name FROM branches WHERE tenant_id = ? AND archived_at IS NULL ORDER BY created_at", user.tenant_id);
+    const mine = branches.filter((br) => a.branches === "all" || a.branches.has(br.id));
+    if (!mine.length) throw forbidden("this account has no branch assigned");
+    let branchId = v.str(b, "branchId", { optional: true });
+    if (!branchId && mine.length > 1) return json({ status: "choose_branch", branches: mine });
+    branchId ??= mine[0].id;
+
+    const platform = v.oneOf(b, "platform", PLATFORMS);
+    const dev = await registerDevice(ctx, a, {
+      branchId,
+      fingerprint: v.str(b, "hardwareFingerprint", { max: 200 }),
+      platform,
+      name: v.str(b, "name", { optional: true, max: 60 }) ?? PLATFORM_LABEL[platform],
+      appVersion: v.str(b, "appVersion", { optional: true, max: 20 }),
+      requestedCode: v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase(),
+    });
+    const pin = v.str(b, "pin", { optional: true, max: 6 });
+    if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("PIN must be 4 to 6 digits");
+    const now = nowIso();
+    await ctx.db.batch([
+      ...(pin ? [stmt(ctx.db, "UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ?", await hashPassword(pin), now, user.id)] : []),
+      auditStmt(ctx, "device.connected", { tenantId: user.tenant_id, type: "device", id: dev.deviceId, actorType: "user", after: { branchId: dev.branchId, code: dev.terminalCode, platform } }),
+    ]);
+    const tokens = await issueSession(ctx, user.id, user.tenant_id, dev.deviceId);
+    const business = await first(ctx.db, BUSINESS_SQL, user.tenant_id);
+    const me = await first<{ has_pin: number }>(ctx.db, "SELECT (pin_hash IS NOT NULL) AS has_pin FROM users WHERE id = ?", user.id);
+    return json({ status: "approved", deviceId: dev.deviceId, branchId: dev.branchId, terminalCode: dev.terminalCode, licenseToken: dev.licenseToken, ...tokens, business, hasPin: !!me?.has_pin, serverTime: now });
   });
 
   /** A person's own terminal PIN: used to sign in on tablets and to approve refunds. */

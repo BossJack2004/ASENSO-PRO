@@ -16,13 +16,22 @@ import { label } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, statusTone, useToast } from "@/components/ui";
 
+/** The jobs on the Add staff form: a built-in role plus an access preset. */
+const JOBS: { id: string; label: string; note: string; role: string; preset?: string }[] = [
+  { id: "cashier", label: "Cashier", note: "Sells, shifts, own sales", role: "cashier", preset: "cashier" },
+  { id: "cashier_stock", label: "Cashier and stock", note: "Also receives deliveries", role: "cashier", preset: "cashier_stock" },
+  { id: "kitchen", label: "Kitchen or bar", note: "Order screen only", role: "cashier", preset: "kitchen_only" },
+  { id: "stock", label: "Stock keeper", note: "Products and stock only", role: "cashier", preset: "stock_only" },
+  { id: "manager", label: "Manager", note: "Approves refunds, reports, staff", role: "branch_manager" },
+];
+
 export default function StaffPage() {
   const { branches, can, me, modules } = useMe();
   const toast = useToast();
   const users = useApi<any[]>("/users");
   const roles = useApi<any[]>("/roles");
   const [userOpen, setUserOpen] = useState(false);
-  const [u, setU] = useState({ fullName: "", email: "", password: "", pin: "", roleId: "", branchIds: [] as string[], sendEmail: true });
+  const [u, setU] = useState({ fullName: "", email: "", password: "", pin: "", job: "cashier", roleId: "", branchIds: [] as string[], sendEmail: true, withEmail: false });
   // Shown once after making an account or resetting a password.
   const [issued, setIssued] = useState<{ name: string; email: string; password: string; emailed: boolean; reset?: boolean } | null>(null);
   const [resetting, setResetting] = useState<any | null>(null);
@@ -34,11 +43,14 @@ export default function StaffPage() {
   const saveUser = async () => {
     setError(null);
     try {
-      const r = await api<{ tempPassword?: string; emailed: boolean }>("/users", { body: { ...u, password: u.password || undefined, pin: u.pin || undefined } });
+      const job = JOBS.find((j) => j.id === u.job);
+      const roleId = job ? roles.data?.find((r) => r.system_role === job.role)?.id : u.roleId;
+      const body = { fullName: u.fullName, pin: u.pin || undefined, roleId, preset: job?.preset, branchIds: u.branchIds, ...(u.withEmail ? { email: u.email, password: u.password || undefined, sendEmail: u.sendEmail } : {}) };
+      const r = await api<{ tempPassword?: string; emailed: boolean }>("/users", { body });
       if (r.tempPassword) setIssued({ name: u.fullName, email: u.email, password: r.tempPassword, emailed: r.emailed });
-      else toast(r.emailed ? `Account made. We emailed ${u.email} their sign-in details.` : "Account made.");
+      else toast(u.withEmail ? (r.emailed ? `Added. We emailed ${u.email} their sign-in details.` : "Added.") : `${u.fullName} is added. They sign in on your devices with PIN ${"•".repeat(u.pin.length)}.`);
       setUserOpen(false);
-      setU({ fullName: "", email: "", password: "", pin: "", roleId: "", branchIds: [], sendEmail: true });
+      setU({ fullName: "", email: "", password: "", pin: "", job: "cashier", roleId: "", branchIds: [], sendEmail: true, withEmail: false });
       users.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -92,9 +104,9 @@ export default function StaffPage() {
           <a href="/features" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-navy px-4 font-semibold text-white">Turn on Payroll</a>
         </div>
       )}
-      <PageHeader title="Staff & roles" description="Press Access on a person to choose what they can use, by dragging features on or off. The server checks it on every request and every terminal." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
+      <PageHeader title="Staff & roles" description="Add people with a name and PIN. Press Access to choose exactly what each person sees on your devices and here." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
       <Card title="Staff">
-        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Email" }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link>{(me?.isOwner || !r.roles.includes("Branch Manager")) && <Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button>}<Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
+        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Sign-in", render: (r) => r.email ?? <span className="text-stone-500">PIN only</span> }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link>{(me?.isOwner || !r.roles.includes("Branch Manager")) && <Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button>}<Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
       </Card>
       {can("roles.manage") && (
         <Card title="Roles" actions={<Button variant="secondary" onClick={() => openRole()}>New role</Button>}>
@@ -102,17 +114,36 @@ export default function StaffPage() {
         </Card>
       )}
 
-      <Modal open={userOpen} title="Add staff" onClose={() => setUserOpen(false)} footer={<Button onClick={saveUser} disabled={!u.fullName || !u.email || (u.password.length > 0 && u.password.length < 8) || !u.roleId || !u.branchIds.length}>Make account</Button>}>
-        <Field label="Full name"><Input value={u.fullName} onChange={(e) => setU({ ...u, fullName: e.target.value })} /></Field>
-        <Field label="Email (for dashboard sign-in)"><Input type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} /></Field>
-        <Field label="Password (optional)" hint="Leave blank and we make a temporary one. They choose their own after signing in."><Input type="password" value={u.password} onChange={(e) => setU({ ...u, password: e.target.value })} /></Field>
-        <Field label="Terminal PIN" hint="4 to 6 digits. Used to sign in on POS terminals and to approve refunds."><Input inputMode="numeric" maxLength={6} value={u.pin} onChange={(e) => setU({ ...u, pin: e.target.value.replace(/\D/g, "") })} /></Field>
-        <Field label="Role"><Select value={u.roleId} onChange={(e) => setU({ ...u, roleId: e.target.value })}><option value="">Choose…</option>{assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
-        <fieldset className="space-y-1">
-          <legend className="text-sm font-medium text-stone-700">Branches</legend>
-          {branches.map((b) => <label key={b.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={u.branchIds.includes(b.id)} onChange={(e) => setU({ ...u, branchIds: e.target.checked ? [...u.branchIds, b.id] : u.branchIds.filter((x) => x !== b.id) })} /> {b.name}</label>)}
+      <Modal open={userOpen} title="Add staff" onClose={() => setUserOpen(false)} footer={<Button onClick={saveUser} disabled={!u.fullName.trim() || (!u.withEmail && !/^\d{4,6}$/.test(u.pin)) || (u.withEmail && !u.email.includes("@")) || (u.password.length > 0 && u.password.length < 8) || (u.job === "custom" && !u.roleId)}>Add {u.fullName.trim().split(" ")[0] || "staff"}</Button>}>
+        <Field label="Name"><Input value={u.fullName} onChange={(e) => setU({ ...u, fullName: e.target.value })} autoFocus placeholder="Joy Santos" /></Field>
+        <Field label="PIN" hint="4 to 6 digits. They sign in on your tablets and computers with this."><Input inputMode="numeric" autoComplete="off" maxLength={6} value={u.pin} onChange={(e) => setU({ ...u, pin: e.target.value.replace(/\D/g, "") })} className="max-w-40 tracking-[0.4em]" /></Field>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-sm font-medium text-stone-700">What will they do?</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[...JOBS.filter((j) => j.role !== "branch_manager" || me?.isOwner), { id: "custom", label: "Other role", note: "One of your own roles", role: null, preset: undefined }].map((j) => (
+              <button key={j.id} type="button" onClick={() => setU({ ...u, job: j.id })} aria-pressed={u.job === j.id} className={`rounded-2xl border p-3 text-left transition ${u.job === j.id ? "border-navy bg-emerald-50 ring-2 ring-navy" : "border-stone-200 hover:border-navy/40"}`}>
+                <span className="block text-sm font-semibold text-navy">{j.label}</span>
+                <span className="block text-xs text-stone-500">{j.note}</span>
+              </button>
+            ))}
+          </div>
+          {u.job === "custom" && <Select value={u.roleId} onChange={(e) => setU({ ...u, roleId: e.target.value })}><option value="">Choose a role…</option>{assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select>}
+          <p className="text-xs text-stone-500">You can fine-tune exactly what they see later with Access.</p>
         </fieldset>
-        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-page px-3 text-sm"><input type="checkbox" className="size-5" checked={u.sendEmail} onChange={(e) => setU({ ...u, sendEmail: e.target.checked })} /> Email them their name, role, branch and sign-in details</label>
+        {branches.length > 1 && (
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium text-stone-700">Branches <span className="font-normal text-stone-500">(none ticked = all)</span></legend>
+            {branches.map((b) => <label key={b.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={u.branchIds.includes(b.id)} onChange={(e) => setU({ ...u, branchIds: e.target.checked ? [...u.branchIds, b.id] : u.branchIds.filter((x) => x !== b.id) })} /> {b.name}</label>)}
+          </fieldset>
+        )}
+        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-page px-3 text-sm"><input type="checkbox" className="size-5" checked={u.withEmail} onChange={(e) => setU({ ...u, withEmail: e.target.checked })} /> They also need to sign in on this website (reports, managing)</label>
+        {u.withEmail && (
+          <div className="space-y-3 rounded-2xl border border-stone-200 p-3">
+            <Field label="Email"><Input type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} /></Field>
+            <Field label="Password (optional)" hint="Leave blank and we make a temporary one. They choose their own after signing in."><Input type="password" value={u.password} onChange={(e) => setU({ ...u, password: e.target.value })} /></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={u.sendEmail} onChange={(e) => setU({ ...u, sendEmail: e.target.checked })} /> Email them their sign-in details</label>
+          </div>
+        )}
         <ErrorText>{error}</ErrorText>
       </Modal>
 

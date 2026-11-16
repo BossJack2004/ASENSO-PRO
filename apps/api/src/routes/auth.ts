@@ -78,6 +78,81 @@ export function systemRoleStatements(ctx: Ctx, tenantId: string) {
   return { ids, stmts };
 }
 
+export interface LoginUser {
+  id: string;
+  tenant_id: string | null;
+  status: string;
+  totp_secret_enc: string | null;
+}
+
+/**
+ * Checks an email, password and (when the account has 2FA) authenticator
+ * code, with the same lockout and security logging for every way of signing
+ * in: the website, a tablet or computer app, and QR device connection.
+ * `totpRequired` is true when the account has 2FA and no code was sent.
+ */
+export async function authenticate(ctx: Ctx, b: Record<string, unknown>): Promise<{ user: LoginUser; totpRequired: boolean }> {
+  const email = v.email(b, "email");
+  const password = v.str(b, "password", { max: 200 });
+  const user = await first<{ id: string; tenant_id: string | null; password_hash: string; status: string; failed_logins: number; locked_until: string | null; totp_secret_enc: string | null }>(
+    ctx.db,
+    "SELECT id, tenant_id, password_hash, status, failed_logins, locked_until, totp_secret_enc FROM users WHERE email = ?",
+    email,
+  );
+  if (!user) {
+    await hashPassword(password); // same work as a real check, so timing does not reveal which emails exist
+    throw unauthorized("email or password is incorrect");
+  }
+  if (user.locked_until && Date.parse(user.locked_until) > Date.now()) throw unauthorized("too many failed attempts; try again in 15 minutes");
+  if (!(await verifyPassword(password, user.password_hash))) {
+    const fails = user.failed_logins + 1;
+    await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
+    if (fails >= MAX_FAILED) {
+      await logSecurityEvent(ctx, {
+        kind: "brute_force_lockout",
+        severity: user.tenant_id ? "high" : "critical",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/auth/login",
+        targetEmail: email,
+        userId: user.id,
+        tenantId: user.tenant_id,
+        summary: `Account ${email} locked for 15 minutes after ${MAX_FAILED} wrong password attempts`,
+        detail: { attempts: fails, accountType: user.tenant_id ? "tenant" : "provider_admin" },
+      });
+    }
+    throw unauthorized("email or password is incorrect");
+  }
+  if (user.status !== "active") throw unauthorized("account is disabled");
+
+  if (user.totp_secret_enc) {
+    const code = v.str(b, "totpCode", { optional: true });
+    if (!code) return { user, totpRequired: true };
+    const [ct, iv] = user.totp_secret_enc.split(":");
+    if (!(await verifyTotp(await decryptSecret(ct, iv, ctx.env.CREDENTIALS_KEY), code))) {
+      const fails = user.failed_logins + 1;
+      await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
+      await logSecurityEvent(ctx, {
+        kind: "totp_brute_force",
+        severity: user.tenant_id ? "high" : "critical",
+        ip: ctx.ip,
+        method: "POST",
+        path: "/api/v1/auth/login",
+        targetEmail: email,
+        userId: user.id,
+        tenantId: user.tenant_id,
+        summary: fails >= MAX_FAILED
+          ? `Account ${email} locked after ${MAX_FAILED} wrong 2FA codes`
+          : `Wrong 2FA code submitted for ${email} (attempt ${fails} of ${MAX_FAILED})`,
+        detail: { attempts: fails, locked: fails >= MAX_FAILED, accountType: user.tenant_id ? "tenant" : "provider_admin" },
+      });
+      throw unauthorized("authenticator code is incorrect");
+    }
+  }
+  await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", user.id).run();
+  return { user, totpRequired: false };
+}
+
 export function registerAuthRoutes(r: Router<Ctx>) {
   /**
    * Onboarding steps 1-7 in one call: business, tenant, owner, first branch,
@@ -144,8 +219,8 @@ export function registerAuthRoutes(r: Router<Ctx>) {
         v.str(b, "businessName", { max: 120 }),
         v.str(b, "ownerName", { max: 120 }),
         email,
-        v.str(b, "contactNumber", { max: 30 }),
-        v.str(b, "address", { max: 300 }),
+        v.str(b, "contactNumber", { optional: true, max: 30 }) ?? "",
+        v.str(b, "address", { optional: true, max: 300 }) ?? "",
         businessType,
         v.str(b, "timezone", { optional: true }) ?? "Asia/Manila",
         v.str(b, "tin", { optional: true, max: 20 }),
@@ -164,7 +239,7 @@ export function registerAuthRoutes(r: Router<Ctx>) {
       stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, google_sub, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)", userId, tenantId, email, v.str(b, "ownerName"), await hashPassword(password), google?.sub ?? null, now, now),
       ...roles.stmts,
       stmt(ctx.db, "INSERT INTO user_roles (user_id, role_id) VALUES (?,?)", userId, roles.ids.owner),
-      stmt(ctx.db, "INSERT INTO branches (id, tenant_id, code, name, address, created_at) VALUES (?,?,?,?,?,?)", branchId, tenantId, "MAIN", v.str(b, "branchName", { optional: true }) ?? (isFreelance ? "Main Workspace" : "Main Branch"), v.str(b, "address"), now),
+      stmt(ctx.db, "INSERT INTO branches (id, tenant_id, code, name, address, created_at) VALUES (?,?,?,?,?,?)", branchId, tenantId, "MAIN", v.str(b, "branchName", { optional: true }) ?? (isFreelance ? "Main Workspace" : "Main Branch"), v.str(b, "address", { optional: true, max: 300 }) ?? "", now),
     ];
 
     let licenseId: string;
@@ -215,77 +290,20 @@ export function registerAuthRoutes(r: Router<Ctx>) {
 
   r.post("/api/v1/auth/login", async (req, ctx) => {
     const b = await readJson(req);
-    const email = v.email(b, "email");
-    const password = v.str(b, "password", { max: 200 });
     const deviceId = v.str(b, "deviceId", { optional: true });
-    const user = await first<{ id: string; tenant_id: string | null; password_hash: string; status: string; failed_logins: number; locked_until: string | null; totp_secret_enc: string | null }>(
-      ctx.db,
-      "SELECT id, tenant_id, password_hash, status, failed_logins, locked_until, totp_secret_enc FROM users WHERE email = ?",
-      email,
-    );
-    if (!user) {
-      await hashPassword(password); // same work as a real check, so timing does not reveal which emails exist
-      throw unauthorized("email or password is incorrect");
-    }
-    if (user.locked_until && Date.parse(user.locked_until) > Date.now()) throw unauthorized("too many failed attempts; try again in 15 minutes");
-    if (!(await verifyPassword(password, user.password_hash))) {
-      const fails = user.failed_logins + 1;
-      await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
-      if (fails >= MAX_FAILED) {
-        await logSecurityEvent(ctx, {
-          kind: "brute_force_lockout",
-          severity: user.tenant_id ? "high" : "critical",
-          ip: ctx.ip,
-          method: "POST",
-          path: "/api/v1/auth/login",
-          targetEmail: email,
-          userId: user.id,
-          tenantId: user.tenant_id,
-          summary: `Account ${email} locked for 15 minutes after ${MAX_FAILED} wrong password attempts`,
-          detail: { attempts: fails, accountType: user.tenant_id ? "tenant" : "provider_admin" },
-        });
-      }
-      throw unauthorized("email or password is incorrect");
-    }
-    if (user.status !== "active") throw unauthorized("account is disabled");
+    const { user, totpRequired } = await authenticate(ctx, b);
+    if (totpRequired) return json({ error: { code: "totp_required", message: "enter the 6-digit code from your authenticator app" } }, 401);
     // Staff use their business's link. Tablets and desktop apps sign in with a device instead.
     if (!deviceId) await checkLoginPlace(ctx, user, v.str(b, "business", { optional: true, max: 60 })?.toLowerCase() ?? null);
-
-    if (user.totp_secret_enc) {
-      const code = v.str(b, "totpCode", { optional: true });
-      if (!code) return json({ error: { code: "totp_required", message: "enter the 6-digit code from your authenticator app" } }, 401);
-      const [ct, iv] = user.totp_secret_enc.split(":");
-      if (!(await verifyTotp(await decryptSecret(ct, iv, ctx.env.CREDENTIALS_KEY), code))) {
-        const fails = user.failed_logins + 1;
-        await stmt(ctx.db, "UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?", fails >= MAX_FAILED ? 0 : fails, fails >= MAX_FAILED ? new Date(Date.now() + LOCK_MS).toISOString() : null, user.id).run();
-        await logSecurityEvent(ctx, {
-          kind: "totp_brute_force",
-          severity: user.tenant_id ? "high" : "critical",
-          ip: ctx.ip,
-          method: "POST",
-          path: "/api/v1/auth/login",
-          targetEmail: email,
-          userId: user.id,
-          tenantId: user.tenant_id,
-          summary: fails >= MAX_FAILED
-            ? `Account ${email} locked after ${MAX_FAILED} wrong 2FA codes`
-            : `Wrong 2FA code submitted for ${email} (attempt ${fails} of ${MAX_FAILED})`,
-          detail: { attempts: fails, locked: fails >= MAX_FAILED, accountType: user.tenant_id ? "tenant" : "provider_admin" },
-        });
-        throw unauthorized("authenticator code is incorrect");
-      }
-    } else if (!user.tenant_id) {
+    if (!user.totp_secret_enc && !user.tenant_id) {
       // Provider staff must have 2FA. They may sign in only to set it up.
-      await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", user.id).run();
       const tokens = await issueSession(ctx, user.id, null);
       return json({ ...tokens, mustEnroll2fa: true });
     }
-
     if (deviceId) {
       const dev = await first(ctx.db, "SELECT id FROM registered_devices WHERE id = ? AND tenant_id = ? AND status = 'active'", deviceId, user.tenant_id);
       if (!dev) throw forbidden("this device is not registered or has been revoked");
     }
-    await stmt(ctx.db, "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?", user.id).run();
     return json(await issueSession(ctx, user.id, user.tenant_id, deviceId));
   });
 

@@ -88,12 +88,22 @@ void main() {
       }
 
       expect(find.text('Connect this device'), findsOneWidget);
+      // Two ways in, nothing else: scan the QR, or an owner signs in once.
+      expect(find.text('Scan QR'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      // Tests run on Windows, which starts on the sign-in form; phones start on the QR.
+      expect(find.text('Sign in and connect'), findsOneWidget);
+      expect(find.byType(TextFormField), findsNothing);
+      await tester.tap(find.text('Scan QR'));
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump();
+      }
       expect(find.byType(QrCode), findsOneWidget);
       expect(find.text('ABCD-EFGH'), findsOneWidget);
       expect(find.textContaining('app.example.ph'), findsOneWidget);
-      // Accounts are made on the website: no business form, email, password, server or license key here.
+      // No business form, server address or license key anywhere.
       expect(find.byType(TextField), findsNothing);
-      expect(find.byType(TextFormField), findsNothing);
       expect(find.text('Create one free on the website'), findsOneWidget);
     });
   }

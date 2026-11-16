@@ -7,7 +7,7 @@
  */
 
 import { clearModuleCache } from "../modules-gate.js";
-import { isPermission, OWNER_ONLY, INDUSTRY_BY_ID } from "@precodes/core";
+import { ACCESS_CARDS, ACCESS_PRESETS, isPermission, OWNER_ONLY, INDUSTRY_BY_ID, SYSTEM_ROLE_PERMISSIONS } from "@precodes/core";
 import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { hashPassword, verifyPassword } from "../crypto.js";
@@ -16,6 +16,18 @@ import { assertBranch, auditStmt, branchFilter, requireTenant, type Ctx, changeF
 import { currentLicense } from "./licensing.js";
 import { businessLoginUrl } from "./business-link.js";
 import { planLimit } from "./plans.js";
+
+/** Per-person grants and removals that turn a system role into an access-board preset. */
+function presetStatements(ctx: Ctx, userId: string, systemRole: string | null, preset?: { cards: string[] }) {
+  if (!preset || !systemRole || !(systemRole in SYSTEM_ROLE_PERMISSIONS)) return [];
+  const role = new Set<string>(SYSTEM_ROLE_PERMISSIONS[systemRole as keyof typeof SYSTEM_ROLE_PERMISSIONS]);
+  const covered = new Set(ACCESS_CARDS.flatMap((c) => c.permissions as string[]));
+  const want = new Set(ACCESS_CARDS.filter((c) => preset.cards.includes(c.id)).flatMap((c) => c.permissions as string[]));
+  const out = [];
+  for (const p of want) if (!role.has(p) && !OWNER_ONLY.has(p as never)) out.push(stmt(ctx.db, "INSERT INTO user_permissions (user_id, permission_code, granted) VALUES (?,?,1)", userId, p));
+  for (const p of role) if (covered.has(p) && !want.has(p)) out.push(stmt(ctx.db, "INSERT INTO user_permissions (user_id, permission_code, granted) VALUES (?,?,0)", userId, p));
+  return out;
+}
 
 export function registerOrgRoutes(r: Router<Ctx>) {
   // Business profile and settings ------------------------------------------
@@ -169,7 +181,7 @@ export function registerOrgRoutes(r: Router<Ctx>) {
   // Employees -------------------------------------------------------------
   r.get("/api/v1/users", async (_req, ctx) => {
     const a = requireTenant(ctx, "employees.manage");
-    const users = await all<{ id: string }>(ctx.db, "SELECT id, email, full_name, status, created_at FROM users WHERE tenant_id = ? ORDER BY full_name", a.tenantId);
+    const users = await all<{ id: string }>(ctx.db, "SELECT id, CASE WHEN email LIKE '%@pin-only.asensopro.invalid' THEN NULL ELSE email END AS email, full_name, status, (pin_hash IS NOT NULL) AS has_pin, created_at FROM users WHERE tenant_id = ? ORDER BY full_name", a.tenantId);
     const roles = await all<{ user_id: string; name: string }>(ctx.db, "SELECT ur.user_id, r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.tenant_id = ?", a.tenantId);
     const br = await all<{ user_id: string; branch_id: string }>(ctx.db, "SELECT user_id, branch_id FROM user_branch_assignments WHERE tenant_id = ?", a.tenantId);
     let list = users.map((u) => ({ ...u, roles: roles.filter((x) => x.user_id === u.id).map((x) => x.name), branchIds: br.filter((x) => x.user_id === u.id).map((x) => x.branch_id) }));
@@ -204,8 +216,14 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const a = requireTenant(ctx, "employees.manage");
     const b = await readJson(req);
     const roleId = v.str(b, "roleId");
-    const branchIds = (b.branchIds ?? []) as string[];
-    if (!Array.isArray(branchIds) || branchIds.length === 0) throw badRequest("assign at least one branch");
+    // No branches given: every branch the caller can see (one branch for most businesses).
+    let branchIds = (b.branchIds ?? []) as string[];
+    if (!Array.isArray(branchIds)) throw badRequest("branchIds must be a list");
+    if (branchIds.length === 0) {
+      const f = branchFilter(a);
+      branchIds = (await all<{ id: string }>(ctx.db, `SELECT id FROM branches WHERE tenant_id = ? AND archived_at IS NULL AND ${f.sql} ORDER BY created_at`, a.tenantId, ...f.params)).map((x) => x.id);
+    }
+    if (branchIds.length === 0) throw badRequest("assign at least one branch");
     for (const id of branchIds) await assertBranch(ctx, a, id);
     const role = await first<{ system_role: string | null }>(ctx.db, "SELECT system_role FROM roles WHERE id = ? AND tenant_id = ?", roleId, a.tenantId);
     if (!role) throw notFound("role");
@@ -220,8 +238,21 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("pin must be 4 to 6 digits");
     const id = uuid();
     const now = nowIso();
-    const email = v.email(b, "email");
     const fullName = v.str(b, "fullName", { max: 120 });
+    // Most cashiers never open the website: a name and PIN is enough. They
+    // get a placeholder address that cannot receive mail or sign in.
+    const pinOnly = !b.email;
+    const email = pinOnly ? `${id}@pin-only.asensopro.invalid` : v.email(b, "email");
+    if (pinOnly && !pin) throw badRequest("give a PIN, or an email for dashboard sign-in");
+    // A preset from the access board (Cashier, Kitchen staff, Supervisor…): the
+    // difference from the role is stored per person, the same as the board does.
+    const presetId = v.str(b, "preset", { optional: true, max: 40 });
+    const preset = presetId ? ACCESS_PRESETS.find((p) => p.id === presetId) : undefined;
+    if (presetId && !preset) throw badRequest("unknown preset");
+    // A manager can only hand out what they have themselves, the same rule as the access board.
+    if (preset && !a.isOwner) {
+      for (const c of ACCESS_CARDS.filter((x) => preset.cards.includes(x.id))) for (const perm of c.permissions) if (!a.permissions.has(perm)) throw forbidden(`you cannot give ${perm} because you do not have it`);
+    }
     // With no password given, the API makes a temporary one and the person
     // chooses their own at the first sign-in.
     const given = v.str(b, "password", { optional: true, min: 8, max: 200 });
@@ -231,19 +262,20 @@ export function registerOrgRoutes(r: Router<Ctx>) {
         stmt(ctx.db, "INSERT INTO users (id, tenant_id, email, full_name, password_hash, pin_hash, must_change_password, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)", id, a.tenantId, email, fullName, await hashPassword(password), pin ? await hashPassword(pin) : null, given ? 0 : 1, now, now),
         stmt(ctx.db, "INSERT INTO user_roles (user_id, role_id) VALUES (?,?)", id, roleId),
         ...branchIds.map((bid) => stmt(ctx.db, "INSERT INTO user_branch_assignments (user_id, branch_id, tenant_id) VALUES (?,?,?)", id, bid, a.tenantId)),
-        auditStmt(ctx, "user.created", { type: "user", id, after: { email, roleId, branchIds } }),
+        ...presetStatements(ctx, id, role.system_role, preset),
+        auditStmt(ctx, "user.created", { type: "user", id, after: { email: pinOnly ? null : email, roleId, branchIds, preset: presetId } }),
       ]);
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict("a user with this email already exists");
       throw e;
     }
-    const send = v.bool(b, "sendEmail", true) && (await emailConfigured(ctx));
+    const send = !pinOnly && v.bool(b, "sendEmail", true) && (await emailConfigured(ctx));
     if (send) {
       const info = await inviteInfo(ctx, a, id, roleId);
       await sendLater(ctx, sendEmail(ctx, { to: email, toName: fullName, tenantId: a.tenantId, template: "staff_invite", data: { name: fullName, email, tempPassword: password, ...info } }));
     }
     // The temporary password is shown once to the owner, so they can also hand it over in person.
-    return json({ id, email, tempPassword: given ? undefined : password, emailed: send }, 201);
+    return json({ id, email: pinOnly ? null : email, pinOnly, tempPassword: given || pinOnly ? undefined : password, emailed: send }, 201);
   });
 
   /**

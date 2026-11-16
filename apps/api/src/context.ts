@@ -100,6 +100,24 @@ export async function loadAuth(req: Request, env: Env, ip = "unknown", waitUntil
   return { userId: claims.sub, tenantId: claims.tid, sessionId: claims.sid, deviceId: claims.dev, permissions, isOwner, branches, has2fa: !!user.has_2fa };
 }
 
+/**
+ * The same permission picture loadAuth builds, for a user who has no session
+ * yet (signing in on a device). sessionId is empty.
+ */
+export async function loadPermissions(ctx: Ctx, userId: string, tenantId: string): Promise<Auth & { tenantId: string }> {
+  const [rRes, oRes, bRes] = await ctx.db.batch([
+    ctx.db.prepare(`SELECT rp.permission_code AS code, r.system_role FROM user_roles ur JOIN roles r ON r.id = ur.role_id LEFT JOIN role_permissions rp ON rp.role_id = r.id WHERE ur.user_id = ?`).bind(userId),
+    ctx.db.prepare("SELECT permission_code, granted FROM user_permissions WHERE user_id = ?").bind(userId),
+    ctx.db.prepare("SELECT branch_id FROM user_branch_assignments WHERE user_id = ?").bind(userId),
+  ]);
+  const rows = (rRes.results ?? []) as { code: string; system_role: string | null }[];
+  const permissions = new Set(rows.map((r) => r.code).filter(Boolean));
+  for (const o of (oRes.results ?? []) as { permission_code: string; granted: number }[]) o.granted ? permissions.add(o.permission_code) : permissions.delete(o.permission_code);
+  const isOwner = rows.some((r) => r.system_role === "owner");
+  const branches: Auth["branches"] = isOwner ? "all" : new Set(((bRes.results ?? []) as { branch_id: string }[]).map((x) => x.branch_id));
+  return { userId, tenantId, sessionId: "", permissions, isOwner, branches, has2fa: false };
+}
+
 export function requireAuth(ctx: Ctx): Auth {
   if (!ctx.auth) throw unauthorized();
   return ctx.auth;
