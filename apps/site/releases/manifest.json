@@ -1,62 +1,62 @@
 {
-  "generatedAt": "2026-11-13T10:58:36.417Z",
-  "version": "0.3.0",
+  "generatedAt": "2026-11-20T02:19:44.089Z",
+  "version": "0.4.0",
   "items": [
     {
       "platform": "windows",
-      "version": "0.3.0",
-      "file": "AsensoPro-Setup-x64-v0.3.0.exe",
-      "downloadUrl": "/releases/AsensoPro-Setup-x64-v0.3.0.exe",
+      "version": "0.4.0",
+      "file": "AsensoPro-Setup-x64-v0.4.0.exe",
+      "downloadUrl": "/releases/AsensoPro-Setup-x64-v0.4.0.exe",
       "contentType": "application/vnd.microsoft.portable-executable",
-      "sizeBytes": 13717792,
+      "sizeBytes": 13752069,
       "sizeMb": 13.1,
-      "sha256": "c914c9f5aece1d3594932a6c4bcdc7febcf923f45ce0475abcd2e39dbde511c8",
+      "sha256": "37cd7e3fc3071bfb8cb28cb5ae8ae2d42bba5fe787f8e745a5ab51b93128b771",
       "parts": [
-        "/releases/chunks/AsensoPro-Setup-x64-v0.3.0.exe.part00"
+        "/releases/chunks/AsensoPro-Setup-x64-v0.4.0.exe.part00"
       ],
       "installHint": "Run the setup on Windows 10 or 11 (64-bit). No administrator password needed. If SmartScreen appears, click More info, then Run anyway."
     },
     {
       "platform": "windows-portable",
-      "version": "0.3.0",
-      "file": "AsensoPro-Windows-x64-v0.3.0.zip",
-      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.3.0.zip",
+      "version": "0.4.0",
+      "file": "AsensoPro-Windows-x64-v0.4.0.zip",
+      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.4.0.zip",
       "contentType": "application/zip",
-      "sizeBytes": 16145538,
+      "sizeBytes": 16197453,
       "sizeMb": 15.4,
-      "sha256": "bc9308844f118ab7dfe58070b8028baae40d083e938012c5c29521c7eb37cc09",
+      "sha256": "c05128bd0c1a73555f699bf0b6aa0bb24a054b318bed8ee4bd39c97a34cdd38b",
       "parts": [
-        "/releases/chunks/AsensoPro-Windows-x64-v0.3.0.zip.part00"
+        "/releases/chunks/AsensoPro-Windows-x64-v0.4.0.zip.part00"
       ],
       "installHint": "For PCs where you cannot install programs: extract the folder and open AsensoPro.exe."
     },
     {
       "platform": "android",
-      "version": "0.3.0",
-      "file": "AsensoPro-Android-v0.3.0.apk",
-      "downloadUrl": "/releases/AsensoPro-Android-v0.3.0.apk",
+      "version": "0.4.0",
+      "file": "AsensoPro-Android-v0.4.0.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-v0.4.0.apk",
       "contentType": "application/vnd.android.package-archive",
-      "sizeBytes": 26947279,
-      "sizeMb": 25.7,
-      "sha256": "5413737e4a037dac25f81739447d595ef2b497b7957cfb472cf51d2fbb848336",
+      "sizeBytes": 27079019,
+      "sizeMb": 25.8,
+      "sha256": "941531abc7db8940136d9fc403093f720bd22edd71b50a6c9027a5075217dfaa",
       "parts": [
-        "/releases/chunks/AsensoPro-Android-v0.3.0.apk.part00",
-        "/releases/chunks/AsensoPro-Android-v0.3.0.apk.part01"
+        "/releases/chunks/AsensoPro-Android-v0.4.0.apk.part00",
+        "/releases/chunks/AsensoPro-Android-v0.4.0.apk.part01"
       ],
       "installHint": "For most phones and tablets (64-bit), Android 8 or newer. Open the file and allow installing from this source."
     },
     {
       "platform": "android-armv7",
-      "version": "0.3.0",
-      "file": "AsensoPro-Android-armv7-v0.3.0.apk",
-      "downloadUrl": "/releases/AsensoPro-Android-armv7-v0.3.0.apk",
+      "version": "0.4.0",
+      "file": "AsensoPro-Android-armv7-v0.4.0.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-armv7-v0.4.0.apk",
       "contentType": "application/vnd.android.package-archive",
-      "sizeBytes": 22653247,
-      "sizeMb": 21.6,
-      "sha256": "aafb6d86fc7521a0c8d1d210744f570e74a33e321e99202d0d1e8bc1f87493e4",
+      "sizeBytes": 22784987,
+      "sizeMb": 21.7,
+      "sha256": "513688c7e25665904adea8dad1021c7a1e77a3ae94bd2b681215d8eb1c18d87a",
       "parts": [
-        "/releases/chunks/AsensoPro-Android-armv7-v0.3.0.apk.part00",
-        "/releases/chunks/AsensoPro-Android-armv7-v0.3.0.apk.part01"
+        "/releases/chunks/AsensoPro-Android-armv7-v0.4.0.apk.part00",
+        "/releases/chunks/AsensoPro-Android-armv7-v0.4.0.apk.part01"
       ],
       "installHint": "For older 32-bit phones and tablets, Android 8 or newer. Open the file and allow installing from this source."
     }

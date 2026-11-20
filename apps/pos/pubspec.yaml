@@ -4,7 +4,7 @@
 name: precodes_pos
 description: AsensoPro by Precodes IT Solutions (Jack Daniel Pineda | 09150652600), for Android tablets, phones, iOS and desktop. Works offline on one device; syncs to AsensoPro cloud when connected.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ">=3.6.0 <4.0.0"

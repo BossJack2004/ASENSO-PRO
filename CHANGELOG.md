@@ -2,6 +2,24 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.33.0 - 2026-11-20 (apps 0.4.0)
+
+### Added
+- Devices connect by an owner or manager signing in once on the device, or by QR (POST /devices/connect). Windows starts on sign-in, phones on the QR.
+- Staff with a name and a 6-digit PIN only; jobs (Cashier, Cashier and stock, Kitchen, Stock keeper, Manager) set their access. Owners set or change PINs on the Staff page. PINs are unique within a business.
+- Numbered setup guide on the dashboard; devices-used bar and how-it-works steps on Devices and Staff.
+- Live sync: 20 s while busy, quick retries when offline, sync on resume; Live badge on Overview and today's Sales.
+- Wholesale prices per product (migration 0030), combo meals, Today's prices screen, delivery details with a fee line, order numbers on receipts for cafes and fast food, Billing statement for freelancers.
+- Self-order kiosk for the business's own touch screen or tablet (migration 0031); dine-in or takeout on menu orders; branded, one-at-a-time printable menu cards.
+
+### Changed
+- Sign-up is two steps. New PIN screen with the business's name, a clock and the team, keyboard entry and sign-in on the sixth digit. Menus that do not fit go under More; nothing is removed for any role. Order types, SC/PWD and Split bill follow the kind of business. The app is called AsensoPro (the data folder keeps its old name).
+
+### Fixed
+- Recipes, packs and combos edited on an existing product now reach the cloud.
+- Items no longer show Out before their stock was ever counted.
+- The menu on short windows (1280x700) no longer overflows.
+
 ## 0.32.0 - 2026-11-13 (apps 0.3.0)
 
 ### Changed
