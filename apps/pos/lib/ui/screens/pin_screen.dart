@@ -108,7 +108,6 @@ class _PinScreenState extends State<PinScreen> {
       showSelectedIcon: false,
       onSelectionChanged: (s) => app.setLanguage(s.first),
     );
-    final powered = Text((biz?.brand['displayName']?.isNotEmpty ?? false) ? 'Powered by AsensoPro' : 'AsensoPro by Precodes IT Solutions', style: TextStyle(color: wide ? const Color(0x80FFFFFF) : muted, fontSize: 12));
 
     if (wide) {
       return Scaffold(
@@ -123,10 +122,17 @@ class _PinScreenState extends State<PinScreen> {
                 padding: const EdgeInsets.fromLTRB(56, 48, 48, 32),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _Entrance(
+                    // The business's own name and logo first; ours is the small line under it.
                     child: Row(children: [
-                      BusinessLogo(brand: biz?.brand ?? const {}, size: 52),
-                      const SizedBox(width: 14),
-                      Expanded(child: Text(biz?.displayName ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3))),
+                      Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)), child: BusinessLogo(brand: biz?.brand ?? const {}, size: 60)),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Text(biz?.displayName ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1)),
+                          const SizedBox(height: 4),
+                          const Text('Powered by AsensoPro', style: TextStyle(color: Color(0x99FFFFFF), fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2)),
+                        ]),
+                      ),
                     ]),
                   ),
                   const Spacer(),
@@ -134,7 +140,7 @@ class _PinScreenState extends State<PinScreen> {
                   const SizedBox(height: 36),
                   _Team(fil: fil, picked: picked, onPick: (s) => setState(() => picked = picked?.id == s.id ? null : s)),
                   const Spacer(),
-                  _Entrance(delay: 300, child: Row(children: [language, const Spacer(), powered])),
+                  _Entrance(delay: 300, child: Row(children: [language, const Spacer(), Text(biz?.address ?? '', style: const TextStyle(color: Color(0x80FFFFFF), fontSize: 12))])),
                 ]),
               ),
             ),
@@ -157,7 +163,12 @@ class _PinScreenState extends State<PinScreen> {
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   BusinessLogo(brand: biz?.brand ?? const {}, size: 40),
                   const SizedBox(width: 12),
-                  Flexible(child: Text(biz?.displayName ?? '', overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
+                  Flexible(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(biz?.displayName ?? '', overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                      const Text('Powered by AsensoPro', style: TextStyle(color: Color(0x99FFFFFF), fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
                 ]),
                 const SizedBox(height: 4),
                 const _Clock(compact: true),
@@ -168,8 +179,6 @@ class _PinScreenState extends State<PinScreen> {
           ]),
           const SizedBox(height: 20),
           language,
-          const SizedBox(height: 12),
-          powered,
           const SizedBox(height: 24),
         ]),
       ),

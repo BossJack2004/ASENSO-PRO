@@ -354,7 +354,7 @@ class AppState extends ChangeNotifier {
       await store.queueRecordClosed('menu_order', menu.id, r.saleId);
       // Paid: now the kitchen makes it.
       if (business?.has('kitchen_tickets') == true || business?.has('order_queue') == true) {
-        await store.sendToKitchen(items: [for (final c in paidItems) (name: c.displayName, quantity: c.quantity, modifiers: const <String>[])], tableLabel: menu.table, label: menu.number, channel: 'dine_in', sourceId: r.saleId);
+        await store.sendToKitchen(items: [for (final c in paidItems) (name: c.displayName, quantity: c.quantity, modifiers: const <String>[])], tableLabel: menu.table, label: menu.number, channel: r.channel, sourceId: r.saleId);
       }
     }
     if (left.isEmpty && member != null) await store.queueMembershipActivate(member, r.saleId);
@@ -398,7 +398,8 @@ class AppState extends ChangeNotifier {
   void startMenuOrder(Map<String, dynamic> o) {
     clearCart();
     menuOrder = (id: o['id'] as String, number: o['number'] as String, table: o['table_label'] as String?);
-    channel = 'dine_in';
+    // The customer chose dine-in or takeout on the kiosk or their phone.
+    channel = o['order_type'] as String? ?? 'dine_in';
     for (final l in (o['items'] as List).cast<Map<String, dynamic>>()) {
       final mods = (l['modifiers'] as List? ?? const []).cast<Map<String, dynamic>>();
       final extra = mods.fold<int>(0, (s, m) => s + (m['priceDelta'] as num).toInt());

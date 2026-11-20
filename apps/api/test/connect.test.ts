@@ -161,3 +161,29 @@ test("a combo's items can be changed after it was made, and a product cannot con
   const d = await call("GET", `/api/v1/products/${combo.data.id}`, undefined, OWNER);
   assert.deepEqual(d.data.recipe.map((r: any) => [r.ingredient_id, r.quantity]).sort(), [[a.data.id, 1], [b.data.id, 2]].sort());
 });
+
+test("a self-order kiosk takes many unpaid orders from one screen, each dine-in or takeout", async () => {
+  d1.db.exec(`UPDATE businesses SET enabled_modules = '["digital_menu"]' WHERE name = 'Mia Bakeshop'`);
+  const made = await call("POST", "/api/v1/menu-qr", { branchId: BRANCH, kiosk: true }, OWNER);
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const list = await call("GET", `/api/v1/menu-qr?branchId=${BRANCH}`, undefined, OWNER);
+  const k = list.data.find((q: any) => q.kiosk === 1);
+  assert.match(k.url, /\/k\/[A-Za-z0-9_-]+$/);
+  const token = k.url.split("/k/")[1];
+  const menu = await call("GET", `/api/v1/public/menu/${token}`);
+  assert.equal(menu.data.kiosk, true);
+  const item = menu.data.products[0];
+  const codes: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const o = await call("POST", `/api/v1/public/menu/${token}/orders`, { orderType: i % 2 ? "takeout" : "dine_in", items: [{ productId: item.id, quantity: 1 }] }, undefined, { "cf-connecting-ip": "203.0.113.9" });
+    assert.equal(o.status, 201, JSON.stringify(o.data));
+    codes.push(o.data.code);
+  }
+  assert.equal(new Set(codes).size, 6);
+  const byNumber = await call("GET", "/api/v1/menu-orders?status=pending&branchId=" + BRANCH, undefined, OWNER);
+  assert.ok(byNumber.status === 200);
+  const one = (await call("GET", `/api/v1/codes/${encodeURIComponent(codes[1])}`, undefined, OWNER)).data;
+  const full = await call("GET", `/api/v1/menu-orders/${one.id}`, undefined, OWNER);
+  assert.equal(full.data.order_type, "takeout");
+  assert.equal((await call("POST", `/api/v1/public/menu/${token}/orders`, { orderType: "delivery", items: [{ productId: item.id, quantity: 1 }] })).status, 400);
+});

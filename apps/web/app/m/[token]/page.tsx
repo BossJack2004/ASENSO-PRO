@@ -31,6 +31,7 @@ export default function Menu({ params }: { params: Promise<{ token: string }> })
   const [mods, setMods] = useState<string[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [name, setName] = useState("");
+  const [orderType, setOrderType] = useState<"dine_in" | "takeout">("dine_in");
   const [order, setOrder] = useState<any>(null);
   const [state, setState] = useState<string>("pending");
   const [err, setErr] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export default function Menu({ params }: { params: Promise<{ token: string }> })
   const place = async () => {
     setErr(null); setBusy(true);
     try {
-      const r = await fetch(`/api/proxy/public/menu/${token}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim() || undefined, items: cart.map((l) => ({ productId: l.productId, variantId: l.variantId, modifierIds: l.modifierIds, quantity: l.quantity })) }) });
+      const r = await fetch(`/api/proxy/public/menu/${token}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim() || undefined, orderType: m.table ? undefined : orderType, items: cart.map((l) => ({ productId: l.productId, variantId: l.variantId, modifierIds: l.modifierIds, quantity: l.quantity })) }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d?.error?.message ?? "Could not send the order");
       setOrder(d); setState("pending"); setCart([]); setShowCart(false);
@@ -122,7 +123,7 @@ export default function Menu({ params }: { params: Promise<{ token: string }> })
             </>
           )}
         </div>
-        <p className="mt-6 text-center text-xs text-stone-500">AsensoPro by Precodes IT Solutions</p>
+        <p className="mt-6 text-center text-xs text-stone-500">Powered by AsensoPro</p>
       </main>
     );
   }
@@ -182,6 +183,11 @@ export default function Menu({ params }: { params: Promise<{ token: string }> })
                 </li>
               ))}
             </ul>
+            {!m.table && (
+              <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Dine in or take out">
+                {([["dine_in", "Dine in"], ["takeout", "Take out"]] as const).map(([t, l]) => <button key={t} role="radio" aria-checked={orderType === t} onClick={() => setOrderType(t)} className="rounded-xl border-2 py-3 font-semibold" style={orderType === t ? { borderColor: brand, color: brand } : { borderColor: "#E5E7EB" }}>{l}</button>)}
+              </div>
+            )}
             <input className="mt-3 w-full rounded-xl border border-stone-300 px-3 py-2" placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
             <div className="mt-3 flex justify-between text-lg font-bold"><span>Total</span><span className="tabular-nums">{peso(total)}</span></div>
             <p className="mt-1 text-xs text-stone-500">You pay at the cashier. Your order is made after payment.</p>
@@ -190,7 +196,7 @@ export default function Menu({ params }: { params: Promise<{ token: string }> })
           </div>
         </div>
       )}
-      <p className="pb-4 text-center text-xs text-stone-500">AsensoPro by Precodes IT Solutions</p>
+      <p className="pb-4 text-center text-xs text-stone-500">Powered by AsensoPro</p>
     </main>
   );
 }

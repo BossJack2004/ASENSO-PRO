@@ -60,7 +60,7 @@ export function registerMenu(r: Router<Ctx>): void {
     const branchId = new URL(req.url).searchParams.get("branchId");
     const rows = await all(ctx.db, "SELECT q.*, t.label AS table_label FROM menu_qr_codes q LEFT JOIN tables t ON t.id = q.table_id WHERE q.tenant_id = ? AND (? IS NULL OR q.branch_id = ?) ORDER BY q.table_id IS NOT NULL, q.label", a.tenantId, branchId, branchId);
     const base = (ctx.env.WEB_URL ?? "https://asensopro.com").replace(/\/+$/, "");
-    return json(rows.map((q: any) => ({ ...q, url: `${base}/m/${q.token}` })));
+    return json(rows.map((q: any) => ({ ...q, url: `${base}/${q.kiosk ? "k" : "m"}/${q.token}` })));
   });
 
   /** One QR for the counter, or one per table (all tables of the branch with `allTables`). */
@@ -72,7 +72,10 @@ export function registerMenu(r: Router<Ctx>): void {
     await assertBranch(ctx, a, branchId);
     const now = nowIso();
     const make: { tableId: string | null; label: string }[] = [];
-    if (v.bool(b, "allTables")) {
+    const kiosk = v.bool(b, "kiosk");
+    if (kiosk) {
+      make.push({ tableId: null, label: v.str(b, "label", { optional: true, max: 60 }) ?? "Self-order kiosk" });
+    } else if (v.bool(b, "allTables")) {
       const tables = await all<{ id: string; label: string }>(ctx.db, "SELECT id, label FROM tables WHERE tenant_id = ? AND branch_id = ? AND id NOT IN (SELECT table_id FROM menu_qr_codes WHERE table_id IS NOT NULL AND active = 1)", a.tenantId, branchId);
       make.push(...tables.map((t) => ({ tableId: t.id, label: `Table ${t.label}` })));
     } else {
@@ -82,7 +85,7 @@ export function registerMenu(r: Router<Ctx>): void {
     }
     if (!make.length) throw badRequest("every table already has a QR");
     await ctx.db.batch([
-      ...make.map((m) => stmt(ctx.db, "INSERT INTO menu_qr_codes (id, tenant_id, branch_id, table_id, label, token, ordering, created_at) VALUES (?,?,?,?,?,?,?,?)", uuid(), a.tenantId, branchId, m.tableId, m.label, randomToken(12), v.bool(b, "ordering", true) ? 1 : 0, now)),
+      ...make.map((m) => stmt(ctx.db, "INSERT INTO menu_qr_codes (id, tenant_id, branch_id, table_id, label, token, ordering, kiosk, created_at) VALUES (?,?,?,?,?,?,?,?,?)", uuid(), a.tenantId, branchId, m.tableId, m.label, randomToken(12), kiosk || v.bool(b, "ordering", true) ? 1 : 0, kiosk ? 1 : 0, now)),
       auditStmt(ctx, "menu_qr.created", { type: "menu_qr", after: { count: make.length, branchId } }),
     ]);
     return json({ created: make.length }, 201);
@@ -139,6 +142,7 @@ export function registerMenu(r: Router<Ctx>): void {
       table: q.table_label ? `Table ${q.table_label}` : null,
       label: q.label,
       ordering: !!q.ordering,
+      kiosk: !!q.kiosk,
       products: products.map((x) => ({ ...x, variants: variants.filter((vv) => vv.product_id === x.id), modifiers: modifiers.filter((m) => m.product_id === x.id) })),
     });
   });
@@ -165,11 +169,13 @@ export function registerMenu(r: Router<Ctx>): void {
     if (!q.ordering) throw new HttpError(409, "ordering_off", "This menu is for viewing only. Please order at the counter.");
     const b = await readJson(req);
     const picks = v.arr(b, "items", { max: 40 });
+    // A table order is dine-in; otherwise the customer said, or nobody asked.
+    const orderType = q.table_id ? "dine_in" : (v.oneOf(b, "orderType", ["dine_in", "takeout"] as const, { optional: true }) ?? null);
     if (!picks.length) throw badRequest("add at least one item");
     const hash = await clientHash(ctx.ip ?? "");
     const since = expiredBefore();
     const mine = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM menu_orders WHERE tenant_id = ? AND client_hash = ? AND status = 'pending' AND created_at > ?", q.tenant_id, hash, since);
-    if ((mine?.n ?? 0) >= MENU_ORDER_LIMIT_PER_CLIENT) throw new HttpError(429, "too_many_orders", "You have orders waiting for payment. Pay for those at the cashier first.");
+    if (!q.kiosk && (mine?.n ?? 0) >= MENU_ORDER_LIMIT_PER_CLIENT) throw new HttpError(429, "too_many_orders", "You have orders waiting for payment. Pay for those at the cashier first.");
     const open = await first<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM menu_orders WHERE tenant_id = ? AND branch_id = ? AND status = 'pending' AND created_at > ?", q.tenant_id, q.branch_id, since);
     if ((open?.n ?? 0) >= MENU_ORDER_LIMIT_PER_BRANCH) throw new HttpError(429, "busy", "The counter has many orders waiting. Please order at the counter.");
 
@@ -194,9 +200,9 @@ export function registerMenu(r: Router<Ctx>): void {
       const seq = ((await first<{ m: number }>(ctx.db, "SELECT COALESCE(MAX(seq), 0) AS m FROM menu_orders WHERE tenant_id = ?", q.tenant_id))?.m ?? 0) + 1;
       const number = codeNumber("OR", seq), code = makeCode("OR", seq);
       try {
-        await ctx.db.batch([stmt(ctx.db, "INSERT INTO menu_orders (id, tenant_id, branch_id, qr_id, table_id, table_label, seq, number, code, items, total, customer_name, note, client_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-          id, q.tenant_id, q.branch_id, q.id, q.table_id, q.table_label ?? null, seq, number, code, JSON.stringify(lines), total, v.str(b, "name", { optional: true, max: 60 }) ?? null, v.str(b, "note", { optional: true, max: 200 }) ?? null, hash, now)]);
-        return json({ number, code, total, items: lines, table: q.table_label ? `Table ${q.table_label}` : null, expiresAt: new Date(Date.now() + MENU_ORDER_TTL_MIN * 60_000).toISOString() }, 201);
+        await ctx.db.batch([stmt(ctx.db, "INSERT INTO menu_orders (id, tenant_id, branch_id, qr_id, table_id, table_label, seq, number, code, items, total, customer_name, note, client_hash, order_type, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          id, q.tenant_id, q.branch_id, q.id, q.table_id, q.table_label ?? null, seq, number, code, JSON.stringify(lines), total, v.str(b, "name", { optional: true, max: 60 }) ?? null, v.str(b, "note", { optional: true, max: 200 }) ?? null, hash, orderType, now)]);
+        return json({ number, code, total, items: lines, orderType, table: q.table_label ? `Table ${q.table_label}` : null, expiresAt: new Date(Date.now() + MENU_ORDER_TTL_MIN * 60_000).toISOString() }, 201);
       } catch (e) {
         if (!isUniqueViolation(e)) throw e;
       }

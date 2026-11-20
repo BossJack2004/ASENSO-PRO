@@ -162,7 +162,7 @@ function WebPos() {
         const o = await api(`/menu-orders/${menuOrderId}`);
         if (o.state !== "pending") { toast(`${o.number} is ${o.state}. Nothing to charge.`, true); return; }
         setMenuOrder({ id: o.id, number: o.number, table: o.table_label });
-        setChannel("dine_in");
+        setChannel(o.order_type ?? "dine_in");
         setCart(await Promise.all(o.items.map(async (l: any) => { const p = await productInfo(l.productId); return { product: { ...p, name: l.name }, line: { lineId: String(++lineSeq.current), productId: l.productId, name: l.name, unitPrice: l.unitPrice, quantity: l.quantity, vatExempt: !!p.vat_exempt, variantId: l.variantId, modifiers: l.modifiers?.length ? l.modifiers : undefined, modifierTotal: (l.modifiers ?? []).reduce((s: number, m: any) => s + m.priceDelta, 0) || undefined } }; })));
       } else if (quoteId) {
         const q = await api(`/quotations/${quoteId}`);
@@ -399,7 +399,7 @@ function WebPos() {
         await api(`/records/menu_order/${menuOrder.id}/close`, { body: { saleId: r.saleId } });
         // Paid: now the kitchen makes it.
         if (modules.includes("kitchen_tickets") || modules.includes("order_queue")) {
-          await api("/kitchen/tickets", { body: { branchId, sourceType: "sale", sourceId: r.saleId, tableLabel: menuOrder.table ?? undefined, channel: "dine_in", items: paying.map((c) => ({ name: c.product.name, quantity: c.line.quantity, modifiers: c.line.modifiers ?? [] })) } }).catch(() => toast("Paid, but the kitchen did not get it. Send it from the Kitchen screen.", true));
+          await api("/kitchen/tickets", { body: { branchId, sourceType: "sale", sourceId: r.saleId, tableLabel: menuOrder.table ?? undefined, channel, items: paying.map((c) => ({ name: c.product.name, quantity: c.line.quantity, modifiers: c.line.modifiers ?? [] })) } }).catch(() => toast("Paid, but the kitchen did not get it. Send it from the Kitchen screen.", true));
         }
         setMenuOrder(null);
       }
