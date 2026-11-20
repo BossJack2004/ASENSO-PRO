@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/industries.dart';
+
 import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/cart.dart';
@@ -26,7 +28,22 @@ import 'jobs_screen.dart' show openAsensoCode;
 import 'menu_orders_screen.dart' show openMenuOrderNumber;
 import 'payment_screen.dart';
 
-const channels = {'dine_in': 'Dine-in', 'takeout': 'Takeout', 'delivery': 'Delivery', 'pickup': 'Pickup'};
+/// The order types this business offers, from its kind and the features it has on.
+/// Food places choose dine-in, takeout, delivery or pickup; shops that deliver
+/// choose walk-in or delivery; everyone else has no choice to make ('other').
+Map<String, String> orderTypes(Business b) {
+  final food = industryById(b.industry)?.group == 'Food and drinks' || const {'cafe', 'restaurant', 'fast_food'}.contains(b.businessType) || b.has('tables') || b.has('kitchen_tickets') || b.has('order_queue');
+  if (food) {
+    return {
+      if (b.has('tables') || b.industry != 'catering') 'dine_in': 'Dine-in',
+      'takeout': 'Takeout',
+      if (b.has('delivery') || b.industry != 'catering') 'delivery': 'Delivery',
+      'pickup': 'Pickup',
+    };
+  }
+  if (b.has('delivery')) return const {'other': 'Walk-in', 'delivery': 'Delivery'};
+  return const {};
+}
 
 /// The cashier screen: product grid on the left, cart on the right.
 /// On narrow screens the cart opens as a bottom sheet.
@@ -54,11 +71,15 @@ class _PosScreenState extends State<PosScreen> {
     final p = await store.products(search: search.text, categoryId: categoryId);
     final c = await store.categories();
     final s = await store.onHand();
+    final counted = await store.stockCounted();
     if (!mounted) return;
     setState(() {
       products = p;
       categories = c;
-      stock = s;
+      stock = {
+        for (final e in s.entries)
+          if (counted.contains(e.key)) e.key: e.value
+      };
     });
   }
 
@@ -117,15 +138,21 @@ class _PosScreenState extends State<PosScreen> {
       SizedBox(
         height: 44,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-          _CategoryPill(label: 'All', selected: categoryId == null, onTap: () {
-            categoryId = null;
-            _load();
-          }),
+          _CategoryPill(
+              label: 'All',
+              selected: categoryId == null,
+              onTap: () {
+                categoryId = null;
+                _load();
+              }),
           for (final c in categories)
-            _CategoryPill(label: c.name, selected: categoryId == c.id, onTap: () {
-              categoryId = c.id;
-              _load();
-            }),
+            _CategoryPill(
+                label: c.name,
+                selected: categoryId == c.id,
+                onTap: () {
+                  categoryId = c.id;
+                  _load();
+                }),
         ]),
       ),
       Expanded(
@@ -223,9 +250,7 @@ class _ProductTileState extends State<_ProductTile> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Stack(fit: StackFit.expand, children: [
-                  product.imagePath != null
-                      ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(product.imagePath!), fit: BoxFit.cover, cacheWidth: 360))
-                      : ProductInitials(product.name),
+                  product.imagePath != null ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(product.imagePath!), fit: BoxFit.cover, cacheWidth: 360)) : ProductInitials(product.name),
                   if (inCart > 0)
                     Positioned(
                       top: 6,
@@ -244,7 +269,11 @@ class _ProductTileState extends State<_ProductTile> {
               Row(children: [
                 Expanded(child: Text(formatPHP(product.sellingPrice), style: numStyle(15, weight: FontWeight.w700))),
                 if (product.trackStock && onHand != null)
-                  out ? const Pill('Out', color: Color(0xFFB42318), background: Color(0xFFFDE4E1)) : low ? Pill('${_fmt(onHand)} left', color: const Color(0xFFB54708), background: softOrange) : Text('${_fmt(onHand)} ${product.unit}', style: const TextStyle(fontSize: 12, color: muted)),
+                  out
+                      ? const Pill('Out', color: Color(0xFFB42318), background: Color(0xFFFDE4E1))
+                      : low
+                          ? Pill('${_fmt(onHand)} left', color: const Color(0xFFB54708), background: softOrange)
+                          : Text('${_fmt(onHand)} ${product.unit}', style: const TextStyle(fontSize: 12, color: muted)),
               ]),
             ]),
           ),
@@ -403,19 +432,29 @@ class CartPanel extends StatelessWidget {
     final split = app.splitLines;
     final kitchen = app.business!.has('kitchen_tickets') || app.business!.has('order_queue') || app.table != null;
     final empty = app.cart.isEmpty;
+    final channels = orderTypes(app.business!);
+    // A sale is always recorded with a type the business offers (a table order stays dine-in).
+    if (app.table == null && !channels.containsKey(app.channel)) app.channel = channels.keys.firstWhere((k) => k == 'takeout', orElse: () => channels.isEmpty ? 'other' : channels.keys.first);
+    // Senior/PWD discounts are for goods and services sold to the public, not freelance invoices.
+    final scPwd = !isFreelanceIndustry(app.business!.industry);
 
     // Order actions sit in one scrollable row so the cart keeps its height.
     final actions = <Widget>[
       if (app.can('pos.discount.apply')) _Action(icon: Icons.percent, label: app.orderDiscount == null ? 'Discount' : 'Discount on', active: app.orderDiscount != null, onTap: empty ? null : () => _discount(context, app)),
-      _Action(icon: Icons.elderly, label: app.scPwd.isEmpty ? 'SC / PWD' : 'SC/PWD on', active: app.scPwd.isNotEmpty, onTap: empty
-              ? null
-              : () {
-                  if (app.scPwd.isEmpty) {
-                    _scPwd(context, app);
-                  } else {
-                    app.clearScPwd();
-                  }
-                }),
+      if (scPwd)
+        _Action(
+            icon: Icons.elderly,
+            label: app.scPwd.isEmpty ? 'SC / PWD' : 'SC/PWD on',
+            active: app.scPwd.isNotEmpty,
+            onTap: empty
+                ? null
+                : () {
+                    if (app.scPwd.isEmpty) {
+                      _scPwd(context, app);
+                    } else {
+                      app.clearScPwd();
+                    }
+                  }),
       if (kitchen)
         _Action(
           icon: Icons.soup_kitchen_outlined,
@@ -436,7 +475,7 @@ class CartPanel extends StatelessWidget {
             if (context.mounted) Navigator.of(context).maybePop();
           },
         ),
-      if (app.cart.length > 1) _Action(icon: Icons.call_split, label: split == null ? 'Split bill' : 'Cancel split', active: split != null, onTap: app.toggleSplit),
+      if (app.cart.length > 1 && (app.business!.has('split_bill') || app.table != null)) _Action(icon: Icons.call_split, label: split == null ? 'Split bill' : 'Cancel split', active: split != null, onTap: app.toggleSplit),
       if (app.can('pos.hold')) _Action(icon: Icons.pause_circle_outline, label: 'Hold', onTap: empty ? null : () => _hold(context, app)),
     ];
 
@@ -458,16 +497,17 @@ class CartPanel extends StatelessWidget {
               ),
           ]),
         ),
-        SizedBox(
-          height: 40,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-            for (final e in channels.entries)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: _Segment(label: e.value, selected: app.channel == e.key, onTap: () => app.setChannel(e.key)),
-              ),
-          ]),
-        ),
+        if (channels.isNotEmpty && app.table == null)
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+              for (final e in channels.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _Segment(label: e.value, selected: app.channel == e.key, onTap: () => app.setChannel(e.key)),
+                ),
+            ]),
+          ),
         const SizedBox(height: 6),
         Expanded(
           child: empty
@@ -505,7 +545,12 @@ class CartPanel extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             if (isMeasured(it.product.unit))
-                              ActionChip(label: Text('$qty ${it.product.unit}', style: const TextStyle(fontWeight: FontWeight.w700)), onPressed: () async { final q = await askQuantity(context, it.product, current: it.quantity); if (q != null) app.setQuantity(it, q); })
+                              ActionChip(
+                                  label: Text('$qty ${it.product.unit}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  onPressed: () async {
+                                    final q = await askQuantity(context, it.product, current: it.quantity);
+                                    if (q != null) app.setQuantity(it, q);
+                                  })
                             else
                               QtyStepper(value: qty, onMinus: () => app.setQuantity(it, it.quantity - 1), onPlus: () => app.setQuantity(it, it.quantity + 1)),
                             SizedBox(width: 84, child: Text(formatPHP(((it.unitPrice + it.modifierTotal) * it.quantity).round()), textAlign: TextAlign.right, style: numStyle(15))),
@@ -516,8 +561,7 @@ class CartPanel extends StatelessWidget {
                   },
                 ),
         ),
-        if (actions.isNotEmpty)
-          SizedBox(height: 52, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), children: actions)),
+        if (actions.isNotEmpty) SizedBox(height: 52, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), children: actions)),
         // Totals read like the bottom of a receipt.
         Container(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -550,7 +594,13 @@ class CartPanel extends StatelessWidget {
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: brandNavy, disabledBackgroundColor: brandLine, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   onPressed: tot == null || restricted ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaymentScreen(total: tot.total))),
-                  child: Text(restricted ? 'Selling paused (license)' : tot == null ? 'Charge' : 'Charge ${formatPHP(tot.total)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  child: Text(
+                      restricted
+                          ? 'Selling paused (license)'
+                          : tot == null
+                              ? 'Charge'
+                              : 'Charge ${formatPHP(tot.total)}',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
               ),
             ]),

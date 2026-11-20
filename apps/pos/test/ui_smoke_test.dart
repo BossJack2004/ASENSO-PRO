@@ -189,4 +189,55 @@ void main() {
     await verifyCategory('pharmacy', ['Medicines', 'Lots & expiry']);
     await verifyCategory('hotel', ['Rooms', 'Bookings', 'Charges']);
   });
+
+  for (final (name, size) in [('laptop 1280x700', const Size(1280, 700)), ('phone 390x844', const Size(390, 844)), ('tablet portrait 800x1280', const Size(800, 1280))]) {
+    testWidgets('Restaurant and hotel: no cut-off menu on $name, and every tab each role may use is reachable', (tester) async {
+      setViewport(tester, size);
+      for (final id in ['restaurant', 'hotel']) {
+        final (_, store, sync, app) = await openTestEnv(tester);
+        final ind = industryById(id)!;
+        await tester.runAsync(() async {
+          await app.completeSetup(Business(name: 'Nav $id', address: 'QC', businessType: ind.base, industry: ind.id, modules: ind.modules, vatRegistered: false), 'Owner Person', '111111');
+          await store.addStaff('Cashier Person', '333333', 'cashier');
+        });
+        for (final pin in ['111111', '333333']) {
+          app.signOut();
+          await tester.runAsync(() => app.signIn(pin));
+          await tester.pumpWidget(buildApp(app, sync));
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.takeException(), isNull, reason: '$id $pin $name');
+
+          // Count what is in the menu plus what opens under More.
+          final rail = find.byType(NavigationRail);
+          final items = <String>[];
+          var hasMore = false;
+          if (rail.evaluate().isNotEmpty) {
+            for (final d in tester.widget<NavigationRail>(rail).destinations) {
+              final t = (d.label as Text).data!;
+              (d.icon as Icon).icon == Icons.apps_rounded ? hasMore = true : items.add(t);
+            }
+          } else {
+            for (final d in tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations) {
+              final n = d as NavigationDestination;
+              (n.icon as Icon).icon == Icons.apps_rounded ? hasMore = true : items.add(n.label);
+            }
+          }
+          if (hasMore) {
+            await tester.tap(find.byIcon(Icons.apps_rounded).last);
+            await tester.pumpAndSettle();
+            items.addAll(tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title as Text).data!));
+            await tester.tapAt(const Offset(5, 5));
+            await tester.pumpAndSettle();
+          }
+          // The owner keeps Settings; the cashier keeps selling, sales and shift.
+          expect(items, contains(pin == '111111' ? 'Settings' : 'Shift'), reason: '$id $pin $name $items');
+          expect(items, contains('Sales'), reason: '$id $pin $name');
+          expect(items.toSet().length, items.length, reason: 'no tab listed twice: $items');
+          if (pin == '111111' && name.startsWith('laptop')) expect(hasMore, isTrue, reason: '$id owner should overflow into More at 700 px');
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    });
+  }
 }

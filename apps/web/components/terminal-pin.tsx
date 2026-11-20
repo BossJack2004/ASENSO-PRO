@@ -22,7 +22,7 @@ export function TerminalPin({ hasPin }: { hasPin: boolean }) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^\d{4,6}$/.test(pin)) return setError("Use 4 to 6 digits.");
+    if (!/^\d{6}$/.test(pin)) return setError("Use 6 digits.");
     setError(null);
     setBusy(true);
     try {
@@ -43,11 +43,11 @@ export function TerminalPin({ hasPin }: { hasPin: boolean }) {
         <p className="text-sm text-stone-700">
           {saved ? "You have a PIN. Enter a new one to change it." : "You sign in on the tablet or computer app with this PIN instead of your password. You have not set one yet."}
         </p>
-        <Field label={saved ? "New PIN" : "PIN"} hint="4 to 6 digits. Do not share it: it shows who made each sale and approval.">
+        <Field label={saved ? "New PIN" : "PIN"} hint="6 digits. Do not share it: it shows who made each sale and approval.">
           <Input inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} className="max-w-40 tracking-[0.4em]" />
         </Field>
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy || pin.length < 4}>{busy ? "Saving…" : "Save PIN"}</Button>
+        <Button type="submit" disabled={busy || pin.length < 6}>{busy ? "Saving…" : "Save PIN"}</Button>
       </form>
     </Card>
   );

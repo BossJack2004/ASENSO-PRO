@@ -261,10 +261,10 @@ class _SignInFormState extends State<_SignInForm> {
       }
       if (r['hasPin'] != true) {
         // No PIN yet: the owner picks one here, then the device finishes connecting.
-        if (!RegExp(r'^\d{4,6}$').hasMatch(pin.text)) {
+        if (!RegExp(r'^\d{6}$').hasMatch(pin.text)) {
           setState(() {
             approved = r;
-            error = pin.text.isEmpty ? null : 'PIN is 4 to 6 digits.';
+            error = pin.text.isEmpty ? null : 'PIN is 6 digits.';
           });
           return;
         }
@@ -295,7 +295,7 @@ class _SignInFormState extends State<_SignInForm> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         const Text('Choose your PIN', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: brandNavy)),
         const SizedBox(height: 4),
-        const Text('You will sign in on this device with it, instead of your password. 4 to 6 digits.', style: TextStyle(color: slate)),
+        const Text('You will sign in on this device with it, instead of your password. 6 digits.', style: TextStyle(color: slate)),
         const SizedBox(height: 16),
         TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, autofocus: true, decoration: const InputDecoration(labelText: 'PIN', counterText: ''), onSubmitted: (_) => _submit()),
         const SizedBox(height: 12),

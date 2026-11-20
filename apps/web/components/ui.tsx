@@ -10,7 +10,7 @@
 
 import { createPortal } from "react-dom";
 
-import { createContext, useCallback, useContext, useState, type ReactNode, type Ref, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type Ref, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -247,3 +247,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 export const useToast = () => useContext(ToastCtx);
+
+/** "Live · updated 4s ago": shows that numbers refresh by themselves. */
+export function LiveBadge({ at }: { at: number | null | undefined }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const ago = at ? Math.max(0, Math.round((Date.now() - at) / 1000)) : null;
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-semibold text-stone-600" aria-live="off">
+      <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
+      Live{ago !== null ? ` · updated ${ago < 60 ? `${ago}s` : `${Math.round(ago / 60)}m`} ago` : ""}
+    </span>
+  );
+}

@@ -27,6 +27,7 @@ import 'my_work_screen.dart';
 import 'history_screen.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
+import '../widgets/connect_panel.dart';
 import 'inventory_screen.dart';
 import 'kitchen_screen.dart';
 import 'tables_screen.dart';
@@ -124,7 +125,35 @@ class _HomeShellState extends State<HomeShell> {
     }
     if (index >= dests.length) index = 0;
     String tabLabel(_Dest d) => tr(industryTabLabel(biz.industry, biz.businessType, d.id, d.label));
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 840;
+
+    // Which tabs sit in the menu and which go under More. Nothing is removed:
+    // every tab this person's role, access and business allow stays one tap away.
+    // On phones (with no tab order set in the Business Builder) selling comes first.
+    var order = [...dests];
+    if (!wide && layout.isEmpty) {
+      int rank(_Dest d) => switch (d.id) { 'sell' || 'tables' => 0, 'sales' => 1, 'shift' => 2, _ => 3 };
+      order = [for (var r = 0; r <= 3; r++) ...order.where((d) => rank(d) == r)];
+    }
+    // As many as the screen holds: 4 on phones; on wide screens, by the window's height.
+    final fits = wide ? ((size.height - kToolbarHeight - 76) / 64).floor().clamp(4, 20) : 5;
+    const later = {'stock', 'expiry', 'reports', 'my_work', 'settings'};
+    var primary = order;
+    var more = <_Dest>[];
+    if (order.length > fits) {
+      final first = order.where((d) => !later.contains(d.id)).take(fits - 1).toSet();
+      primary = order.where(first.contains).toList();
+      more = [...order.where((d) => !first.contains(d) && d.id != 'settings'), ...order.where((d) => d.id == 'settings' && !first.contains(d))];
+    }
+    final current = dests[index];
+    final selectedSlot = primary.contains(current) ? primary.indexOf(current) : primary.length;
+    final moreLabel = more.contains(current) ? tabLabel(current) : (app.language == 'fil' ? 'Iba pa' : 'More');
+    Future<void> pickSlot(int i) async {
+      if (i < primary.length) return setState(() => index = dests.indexOf(primary[i]));
+      final pick = await _openMore(context, more, tabLabel, current, wide);
+      if (pick != null && mounted) setState(() => index = dests.indexOf(pick));
+    }
     final lic = sync.license;
 
     final body = Column(children: [
@@ -164,51 +193,77 @@ class _HomeShellState extends State<HomeShell> {
             message: app.staff!.fullName,
             child: CircleAvatar(radius: 17, backgroundColor: brandOrange, child: Text(app.staff!.fullName.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join(), style: const TextStyle(color: brandNavy, fontWeight: FontWeight.w800, fontSize: 13))),
           ),
-          IconButton(tooltip: 'Lock and switch cashier', icon: const Icon(Icons.lock_outline), onPressed: app.signOut),
+          // Log out of this person only; the device stays connected for the next PIN.
+          if (wide)
+            TextButton.icon(onPressed: app.signOut, icon: const Icon(Icons.logout_rounded), label: const Text('Log out'))
+          else
+            IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout_rounded), onPressed: app.signOut),
           const SizedBox(width: 4),
         ],
       ),
       body: wide
           ? Row(children: [
-              NavigationRail(
-                leading: Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: BusinessLogo(brand: biz.brand, size: 44)),
-                selectedIndex: index,
-                labelType: NavigationRailLabelType.all,
-                onDestinationSelected: (i) => setState(() => index = i),
-                destinations: [for (final d in dests) NavigationRailDestination(icon: Icon(d.icon), label: Text(tabLabel(d)))],
+              // Scrolls when the window is short, so no tab is ever cut off.
+              LayoutBuilder(
+                builder: (context, c) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: c.maxHeight),
+                    child: IntrinsicHeight(
+                      child: NavigationRail(
+                        leading: Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: BusinessLogo(brand: biz.brand, size: 44)),
+                        selectedIndex: selectedSlot,
+                        labelType: NavigationRailLabelType.all,
+                        onDestinationSelected: pickSlot,
+                        destinations: [
+                          for (final d in primary) NavigationRailDestination(icon: Icon(d.icon), label: Text(tabLabel(d))),
+                          if (more.isNotEmpty) NavigationRailDestination(icon: const Icon(Icons.apps_rounded), label: Text(moreLabel)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
               Expanded(child: body),
             ])
           : body,
       bottomNavigationBar: wide
           ? null
-          : dests.length <= 5
-              ? NavigationBar(
-                  selectedIndex: index,
-                  onDestinationSelected: (i) => setState(() => index = i),
-                  destinations: [for (final d in dests) NavigationDestination(icon: Icon(d.icon), label: tabLabel(d))],
-                )
-              // Phones fit four tabs and More, the same as the web app on a phone.
-              : NavigationBar(
-                  selectedIndex: index < 4 ? index : 4,
-                  onDestinationSelected: (i) async {
-                    if (i < 4) return setState(() => index = i);
-                    final pick = await showModalBottomSheet<int>(
-                      context: context,
-                      builder: (c) => SafeArea(
-                        child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
-                          for (var j = 4; j < dests.length; j++)
-                            ListTile(leading: Icon(dests[j].icon), title: Text(tabLabel(dests[j])), selected: j == index, onTap: () => Navigator.pop(c, j)),
-                        ]),
-                      ),
-                    );
-                    if (pick != null) setState(() => index = pick);
-                  },
-                  destinations: [
-                    for (final d in dests.take(4)) NavigationDestination(icon: Icon(d.icon), label: tabLabel(d)),
-                    NavigationDestination(icon: const Icon(Icons.menu), label: index >= 4 ? tabLabel(dests[index]) : 'More'),
-                  ],
-                ),
+          : NavigationBar(
+              selectedIndex: selectedSlot,
+              onDestinationSelected: pickSlot,
+              destinations: [
+                for (final d in primary) NavigationDestination(icon: Icon(d.icon), label: tabLabel(d)),
+                if (more.isNotEmpty) NavigationDestination(icon: const Icon(Icons.apps_rounded), label: moreLabel),
+              ],
+            ),
+    );
+  }
+
+  /// Every tab that did not fit, as a sheet on phones and a dialog on wide screens.
+  Future<_Dest?> _openMore(BuildContext context, List<_Dest> more, String Function(_Dest) label, _Dest current, bool wide) {
+    Widget tile(BuildContext c, _Dest d) => ListTile(
+          leading: Icon(d.icon),
+          title: Text(label(d), style: TextStyle(fontWeight: d == current ? FontWeight.w700 : FontWeight.w500)),
+          selected: d == current,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          onTap: () => Navigator.pop(c, d),
+        );
+    if (!wide) {
+      return showModalBottomSheet<_Dest>(
+        context: context,
+        builder: (c) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [for (final d in more) tile(c, d)])),
+      );
+    }
+    return showDialog<_Dest>(
+      context: context,
+      builder: (c) => Dialog(
+        alignment: Alignment.centerLeft,
+        insetPadding: const EdgeInsets.only(left: 92, top: 24, bottom: 24, right: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(12), children: [for (final d in more) tile(c, d)]),
+        ),
+      ),
     );
   }
 }
@@ -220,15 +275,17 @@ class _SyncChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pending = (sync.counts['pending'] ?? 0) + (sync.counts['failed'] ?? 0) + (sync.counts['syncing'] ?? 0);
-    final (label, icon) = switch (sync.state) {
-      SyncState.standalone => ('This device only', Icons.tablet_android),
+    final (label, icon) = !sync.online && sync.state != SyncState.standalone
+        ? (pending == 0 ? 'Offline' : 'Offline · $pending saved here', Icons.wifi_off_rounded)
+        : switch (sync.state) {
+      SyncState.standalone => ('Not connected', Icons.cloud_off_outlined),
       SyncState.synced => ('Synced', Icons.cloud_done_outlined),
       SyncState.pending => ('Pending $pending', Icons.cloud_upload_outlined),
       SyncState.syncing => ('Syncing', Icons.sync),
       SyncState.failed => ('Retrying $pending', Icons.cloud_off_outlined),
       SyncState.attention => ('Needs attention', Icons.error_outline),
     };
-    final dot = switch (sync.state) {
+    final dot = !sync.online && sync.state != SyncState.standalone ? const Color(0xFFB54708) : switch (sync.state) {
       SyncState.synced => const Color(0xFF1E7B48),
       SyncState.standalone => muted,
       SyncState.attention || SyncState.failed => const Color(0xFFD92D20),
@@ -239,7 +296,32 @@ class _SyncChip extends StatelessWidget {
       shape: const StadiumBorder(side: BorderSide(color: brandLine)),
       child: InkWell(
         customBorder: const StadiumBorder(),
-        onTap: sync.state == SyncState.standalone ? null : sync.run,
+        onTap: sync.state != SyncState.standalone
+            ? sync.run
+            : () {
+                final app = context.read<AppState>();
+                if (!app.can('business.manage')) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sales are saved on this device. Ask the owner to connect it so they back up and show on the website.')));
+                  return;
+                }
+                showDialog<void>(
+                  context: context,
+                  builder: (c) => Dialog(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                      child: SingleChildScrollView(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Text('Connect this device', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy)),
+                          const SizedBox(height: 6),
+                          const Text('On the website, open Connect a device and scan this code. Sales made here so far upload with the same receipt numbers.', textAlign: TextAlign.center, style: TextStyle(color: slate)),
+                          const SizedBox(height: 18),
+                          ConnectPanel(onConnected: () => Navigator.of(c).pop()),
+                        ]),
+                      ),
+                    ),
+                  ),
+                );
+              },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(mainAxisSize: MainAxisSize.min, children: [

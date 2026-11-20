@@ -87,7 +87,7 @@ test("cashier, barista, stock keeper, and branch manager flows work without 403 
     email: "cashier@kapehan.ph",
     fullName: "Bea Cashier",
     password: "StaffPass#2026",
-    pin: "2222",
+    pin: "222200",
     roleId: roleBySystem("cashier"),
     branchIds: [branchId],
   }, ownerToken);
@@ -97,7 +97,7 @@ test("cashier, barista, stock keeper, and branch manager flows work without 403 
     email: "barista@kapehan.ph",
     fullName: "Carlo Barista",
     password: "StaffPass#2026",
-    pin: "3333",
+    pin: "333300",
     roleId: baristaRole.data.id,
     branchIds: [branchId],
   }, ownerToken);
@@ -116,7 +116,7 @@ test("cashier, barista, stock keeper, and branch manager flows work without 403 
     email: "manager@kapehan.ph",
     fullName: "Marco Manager",
     password: "StaffPass#2026",
-    pin: "1111",
+    pin: "111100",
     roleId: roleBySystem("branch_manager"),
     branchIds: [branchId],
   }, ownerToken);

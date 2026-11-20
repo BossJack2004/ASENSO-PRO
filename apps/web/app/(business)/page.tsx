@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useApi, qs } from "@/lib/api";
 import { manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
-import { Badge, Card, PageHeader, Stat, StatSkeleton, Table } from "@/components/ui";
+import { Badge, Card, LiveBadge, PageHeader, Stat, StatSkeleton, Table } from "@/components/ui";
 import { SetupChecklist } from "@/components/onboarding";
 import { OwnerInsights } from "@/components/insights";
 import { useEffect } from "react";
@@ -51,11 +51,11 @@ export default function Overview() {
   const isFreelance = profile.archetype === "freelance";
   const today = manilaToday();
   const weekAgo = manilaToday(-6);
-  const fin = useApi(activeOverview && can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null);
-  const week = useApi<any[]>(activeOverview && can("reports.branch") ? `/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}` : null);
-  const byBranch = useApi<any[]>(activeOverview && can("reports.branch") && branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null);
+  const fin = useApi(activeOverview && can("reports.financial") ? `/reports/financial${qs({ from: today, to: today, branchId })}` : null, { live: 15000 });
+  const week = useApi<any[]>(activeOverview && can("reports.branch") ? `/reports/sales-summary${qs({ from: weekAgo, to: today, branchId, groupBy: "day" })}` : null, { live: 15000 });
+  const byBranch = useApi<any[]>(activeOverview && can("reports.branch") && branches.length > 1 && !branchId ? `/reports/sales-summary${qs({ from: today, to: today, groupBy: "branch" })}` : null, { live: 15000 });
   const lic = useApi(activeOverview ? "/licenses/current" : null);
-  const orders = useApi<any[]>(activeOverview && can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null);
+  const orders = useApi<any[]>(activeOverview && can("integrations.orders") && modules.includes("delivery_platforms") ? `/integrations/orders${qs({ status: "new", branchId })}` : null, { live: 15000 });
   const shifts = useApi<any[]>(activeOverview && can("shifts.approve") && profile.usesCashDrawer ? "/shifts?status=closed" : null);
   const quotes = useApi<any>(activeOverview && isFreelance && can("pos.sell") && modules.includes("quotations") ? "/quotations?status=open" : null);
   const jobs = useApi<any>(activeOverview && isFreelance && can("pos.sell") && branchId && modules.includes("job_orders") ? `/job-orders${qs({ branchId, status: "open" })}` : null);
@@ -73,7 +73,8 @@ export default function Overview() {
         title={`Magandang araw, ${me?.user.full_name.split(" ")[0] ?? ""}`}
         description={`${biz.data?.name ?? ""}${industryText ? ` · ${industryText}` : ""}${branchId && branches.length > 1 ? `, ${branchName(branchId)}` : ""}. Today is ${today}, Manila time.`}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {can("reports.branch") && <LiveBadge at={week.updatedAt} />}
             {isFreelance && modules.includes("quotations") && (
               <Link href="/quotations" className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-stone-50">
                 New proposal

@@ -118,7 +118,7 @@ test("kiosk 4-digit PIN brute-force attempts lock the staff member after 5 failu
     password: "cashier-password-123",
     roleId: cashierRole.id,
     branchIds: [reg.data.branchId],
-    pin: "4826",
+    pin: "482600",
   }, token);
   assert.equal(staff.status, 201);
 
@@ -127,7 +127,7 @@ test("kiosk 4-digit PIN brute-force attempts lock the staff member after 5 failu
       method: "GET",
       path: "/api/v1/me/work",
       userId: staff.data.id,
-      pin: "9999",
+      pin: "999900",
     }, devToken);
     assert.equal(wrong.status, 401);
   }
@@ -136,7 +136,7 @@ test("kiosk 4-digit PIN brute-force attempts lock the staff member after 5 failu
     method: "GET",
     path: "/api/v1/me/work",
     userId: staff.data.id,
-    pin: "4826",
+    pin: "482600",
   }, devToken);
   assert.equal(locked.status, 401);
   assert.match(locked.data.error.message, /too many wrong PIN attempts/i);

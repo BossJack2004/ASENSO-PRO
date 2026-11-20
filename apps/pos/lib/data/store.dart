@@ -398,6 +398,14 @@ class LocalStore {
     return {for (final r in rows) r['id'] as String: ((r['qty'] as num) * 1000).round() / 1000};
   }
 
+  /// Products whose stock has been counted at least once: a delivery, a
+  /// correction, a sale, or a figure from the cloud. Others show no stock
+  /// label, so new items do not look sold out.
+  Future<Set<String>> stockCounted() async {
+    final rows = await db.rawQuery('SELECT product_id FROM cloud_stock UNION SELECT DISTINCT product_id FROM inventory_ledger');
+    return {for (final r in rows) r['product_id'] as String};
+  }
+
   Future<String?> cloudStockTime() async {
     final r = await db.rawQuery('SELECT MAX(synced_at) AS t FROM cloud_stock');
     return r.first['t'] as String?;

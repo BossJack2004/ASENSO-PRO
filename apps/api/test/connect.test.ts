@@ -33,7 +33,7 @@ test("the owner signs in once on the device and it is registered, with a PIN cho
   const wrong = await call("POST", "/api/v1/devices/connect", { ...device, email: "owner@connect.ph", password: "nope-nope-1" });
   assert.equal(wrong.status, 401);
 
-  const r = await call("POST", "/api/v1/devices/connect", { ...device, email: "owner@connect.ph", password: "connect-pass-1", pin: "2468" });
+  const r = await call("POST", "/api/v1/devices/connect", { ...device, email: "owner@connect.ph", password: "connect-pass-1", pin: "246800" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.status, "approved");
   assert.equal(r.data.branchId, BRANCH);
@@ -70,7 +70,7 @@ test("with two branches the device asks which one, and a cashier cannot connect 
 
   const roles = await call("GET", "/api/v1/roles", undefined, OWNER);
   const cashierRole = roles.data.find((r: any) => r.system_role === "cashier").id;
-  const joy = await call("POST", "/api/v1/users", { fullName: "Joy", email: "joy@connect.ph", password: "cashier-pass-1", pin: "1111", roleId: cashierRole, branchIds: [BRANCH], sendEmail: false }, OWNER);
+  const joy = await call("POST", "/api/v1/users", { fullName: "Joy", email: "joy@connect.ph", password: "cashier-pass-1", pin: "111100", roleId: cashierRole, branchIds: [BRANCH], sendEmail: false }, OWNER);
   assert.equal(joy.status, 201, JSON.stringify(joy.data));
   const no = await call("POST", "/api/v1/devices/connect", { ...device, hardwareFingerprint: "tablet-joy", email: "joy@connect.ph", password: "cashier-pass-1" });
   assert.equal(no.status, 403);
@@ -83,7 +83,7 @@ test("staff can be made with a name and PIN only, with a preset, and branches de
   const noPin = await call("POST", "/api/v1/users", { fullName: "Ben", roleId: cashierRole }, OWNER);
   assert.equal(noPin.status, 400);
 
-  const ben = await call("POST", "/api/v1/users", { fullName: "Ben", pin: "3333", roleId: cashierRole, preset: "kitchen_only" }, OWNER);
+  const ben = await call("POST", "/api/v1/users", { fullName: "Ben", pin: "333300", roleId: cashierRole, preset: "kitchen_only" }, OWNER);
   assert.equal(ben.status, 201, JSON.stringify(ben.data));
   assert.equal(ben.data.pinOnly, true);
   assert.equal(ben.data.email, null);
@@ -111,4 +111,28 @@ test("staff can be made with a name and PIN only, with a preset, and branches de
   const email = (d1.db.prepare("SELECT email FROM users WHERE id = ?").get(ben.data.id) as { email: string }).email;
   assert.match(email, /@pin-only\.asensopro\.invalid$/);
   assert.equal((await call("POST", "/api/v1/auth/login", { email, password: "anything-at-all" })).status, 401);
+});
+
+test("the owner sets or changes a staff member's PIN, and two people cannot share one", async () => {
+  const roles = await call("GET", "/api/v1/roles", undefined, OWNER);
+  const cashierRole = roles.data.find((r: any) => r.system_role === "cashier").id;
+  // 2468 is the owner's PIN from the device sign-in above.
+  assert.equal((await call("POST", "/api/v1/users", { fullName: "Copy", pin: "246800", roleId: cashierRole }, OWNER)).status, 409);
+
+  const ana = await call("POST", "/api/v1/users", { fullName: "Ana", email: "ana@connect.ph", roleId: cashierRole, sendEmail: false }, OWNER);
+  assert.equal(ana.status, 201, JSON.stringify(ana.data));
+  let row = (await call("GET", "/api/v1/users", undefined, OWNER)).data.find((u: any) => u.full_name === "Ana");
+  assert.equal(row.has_pin, 0);
+
+  assert.equal((await call("PATCH", `/api/v1/users/${ana.data.id}`, { pin: "12" }, OWNER)).status, 400);
+  assert.equal((await call("PATCH", `/api/v1/users/${ana.data.id}`, { pin: "333300" }, OWNER)).status, 409); // Ben's
+  assert.equal((await call("PATCH", `/api/v1/users/${ana.data.id}`, { pin: "555500" }, OWNER)).status, 200);
+  row = (await call("GET", "/api/v1/users", undefined, OWNER)).data.find((u: any) => u.full_name === "Ana");
+  assert.equal(row.has_pin, 1);
+  // Keeping your own PIN is not a clash.
+  assert.equal((await call("PATCH", `/api/v1/users/${ana.data.id}`, { pin: "555500" }, OWNER)).status, 200);
+  assert.equal((await call("PUT", "/api/v1/auth/pin", { pin: "555500" }, OWNER)).status, 409);
+
+  const pull = await call("GET", `/api/v1/sync/pull?since=0&branchId=${BRANCH}`, undefined, OWNER);
+  assert.ok(pull.data.staff.some((s: any) => s.full_name === "Ana"));
 });

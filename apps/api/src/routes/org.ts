@@ -17,6 +17,16 @@ import { currentLicense } from "./licensing.js";
 import { businessLoginUrl } from "./business-link.js";
 import { planLimit } from "./plans.js";
 
+/**
+ * A PIN is how a device knows who is signing in, so two people in one
+ * business cannot share one. Checked against every active person's PIN.
+ */
+export async function pinTaken(ctx: Ctx, tenantId: string, pin: string, exceptUserId?: string): Promise<boolean> {
+  const rows = await all<{ id: string; pin_hash: string }>(ctx.db, "SELECT id, pin_hash FROM users WHERE tenant_id = ? AND status = 'active' AND pin_hash IS NOT NULL", tenantId);
+  for (const r of rows) if (r.id !== exceptUserId && (await verifyPassword(pin, r.pin_hash))) return true;
+  return false;
+}
+
 /** Per-person grants and removals that turn a system role into an access-board preset. */
 function presetStatements(ctx: Ctx, userId: string, systemRole: string | null, preset?: { cards: string[] }) {
   if (!preset || !systemRole || !(systemRole in SYSTEM_ROLE_PERMISSIONS)) return [];
@@ -235,7 +245,8 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     if (n!.n >= lic.max_users) await planLimit(ctx, a.tenantId, "users", lic.max_users);
 
     const pin = v.str(b, "pin", { optional: true });
-    if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("pin must be 4 to 6 digits");
+    if (pin !== undefined && !/^\d{6}$/.test(pin)) throw badRequest("PIN must be 6 digits");
+    if (pin && (await pinTaken(ctx, a.tenantId, pin))) throw conflict("someone else already uses that PIN; choose another");
     const id = uuid();
     const now = nowIso();
     const fullName = v.str(b, "fullName", { max: 120 });
@@ -330,10 +341,15 @@ export function registerOrgRoutes(r: Router<Ctx>) {
     const b = await readJson(req);
     const status = v.oneOf(b, "status", ["active", "disabled"] as const, { optional: true });
     const fullName = v.str(b, "fullName", { optional: true });
-    const stmts = [stmt(ctx.db, "UPDATE users SET status = COALESCE(?, status), full_name = COALESCE(?, full_name), updated_at = ? WHERE id = ?", status, fullName, nowIso(), p.id)];
+    const pin = v.str(b, "pin", { optional: true, max: 6 });
+    if (pin !== undefined && !/^\d{6}$/.test(pin)) throw badRequest("PIN must be 6 digits");
+    if (pin && (await pinTaken(ctx, a.tenantId, pin, p.id))) throw conflict("someone else already uses that PIN; choose another");
+    const stmts = [stmt(ctx.db, "UPDATE users SET status = COALESCE(?, status), full_name = COALESCE(?, full_name), pin_hash = COALESCE(?, pin_hash), updated_at = ? WHERE id = ?", status, fullName, pin ? await hashPassword(pin) : null, nowIso(), p.id)];
+    // A new PIN reaches devices on their next sync.
+    if (pin) stmts.push(changeFeedStmt(ctx, a.tenantId, "user", p.id));
     // Disabling a user ends all their sessions immediately.
     if (status === "disabled") stmts.push(stmt(ctx.db, "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", nowIso(), p.id));
-    stmts.push(auditStmt(ctx, "user.updated", { type: "user", id: p.id, after: { status, fullName } }));
+    stmts.push(auditStmt(ctx, "user.updated", { type: "user", id: p.id, after: { status, fullName, pinChanged: !!pin } }));
     await ctx.db.batch(stmts);
     return json({ ok: true });
   });

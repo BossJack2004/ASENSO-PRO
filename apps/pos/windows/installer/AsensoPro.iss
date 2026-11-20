@@ -21,9 +21,9 @@
 
 [Setup]
 AppId={{8336FA60-D92E-40D5-9C90-E25C80830EF3}
-AppName=AsensoPro POS
+AppName=AsensoPro
 AppVersion={#AppVersion}
-AppVerName=AsensoPro POS {#AppVersion}
+AppVerName=AsensoPro {#AppVersion}
 AppPublisher=Precodes IT Solutions
 AppPublisherURL=https://asensopro.com
 AppSupportURL=https://asensopro.com/#contact
@@ -31,7 +31,7 @@ AppUpdatesURL=https://asensopro.com/downloads
 AppCopyright=Copyright (C) 2026 Precodes IT Solutions
 VersionInfoVersion={#AppVersion}
 VersionInfoCompany=Precodes IT Solutions
-VersionInfoDescription=AsensoPro POS Setup
+VersionInfoDescription=AsensoPro Setup
 DefaultDirName={autopf}\AsensoPro
 DefaultGroupName=AsensoPro
 DisableProgramGroupPage=yes
@@ -45,7 +45,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=AsensoPro-Setup-x64-v{#AppVersion}
 SetupIconFile=..\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\AsensoPro.exe
-UninstallDisplayName=AsensoPro POS
+UninstallDisplayName=AsensoPro
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -61,13 +61,19 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Shortcuts from versions named "AsensoPro POS", so an update does not leave two.
+Type: files; Name: "{group}\AsensoPro POS.lnk"
+Type: files; Name: "{group}\Uninstall AsensoPro POS.lnk"
+Type: files; Name: "{autodesktop}\AsensoPro POS.lnk"
+
 [Icons]
-Name: "{group}\AsensoPro POS"; Filename: "{app}\AsensoPro.exe"; WorkingDir: "{app}"
-Name: "{group}\Uninstall AsensoPro POS"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\AsensoPro POS"; Filename: "{app}\AsensoPro.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\AsensoPro"; Filename: "{app}\AsensoPro.exe"; WorkingDir: "{app}"
+Name: "{group}\Uninstall AsensoPro"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\AsensoPro"; Filename: "{app}\AsensoPro.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\AsensoPro.exe"; Description: "Open AsensoPro POS now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AsensoPro.exe"; Description: "Open AsensoPro now"; Flags: nowait postinstall skipifsilent
 
 [Messages]
-FinishedLabel=AsensoPro POS is installed. Open it from the Start menu or the desktop shortcut. Your sales are saved in your Windows user profile and are kept when you update.
+FinishedLabel=AsensoPro is installed. Open it from the Start menu or the desktop shortcut. Your sales are saved in your Windows user profile and are kept when you update.

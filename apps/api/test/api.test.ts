@@ -252,9 +252,9 @@ test("staff roles: cashier is limited, manager approves by PIN", async () => {
   const mgrRole = roles.data.find((r: any) => r.system_role === "branch_manager").id;
   // A license for 3 users: owner + 2.
   d1.db.exec(`UPDATE license_keys SET max_users = 3 WHERE tenant_id = '${biz.tenantId}'`);
-  const c = await call("POST", "/api/v1/users", { email: "cashier@nena.ph", fullName: "Juan Cashier", password: "cashier-pass-1", roleId: cashierRole, branchIds: [biz.branchId], pin: "1111" }, T);
+  const c = await call("POST", "/api/v1/users", { email: "cashier@nena.ph", fullName: "Juan Cashier", password: "cashier-pass-1", roleId: cashierRole, branchIds: [biz.branchId], pin: "111100" }, T);
   assert.equal(c.status, 201, JSON.stringify(c.data));
-  const m = await call("POST", "/api/v1/users", { email: "mgr@nena.ph", fullName: "Maria Manager", password: "manager-pass-1", roleId: mgrRole, branchIds: [biz.branchId], pin: "4321" }, T);
+  const m = await call("POST", "/api/v1/users", { email: "mgr@nena.ph", fullName: "Maria Manager", password: "manager-pass-1", roleId: mgrRole, branchIds: [biz.branchId], pin: "432100" }, T);
   managerId = m.data.id;
   const over = await call("POST", "/api/v1/users", { email: "extra@nena.ph", fullName: "Extra", password: "extra-pass-1", roleId: cashierRole, branchIds: [biz.branchId] }, T);
   assert.equal(over.status, 403, "plan user limit enforced");
@@ -274,14 +274,14 @@ test("staff roles: cashier is limited, manager approves by PIN", async () => {
   const coffeeLine = items.find((i: any) => i.product_id === coffee);
   const noPin = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }] }, cashierToken);
   assert.equal(noPin.status, 403);
-  const wrongPin = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "0000" }, cashierToken);
+  const wrongPin = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "000000" }, cashierToken);
   assert.equal(wrongPin.status, 403);
-  const ok = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "4321" }, cashierToken);
+  const ok = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-1", reason: "spilled", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 1 }], approverId: managerId, approverPin: "432100" }, cashierToken);
   assert.equal(ok.status, 201, JSON.stringify(ok.data));
   // coffee line net = 80 + 112 = 192.00; one of two = 96.00
   assert.equal(ok.data.amount, 9600);
   assert.equal(ok.data.saleStatus, "partially_refunded");
-  const over2 = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-2", reason: "x", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 2 }], approverId: managerId, approverPin: "4321" }, cashierToken);
+  const over2 = await call("POST", `/api/v1/sales/${saleId}/refunds`, { idempotencyKey: "rf-2", reason: "x", method: "cash", items: [{ saleItemId: coffeeLine.id, quantity: 2 }], approverId: managerId, approverPin: "432100" }, cashierToken);
   assert.equal(over2.status, 400, "cannot refund more than sold");
 });
 

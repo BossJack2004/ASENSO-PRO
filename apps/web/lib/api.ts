@@ -42,8 +42,13 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return data as T;
 }
 
-/** Fetch-on-mount with reload. `path` null skips the request (e.g. until a branch is picked). */
-export function useApi<T = any>(path: string | null) {
+/**
+ * Fetch-on-mount with reload. `path` null skips the request (e.g. until a branch is picked).
+ * `live` (milliseconds) refetches quietly on that interval while the tab is
+ * visible, and right away when it becomes visible again, so sales made on the
+ * tablets show up without pressing refresh.
+ */
+export function useApi<T = any>(path: string | null, opts: { live?: number } = {}) {
   const [data, setData] = useState<T | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +67,35 @@ export function useApi<T = any>(path: string | null) {
   useEffect(() => {
     void load();
   }, [load]);
-  return { data, error, loading, reload: load };
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (data !== undefined) setUpdatedAt(Date.now());
+  }, [data]);
+  const live = opts.live;
+  useEffect(() => {
+    if (!path || !live) return;
+    let busy = false;
+    const quiet = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        setData(await api<T>(path));
+        setError(null);
+      } catch {
+        // Keep the last numbers on screen; the next tick tries again.
+      } finally {
+        busy = false;
+      }
+    };
+    const t = window.setInterval(quiet, live);
+    const onShow = () => document.visibilityState === "visible" && void quiet();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [path, live]);
+  return { data, error, loading, reload: load, updatedAt };
 }
 
 export function downloadCsv(path: string) {

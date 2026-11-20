@@ -35,6 +35,20 @@ export default function StaffPage() {
   // Shown once after making an account or resetting a password.
   const [issued, setIssued] = useState<{ name: string; email: string; password: string; emailed: boolean; reset?: boolean } | null>(null);
   const [resetting, setResetting] = useState<any | null>(null);
+  const [pinFor, setPinFor] = useState<any | null>(null);
+  const [newPin, setNewPin] = useState("");
+  const savePin = async () => {
+    setError(null);
+    try {
+      await api(`/users/${pinFor.id}`, { method: "PATCH", body: { pin: newPin } });
+      toast(`PIN saved for ${pinFor.full_name}. Your devices get it at their next sync.`);
+      setPinFor(null);
+      setNewPin("");
+      users.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const [roleEdit, setRoleEdit] = useState<any | null>(null);
   const [perms, setPerms] = useState<Set<string>>(new Set());
   const [roleName, setRoleName] = useState("");
@@ -104,9 +118,22 @@ export default function StaffPage() {
           <a href="/features" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-navy px-4 font-semibold text-white">Turn on Payroll</a>
         </div>
       )}
-      <PageHeader title="Staff & roles" description="Add people with a name and PIN. Press Access to choose exactly what each person sees on your devices and here." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
+      <PageHeader title="Staff & roles" description="Everyone who works with you, and the PIN they use on your devices." actions={<Button onClick={() => setUserOpen(true)}>Add staff</Button>} />
+      <div className="grid gap-3 md:grid-cols-3">
+        {[
+          ["1", "Add a person here", "Name, PIN and what they do. No email needed for cashiers or kitchen staff."],
+          ["2", "They sign in on any device with their PIN", "Every connected PC, tablet or phone in their branch. You use your own PIN the same way."],
+          ["3", "They see only their screens", "A cashier sees Sell, Sales and Shift. Press Access to change exactly what each person sees."],
+        ].map(([n, t, d]) => (
+          <div key={n} className="flex gap-3 rounded-2xl border border-stone-200 bg-white p-4">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-white">{n}</span>
+            <div><p className="font-semibold text-navy">{t}</p><p className="mt-0.5 text-sm text-stone-600">{d}</p></div>
+          </div>
+        ))}
+      </div>
+      <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-navy">Your plan counts <b>devices</b>, not people. One tablet can have as many staff signing in with their own PIN as you need.</p>
       <Card title="Staff">
-        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Sign-in", render: (r) => r.email ?? <span className="text-stone-500">PIN only</span> }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link>{(me?.isOwner || !r.roles.includes("Branch Manager")) && <Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button>}<Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
+        <Table rows={users.data} columns={[{ key: "full_name", header: "Name" }, { key: "email", header: "Sign-in", render: (r) => r.email ?? <span className="text-stone-500">PIN only</span> }, { key: "has_pin", header: "Device PIN", render: (r) => (r.has_pin ? <Badge tone="good">Set</Badge> : <Badge tone="warn">No PIN yet</Badge>) }, { key: "roles", header: "Role", render: (r) => r.roles.join(", ") }, { key: "branchIds", header: "Branches", render: (r) => r.branchIds.map((id: string) => branches.find((b) => b.id === id)?.name ?? "").join(", ") || "All" }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{r.status}</Badge> }, { key: "a", header: "", render: (r) => (r.id === me?.user.id ? <span className="flex justify-end"><Link href="/account" className="inline-flex min-h-10 items-center rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-navy">{r.has_pin ? "Change my PIN" : "Set my PIN"}</Link></span> : r.id !== me?.user.id && !r.roles.includes("Owner") ? <span className="flex justify-end gap-1"><Link href={`/staff/${r.id}/access`} className="inline-flex min-h-10 items-center rounded-xl bg-navy px-3 text-sm font-semibold text-white">Access</Link><Button variant="secondary" onClick={() => { setError(null); setNewPin(""); setPinFor(r); }}>{r.has_pin ? "Change PIN" : "Set PIN"}</Button>{(me?.isOwner || !r.roles.includes("Branch Manager")) && <Button variant="ghost" onClick={() => setResetting(r)}>Reset password</Button>}<Button variant="ghost" onClick={() => toggleUser(r)}>{r.status === "active" ? "Disable" : "Enable"}</Button></span> : null) }]} />
       </Card>
       {can("roles.manage") && (
         <Card title="Roles" actions={<Button variant="secondary" onClick={() => openRole()}>New role</Button>}>
@@ -114,9 +141,9 @@ export default function StaffPage() {
         </Card>
       )}
 
-      <Modal open={userOpen} title="Add staff" onClose={() => setUserOpen(false)} footer={<Button onClick={saveUser} disabled={!u.fullName.trim() || (!u.withEmail && !/^\d{4,6}$/.test(u.pin)) || (u.withEmail && !u.email.includes("@")) || (u.password.length > 0 && u.password.length < 8) || (u.job === "custom" && !u.roleId)}>Add {u.fullName.trim().split(" ")[0] || "staff"}</Button>}>
+      <Modal open={userOpen} title="Add staff" onClose={() => setUserOpen(false)} footer={<Button onClick={saveUser} disabled={!u.fullName.trim() || (!u.withEmail && !/^\d{6}$/.test(u.pin)) || (u.withEmail && !u.email.includes("@")) || (u.password.length > 0 && u.password.length < 8) || (u.job === "custom" && !u.roleId)}>Add {u.fullName.trim().split(" ")[0] || "staff"}</Button>}>
         <Field label="Name"><Input value={u.fullName} onChange={(e) => setU({ ...u, fullName: e.target.value })} autoFocus placeholder="Joy Santos" /></Field>
-        <Field label="PIN" hint="4 to 6 digits. They sign in on your tablets and computers with this."><Input inputMode="numeric" autoComplete="off" maxLength={6} value={u.pin} onChange={(e) => setU({ ...u, pin: e.target.value.replace(/\D/g, "") })} className="max-w-40 tracking-[0.4em]" /></Field>
+        <Field label="PIN" hint="6 digits. They sign in on your tablets and computers with this."><Input inputMode="numeric" autoComplete="off" maxLength={6} value={u.pin} onChange={(e) => setU({ ...u, pin: e.target.value.replace(/\D/g, "") })} className="max-w-40 tracking-[0.4em]" /></Field>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium text-stone-700">What will they do?</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -144,6 +171,12 @@ export default function StaffPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={u.sendEmail} onChange={(e) => setU({ ...u, sendEmail: e.target.checked })} /> Email them their sign-in details</label>
           </div>
         )}
+        <ErrorText>{error}</ErrorText>
+      </Modal>
+
+      <Modal open={!!pinFor} title={`${pinFor?.has_pin ? "Change" : "Set"} PIN for ${pinFor?.full_name ?? ""}`} onClose={() => setPinFor(null)} footer={<Button onClick={savePin} disabled={!/^\d{6}$/.test(newPin)}>Save PIN</Button>}>
+        <p className="text-sm text-stone-600">They type this on any connected device to sign in. Each person needs a different PIN. Tell it to them in person.</p>
+        <Field label="New PIN" hint="6 digits"><Input inputMode="numeric" autoComplete="off" autoFocus maxLength={6} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))} className="max-w-40 tracking-[0.4em]" /></Field>
         <ErrorText>{error}</ErrorText>
       </Modal>
 

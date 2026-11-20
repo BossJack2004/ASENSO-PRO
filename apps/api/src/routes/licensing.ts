@@ -278,6 +278,7 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
               (SELECT COUNT(*) FROM tables WHERE tenant_id = ?1 AND archived_at IS NULL) AS tables,
               (SELECT COUNT(*) FROM rooms WHERE tenant_id = ?1) AS rooms,
               (SELECT COUNT(*) FROM registered_devices WHERE tenant_id = ?1 AND status = 'active') AS devices,
+              (SELECT COUNT(*) FROM users WHERE tenant_id = ?1 AND status = 'active' AND pin_hash IS NOT NULL) AS pins,
               (SELECT COUNT(*) FROM sales WHERE tenant_id = ?1) AS sales,
               (SELECT COUNT(*) FROM price_history WHERE tenant_id = ?1) AS prices,
               (SELECT COUNT(*) FROM product_batches WHERE tenant_id = ?1) AS batches,
@@ -296,6 +297,7 @@ export function registerLicensingRoutes(r: Router<Ctx>) {
     const endsAt = Date.parse(lic.expires_at) + lic.renewal_grace_days * 86_400_000;
     return json({
       plan: lic.plan_code,
+      maxTerminals: lic.max_terminals,
       trial,
       status: lic.status,
       expiresAt: lic.expires_at,

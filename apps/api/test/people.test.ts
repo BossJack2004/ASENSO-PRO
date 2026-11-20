@@ -22,14 +22,14 @@ const branchId = reg.data.branchId as string;
 d1.db.exec(`UPDATE license_keys SET max_users = 20, max_terminals = 5 WHERE tenant_id = '${reg.data.tenantId}'`);
 const roles = await call("GET", "/api/v1/roles", undefined, T);
 const role = (r: string) => roles.data.find((x: any) => x.system_role === r).id;
-const mk = async (email: string, r: string) => {
-  const c = await call("POST", "/api/v1/users", { email, fullName: email.split("@")[0], password: "staff-pass-123", roleId: role(r), branchIds: [branchId], pin: "1234" }, T);
+const mk = async (email: string, r: string, pin: string) => {
+  const c = await call("POST", "/api/v1/users", { email, fullName: email.split("@")[0], password: "staff-pass-123", roleId: role(r), branchIds: [branchId], pin }, T);
   assert.equal(c.status, 201, JSON.stringify(c.data));
   const l = await call("POST", "/api/v1/auth/login", { email, password: "staff-pass-123", business: slugOf(d1, email) });
   return { id: c.data.id as string, token: l.data.accessToken as string };
 };
-const cashier = await mk("ana@people.ph", "cashier");
-const manager = await mk("ben@people.ph", "branch_manager");
+const cashier = await mk("ana@people.ph", "cashier", "123400");
+const manager = await mk("ben@people.ph", "branch_manager", "567800");
 
 test("owner and manager get the new permissions; cashier does not", async () => {
   const me = await call("GET", "/api/v1/auth/me", undefined, T);
@@ -160,22 +160,22 @@ test("shared tablet: staff open their own work with their PIN, and only /me rout
   const login = await call("POST", "/api/v1/auth/login", { email: "owner@people.ph", password: "people-owner-1", deviceId: dev.data.deviceId });
   const D = login.data.accessToken as string;
   // Without a device token the route is refused.
-  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "1234" }, T)).status, 403);
-  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "9999" }, D)).status, 401);
-  const work = await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "1234" }, D);
+  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "123400" }, T)).status, 403);
+  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "999900" }, D)).status, 401);
+  const work = await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/me/work", userId: cashier.id, pin: "123400" }, D);
   assert.equal(work.status, 200, JSON.stringify(work.data));
   assert.equal(work.data.name, "ana");
-  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/people", userId: manager.id, pin: "1234" }, D)).status, 400);
+  assert.equal((await call("POST", "/api/v1/kiosk/me", { method: "GET", path: "/api/v1/people", userId: manager.id, pin: "567800" }, D)).status, 400);
   const type = work.data.balances.find((b: any) => b.left === null || b.left >= 1);
   const day = new Date(Date.now() + 8 * 3_600_000 + 40 * 86_400_000).toISOString().slice(0, 10);
-  const leave = await call("POST", "/api/v1/kiosk/me", { method: "POST", path: "/api/v1/me/leave", userId: cashier.id, pin: "1234", body: { leaveTypeId: type.id, startDate: day, endDate: day, reason: "Check-up" } }, D);
+  const leave = await call("POST", "/api/v1/kiosk/me", { method: "POST", path: "/api/v1/me/leave", userId: cashier.id, pin: "123400", body: { leaveTypeId: type.id, startDate: day, endDate: day, reason: "Check-up" } }, D);
   assert.equal(leave.status, 201, JSON.stringify(leave.data));
   const mine = await call("GET", "/api/v1/me/work", undefined, cashier.token);
   assert.ok(mine.data.requests.some((r: any) => r.id === leave.data.id));
 });
 
 test("hourly rate with hours per day flows into payroll", async () => {
-  const s = await call("POST", "/api/v1/users", { email: "hourly@people.ph", fullName: "Oras Lang", roleId: role("cashier"), branchIds: [branchId], pin: "4321", sendEmail: false }, T);
+  const s = await call("POST", "/api/v1/users", { email: "hourly@people.ph", fullName: "Oras Lang", roleId: role("cashier"), branchIds: [branchId], pin: "432100", sendEmail: false }, T);
   assert.equal(s.status, 201, JSON.stringify(s.data));
   assert.equal((await call("PUT", `/api/v1/people/${s.data.id}/profile`, { rateType: "hourly", rate: 8000, hoursPerDay: 7.5, paySchedule: "weekly" }, T)).status, 200);
   assert.equal((await call("PUT", `/api/v1/people/${s.data.id}/profile`, { hoursPerDay: 7.3 }, T)).status, 400);

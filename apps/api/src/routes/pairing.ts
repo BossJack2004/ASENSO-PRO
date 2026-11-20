@@ -13,6 +13,7 @@ import { auditStmt, loadPermissions, requireTenant, type Ctx } from "../context.
 import { setting } from "../settings.js";
 import { authenticate, issueSession } from "./auth.js";
 import { PLATFORMS, issueLicenseToken, registerDevice } from "./licensing.js";
+import { pinTaken } from "./org.js";
 
 /** No 0/O, 1/I: the code is also read aloud and typed by hand. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -160,7 +161,8 @@ export function registerPairingRoutes(r: Router<Ctx>) {
     const branchId = v.str(b, "branchId");
     const name = v.str(b, "name", { optional: true, max: 60 }) ?? row.device_name ?? PLATFORM_LABEL[row.platform];
     const pin = v.str(b, "pin", { optional: true, max: 6 });
-    if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("PIN must be 4 to 6 digits");
+    if (pin !== undefined && !/^\d{6}$/.test(pin)) throw badRequest("PIN must be 6 digits");
+    if (pin && (await pinTaken(ctx, a.tenantId, pin, a.userId))) throw conflict("someone else already uses that PIN; choose another");
 
     const dev = await registerDevice(ctx, a, {
       branchId,
@@ -221,7 +223,8 @@ export function registerPairingRoutes(r: Router<Ctx>) {
       requestedCode: v.str(b, "terminalCode", { optional: true, max: 8 })?.toUpperCase(),
     });
     const pin = v.str(b, "pin", { optional: true, max: 6 });
-    if (pin !== undefined && !/^\d{4,6}$/.test(pin)) throw badRequest("PIN must be 4 to 6 digits");
+    if (pin !== undefined && !/^\d{6}$/.test(pin)) throw badRequest("PIN must be 6 digits");
+    if (pin && (await pinTaken(ctx, user.tenant_id, pin, user.id))) throw conflict("someone else already uses that PIN; choose another");
     const now = nowIso();
     await ctx.db.batch([
       ...(pin ? [stmt(ctx.db, "UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ?", await hashPassword(pin), now, user.id)] : []),
@@ -237,7 +240,8 @@ export function registerPairingRoutes(r: Router<Ctx>) {
   r.put("/api/v1/auth/pin", async (req, ctx) => {
     const a = requireTenant(ctx);
     const pin = v.str(await readJson(req), "pin", { max: 6 });
-    if (!/^\d{4,6}$/.test(pin)) throw badRequest("PIN must be 4 to 6 digits");
+    if (!/^\d{6}$/.test(pin)) throw badRequest("PIN must be 6 digits");
+    if (await pinTaken(ctx, a.tenantId, pin, a.userId)) throw conflict("someone else already uses that PIN; choose another");
     await ctx.db.batch([
       stmt(ctx.db, "UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ?", await hashPassword(pin), nowIso(), a.userId),
       auditStmt(ctx, "user.pin_changed", { type: "user", id: a.userId }),

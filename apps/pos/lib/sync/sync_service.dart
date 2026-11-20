@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/rules.dart';
@@ -63,7 +64,7 @@ enum SyncState { standalone, synced, pending, syncing, failed, attention }
 /// Sends pending work and pulls cloud changes. Follows docs/offline-sync.md:
 /// a local op is deleted only after the server answers applied, duplicate or
 /// conflict for it; anything else keeps it on the device.
-class SyncService extends ChangeNotifier {
+class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   SyncService(this.store, this.api);
   final LocalStore store;
   final ApiClient api;
@@ -79,6 +80,10 @@ class SyncService extends ChangeNotifier {
   Future<bool> get connected async => (await store.getSetting('device_id')) != null;
 
   Future<void> start() async {
+    if (!_observing) {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+    }
     await store.recoverInterruptedSync();
     await refreshStatus();
     _timer?.cancel();
@@ -90,7 +95,7 @@ class SyncService extends ChangeNotifier {
   // every 45 s while the counter is busy or a kitchen screen depends on it,
   // every 4 minutes when quiet. A sale or kitchen change syncs right away
   // (AppState calls run()). The license heartbeat runs every 30 minutes.
-  static const busyInterval = Duration(seconds: 45);
+  static const busyInterval = Duration(seconds: 20);
   static const quietInterval = Duration(minutes: 4);
   static const heartbeatEvery = Duration(minutes: 30);
   DateTime _lastActivity = DateTime.fromMillisecondsSinceEpoch(0);
@@ -103,14 +108,34 @@ class SyncService extends ChangeNotifier {
   /// Call when the cashier does something that other devices should see soon.
   void touch() => _lastActivity = DateTime.now();
 
+  /// False after a sync could not reach the server. While offline the app
+  /// tries again soon (10 s, doubling to a minute) so records upload within
+  /// moments of the internet coming back, instead of at the next quiet tick.
+  bool online = true;
+  bool _observing = false;
+  int _offlineTries = 0;
+
   void _scheduleNext() {
     _timer?.cancel();
+    if (!online) {
+      final wait = Duration(seconds: (10 * (1 << _offlineTries.clamp(0, 3))).clamp(10, 60));
+      _timer = Timer(wait, () => unawaited(run()));
+      return;
+    }
     final busy = liveScreens || DateTime.now().difference(_lastActivity) < const Duration(minutes: 10);
     _timer = Timer(busy ? busyInterval : quietInterval, () => unawaited(run()));
   }
 
+  /// Back in the app (unlocked tablet, restored window): sync now.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(run());
+  }
+
   @override
   void dispose() {
+    // Only an app that called start() is watching the app lifecycle.
+    if (_observing) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -275,8 +300,14 @@ class SyncService extends ChangeNotifier {
       await store.setSetting('last_server_contact', DateTime.now().toUtc().toIso8601String());
       lastError = null;
       lastSyncAt = DateTime.now();
+      online = true;
+      _offlineTries = 0;
     } on ApiException catch (e) {
       lastError = e.message;
+      if (e.status == 0) {
+        online = false;
+        _offlineTries++;
+      }
     } finally {
       _running = false;
       _scheduleNext();

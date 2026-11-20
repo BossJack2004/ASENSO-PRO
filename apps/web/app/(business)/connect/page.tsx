@@ -89,7 +89,7 @@ function Connect() {
   const approve = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!found) return;
-    if (!found.hasPin && !/^\d{4,6}$/.test(pin)) return setError("Choose a PIN of 4 to 6 digits. You will use it to sign in on the device.");
+    if (!found.hasPin && !/^\d{6}$/.test(pin)) return setError("Choose a 6-digit PIN. You will use it to sign in on the device.");
     setError(null);
     setBusy(true);
     try {
@@ -168,7 +168,7 @@ function Connect() {
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
         </Field>
         {!found.hasPin && (
-          <Field label="Choose your PIN" hint="4 to 6 digits. You sign in on the device with this PIN instead of your password.">
+          <Field label="Choose your PIN" hint="6 digits. You sign in on the device with this PIN instead of your password.">
             <Input inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} className="tracking-[0.4em]" autoFocus />
           </Field>
         )}

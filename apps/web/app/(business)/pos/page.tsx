@@ -75,6 +75,8 @@ function WebPos() {
   const [split, setSplit] = useState<Set<string> | null>(null);
   const [sc, setSc] = useState<ScPwdClaim | null>(null);
   const [scForm, setScForm] = useState<{ type: "SC" | "PWD"; idNumber: string; name: string; party: number } | null>(null);
+  // Same rule as the tablet app: food places pick dine-in, takeout, delivery or pickup; shops that deliver pick walk-in or delivery.
+  const orderTypes: [string, string][] = isFood ? [["dine_in", "Dine-in"], ["takeout", "Takeout"], ["delivery", "Delivery"], ["pickup", "Pickup"]] : modules.includes("delivery") ? [["other", "Walk-in"], ["delivery", "Delivery"]] : [];
   const [channel, setChannel] = useState(tableId ? "dine_in" : isFood ? "takeout" : "other");
   const [payOpen, setPayOpen] = useState(false);
   const [payments, setPayments] = useState<PaymentInput[]>([]);
@@ -488,7 +490,7 @@ function WebPos() {
                   {currentTerminal.terminal_code}
                 </button>
               )}
-              {!stayId && isFood && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32">{["dine_in", "takeout", "delivery", "pickup"].map((c) => <option key={c} value={c}>{label(c)}</option>)}</Select>}
+              {!stayId && orderTypes.length > 0 && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32" aria-label="Order type">{orderTypes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</Select>}
             </div>
           }
         >

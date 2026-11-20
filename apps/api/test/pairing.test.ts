@@ -39,7 +39,7 @@ test("a device is connected by scanning its code: no email or password on the de
   assert.equal(look.data.hasPin, false);
 
   // The owner has no PIN yet, so they choose one while approving.
-  const ok = await call("POST", "/api/v1/device-pairings/approve", { code: typed, branchId: BRANCH, name: "Counter 1", pin: "4321" }, OWNER);
+  const ok = await call("POST", "/api/v1/device-pairings/approve", { code: typed, branchId: BRANCH, name: "Counter 1", pin: "432100" }, OWNER);
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
   assert.equal(ok.data.terminalCode, "T01");
 
@@ -80,7 +80,7 @@ test("only the device that asked can collect, and only people who manage devices
 
   const roles = await call("GET", "/api/v1/roles", undefined, OWNER);
   const cashierRole = roles.data.find((r: any) => r.system_role === "cashier").id;
-  const made = await call("POST", "/api/v1/users", { fullName: "Joy", email: "joy@pair.ph", password: "cashier-pass-1", pin: "1111", roleId: cashierRole, branchIds: [BRANCH], sendEmail: false }, OWNER);
+  const made = await call("POST", "/api/v1/users", { fullName: "Joy", email: "joy@pair.ph", password: "cashier-pass-1", pin: "111100", roleId: cashierRole, branchIds: [BRANCH], sendEmail: false }, OWNER);
   assert.equal(made.status, 201, JSON.stringify(made.data));
   const slug = (d1.db.prepare("SELECT slug FROM businesses WHERE name = 'Pair Cafe'").get() as { slug: string }).slug;
   const joy = await call("POST", "/api/v1/auth/login", { email: "joy@pair.ph", password: "cashier-pass-1", business: slug });

@@ -23,6 +23,7 @@ interface Onboarding {
   daysLeft: number;
   locked: boolean;
   counts: Record<string, number>;
+  maxTerminals?: number;
   checklistDismissed?: boolean;
 }
 
@@ -55,7 +56,7 @@ export function TrialBanner() {
   );
 }
 
-type StepItem = { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean };
+type StepItem = { key: string; label: string; href: string; done: (c: Record<string, number>) => boolean; why?: string; cta?: string };
 
 function checklistItems(industry?: string | null, businessType?: string | null, modules: string[] = []): StepItem[] {
   const p = categoryProfile(industry, businessType);
@@ -74,7 +75,7 @@ function checklistItems(industry?: string | null, businessType?: string | null, 
     return items;
   }
 
-  const first: StepItem = { key: "products", label: `Add your ${p.nav.products.toLowerCase()}`, href: "/products", done: (c) => c.products > 0 };
+  const first: StepItem = { key: "products", label: `Add your ${p.nav.products.toLowerCase()}`, why: "What you sell and the price. The sample items are already there if you chose them; edit or delete them.", cta: "Open products", href: "/products", done: (c) => c.products > 0 };
   const middle: StepItem[] = [];
   if (p.archetype === "market" && has("daily_prices")) middle.push({ key: "prices", label: "Set today's market prices", href: "/prices", done: (c) => c.prices > 0 });
   else if (p.archetype === "market" && (has("batches") || has("expiry"))) middle.push({ key: "batches", label: "Receive sacks & goods with expiry dates", href: "/batches", done: (c) => c.batches > 0 });
@@ -91,11 +92,12 @@ function checklistItems(industry?: string | null, businessType?: string | null, 
 
   return [
     first,
+    { key: "pin", label: "Set your own PIN", why: "You sign in on your tablets and computers with a 6-digit PIN instead of your password.", cta: "Set my PIN", href: "/account", done: (c) => c.pins > 0 },
+    { key: "staff", label: "Add your staff and their PINs", why: "Just a name, a PIN and what they do. No email needed. Skip this if you work alone.", cta: "Add staff", href: "/staff", done: (c) => c.users > 1 },
+    { key: "device", label: "Connect your tablet or computer", why: "Install the app, open it, then sign in once or scan its QR code. Each device uses one slot of your plan; staff do not.", cta: "Connect a device", href: "/connect", done: (c) => c.devices > 0 },
     ...middle,
-    { key: "staff", label: "Add a cashier or staff login", href: "/staff", done: (c) => c.users > 1 },
-    { key: "look", label: "Set your receipt header, TIN & login link", href: "/settings", done: (c) => c.receipt > 0 && c.tin > 0 },
-    { key: "device", label: "Connect your tablet or computer (scan its QR code)", href: "/connect", done: (c) => c.devices > 0 },
-    { key: "sale", label: `Record your first ${p.terms.saleSingular.toLowerCase()}`, href: "/pos", done: (c) => c.sales > 0 },
+    { key: "sale", label: `Make your first ${p.terms.saleSingular.toLowerCase()}`, why: "On the device: type your PIN, tap an item, then Charge. It shows here within seconds.", cta: "Open web POS", href: "/pos", done: (c) => c.sales > 0 },
+    { key: "look", label: "Add your address, TIN and receipt message", why: "Printed on every receipt. You can sell before this is done.", cta: "Open settings", href: "/settings", done: (c) => c.receipt > 0 && c.tin > 0 },
   ];
 }
 
@@ -120,26 +122,36 @@ export function SetupChecklist({ industry, businessType }: { industry?: string |
       setHiding(false);
     }
   };
+  const next = items.find((i) => !i.done(data.counts));
   return (
-    <Card title={`Set up your ${isFreelance ? "freelance workspace" : "business"} (${done} of ${items.length} done)`}>
-      <p className="mb-2 text-xs text-stone-500">
-        Each step ticks itself when it is done.{" "}
-        <button type="button" onClick={hide} disabled={hiding} className="underline">{hiding ? "Hiding…" : "Hide this list"}</button>
-      </p>
-      <div className="mb-3 h-2 rounded-full bg-stone-100">
-        <div className="h-2 rounded-full bg-emerald-700" style={{ width: `${(done / items.length) * 100}%` }} />
-      </div>
-      <ul className="divide-y divide-stone-100">
-        {items.map((i) => {
+    <section className="overflow-hidden rounded-3xl border border-stone-200 bg-white">
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-navy px-5 py-4 text-white">
+        <div>
+          <h2 className="text-lg font-bold">Set up your {isFreelance ? "workspace" : "business"}</h2>
+          <p className="text-sm text-white/70">{done} of {items.length} done. Each step ticks itself.</p>
+        </div>
+        <button type="button" onClick={hide} disabled={hiding} className="text-sm text-white/70 underline hover:text-white">{hiding ? "Hiding…" : "Hide"}</button>
+      </header>
+      <div className="h-1.5 bg-stone-100"><div className="h-1.5 bg-accent transition-all" style={{ width: `${(done / items.length) * 100}%` }} /></div>
+      <ol className="divide-y divide-stone-100">
+        {items.map((i, n) => {
           const ok = i.done(data.counts);
+          const current = i === next;
           return (
-            <li key={i.key} className="flex items-center justify-between py-2 text-sm">
-              <span className={ok ? "text-stone-400 line-through" : ""}>{ok ? "✓ " : "○ "}{i.label}</span>
-              {!ok && <Link href={i.href} className="text-emerald-800 underline">Start</Link>}
+            <li key={i.key} className={`flex items-start gap-4 px-5 py-4 ${current ? "bg-emerald-50/60" : ""}`}>
+              <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${ok ? "bg-emerald-600 text-white" : current ? "bg-accent text-white" : "bg-stone-100 text-stone-500"}`} aria-hidden>{ok ? "✓" : n + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className={`font-semibold ${ok ? "text-stone-400 line-through" : "text-navy"}`}>
+                  {i.label}
+                  {i.key === "device" && data.maxTerminals ? <span className="ml-2 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-600 no-underline">{data.counts.devices} of {data.maxTerminals} devices used</span> : null}
+                </p>
+                {!ok && i.why && <p className="mt-0.5 text-sm text-stone-600">{i.why}</p>}
+              </div>
+              {!ok && <Link href={i.href} className={`inline-flex min-h-10 shrink-0 items-center rounded-xl px-4 text-sm font-semibold ${current ? "bg-navy text-white" : "border border-stone-300 bg-white text-navy"}`}>{i.cta ?? "Start"}</Link>}
             </li>
           );
         })}
-      </ul>
-    </Card>
+      </ol>
+    </section>
   );
 }

@@ -155,7 +155,7 @@ class _StaffTabState extends State<_StaffTab> {
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
             const SizedBox(height: 12),
-            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (4 to 6 digits)')),
+            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN (6 digits)')),
             if (isOwner)
               SegmentedButton(segments: const [ButtonSegment(value: 'cashier', label: Text('Cashier')), ButtonSegment(value: 'branch_manager', label: Text('Manager'))], selected: {role}, onSelectionChanged: (s) => set(() => role = s.first)),
           ]),
@@ -164,8 +164,8 @@ class _StaffTabState extends State<_StaffTab> {
       ),
     );
     if (ok != true) return;
-    if (name.text.trim().isEmpty || !RegExp(r'^\d{4,6}$').hasMatch(pin.text)) {
-      if (context.mounted) toast(context, 'Enter a name and a 4 to 6 digit PIN', error: true);
+    if (name.text.trim().isEmpty || !RegExp(r'^\d{6}$').hasMatch(pin.text)) {
+      if (context.mounted) toast(context, 'Enter a name and a 6-digit PIN', error: true);
       return;
     }
     if (await app.findByPin(pin.text) != null) {

@@ -10,8 +10,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Download AsensoPro POS for Windows and Android",
-  description: "Download the AsensoPro POS app for Windows 10/11 and Android 8+. Works offline, syncs to the cloud when online.",
+  title: "Download AsensoPro for Windows and Android",
+  description: "Download the AsensoPro app for Windows 10/11 and Android 8+. Works offline, syncs to the cloud when online.",
   alternates: { canonical: "/downloads" },
   robots: { index: true, follow: true },
 };
