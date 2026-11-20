@@ -8,7 +8,7 @@
 
 "use client";
 
-import { INDUSTRY_BY_ID } from "@precodes/core";
+import { INDUSTRY_BY_ID, parsePriceTiers } from "@precodes/core";
 import { useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
 import { peso, toCentavos } from "@/lib/format";
@@ -40,6 +40,11 @@ export default function ProductsPage() {
   const [detail, setDetail] = useState<any | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [modifiers, setModifiers] = useState<Modifier[]>([]);
+  /** Wholesale prices being edited: quantity and peso price per unit. */
+  const [tiers, setTiers] = useState<{ min: string; price: string }[]>([]);
+  /** What goes into this product when sold: a recipe, a pack, or the items of a combo meal. */
+  const [recipe, setRecipe] = useState<{ ingredient_id: string; quantity: string }[]>([]);
+  const [recipeDirty, setRecipeDirty] = useState(false);
   const [optionsDirty, setOptionsDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -54,6 +59,8 @@ export default function ProductsPage() {
     setVariants(d.variants);
     setModifiers(d.modifiers);
     setOptionsDirty(false);
+    setRecipe((d.recipe ?? []).map((r: { ingredient_id: string; quantity: number }) => ({ ingredient_id: r.ingredient_id, quantity: String(r.quantity) })));
+    setRecipeDirty(false);
   };
 
   const open = (p?: Product) => {
@@ -65,6 +72,9 @@ export default function ProductsPage() {
     if (p?.id) void loadDetail(p.id);
     setEditing(p ?? {});
     const cp = p ? JSON.parse(p.channel_prices || "{}") : {};
+    setRecipe([]);
+    setRecipeDirty(false);
+    setTiers(parsePriceTiers(p?.price_tiers).map((t) => ({ min: String(t.min), price: (t.price / 100).toFixed(2) })));
     setForm(
       p
         ? { name: p.name, selling_price: (p.selling_price / 100).toFixed(2), cost_price: (p.cost_price / 100).toFixed(2), category_id: p.category_id ?? "", sku: p.sku ?? "", barcode: p.barcode ?? "", unit: p.unit, min_stock: String(p.min_stock), track_stock: !!p.track_stock, vat_exempt: !!p.vat_exempt, is_ingredient: !!p.is_ingredient, grabfood: cp.grabfood ? (cp.grabfood / 100).toFixed(2) : "", foodpanda: cp.foodpanda ? (cp.foodpanda / 100).toFixed(2) : "", is_service: !!p.is_service, duration_min: p.duration_min ? String(p.duration_min) : "", commission_pct: p.commission_bps ? String(p.commission_bps / 100) : "", rx_required: !!p.rx_required, track_batches: !!p.track_batches, classification: p.classification ?? "" }
@@ -80,7 +90,19 @@ export default function ProductsPage() {
       const v = form[ch] ? toCentavos(form[ch]) : null;
       if (v !== null) channel_prices[ch] = v;
     }
+    const price_tiers: { min: number; price: number }[] = [];
+    for (const t of tiers) {
+      if (!t.min.trim() && !t.price.trim()) continue;
+      const min = Number(t.min);
+      const tp = toCentavos(t.price);
+      if (!(min > 0) || tp === null) return setError("Each wholesale price needs a quantity and a price");
+      price_tiers.push({ min, price: tp });
+    }
+    const recipeRows = recipe.filter((r) => r.ingredient_id);
+    if (recipeRows.some((r) => !(Number(r.quantity) > 0))) return setError("Each item in the combo or recipe needs a quantity above 0");
     const body: Record<string, unknown> = {
+      ...(recipeDirty || !editing?.id ? { recipe: recipeRows.map((r) => ({ ingredient_id: r.ingredient_id, quantity: Number(r.quantity) })) } : {}),
+      price_tiers,
       name: form.name,
       selling_price: price,
       cost_price: toCentavos(form.cost_price || "0") ?? 0,
@@ -248,6 +270,20 @@ export default function ProductsPage() {
           <Field label={isFreelance ? "Rate or package price (₱)" : "Selling price (₱, VAT included if VAT-registered)"}><Input inputMode="decimal" value={form.selling_price} onChange={f("selling_price")} /></Field>
           <Field label={isFreelance ? "Direct cost / subcontractor (₱)" : "Cost (₱)"}><Input inputMode="decimal" value={form.cost_price} onChange={f("cost_price")} /></Field>
         </div>
+        {!form.is_ingredient && (modules.includes("bulk_pricing") || tiers.length > 0) && (
+          <fieldset className="space-y-2 rounded-2xl border border-stone-200 p-3">
+            <legend className="px-1 text-sm font-semibold text-navy">Wholesale prices</legend>
+            <p className="text-xs text-stone-500">A lower price per {form.unit || "unit"} when someone buys more. The tablets and Web POS apply it by themselves.</p>
+            {tiers.map((t, i) => (
+              <div key={i} className="flex items-end gap-2">
+                <Field label={`From (${form.unit || "units"})`}><Input inputMode="decimal" value={t.min} onChange={(e) => setTiers(tiers.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)))} /></Field>
+                <Field label="Price each (₱)"><Input inputMode="decimal" value={t.price} onChange={(e) => setTiers(tiers.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} /></Field>
+                <Button type="button" variant="ghost" onClick={() => setTiers(tiers.filter((_, j) => j !== i))} aria-label="Remove wholesale price">Remove</Button>
+              </div>
+            ))}
+            {tiers.length < 5 && <Button type="button" variant="secondary" onClick={() => setTiers([...tiers, { min: "", price: "" }])}>Add wholesale price</Button>}
+          </fieldset>
+        )}
         {modules.includes("delivery_platforms") && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="GrabFood price (₱, optional)"><Input inputMode="decimal" value={form.grabfood} onChange={f("grabfood")} /></Field>
@@ -306,6 +342,20 @@ export default function ProductsPage() {
         <div className="border-t border-stone-200 pt-3">
           <div className="mb-2 text-sm font-medium">Sizes, sugar level, add-ons</div>
           <p className="mb-2 text-xs text-stone-500">The cashier picks these when ringing up the item. Prices here are added to the selling price.</p>
+          {(modules.includes("combos") || modules.includes("recipes") || recipe.length > 0) && !form.is_ingredient && (
+            <fieldset className="space-y-2 rounded-2xl border border-stone-200 p-3">
+              <legend className="px-1 text-sm font-semibold text-navy">{modules.includes("combos") ? "What's in this combo or recipe" : "Recipe"}</legend>
+              <p className="text-xs text-stone-500">{modules.includes("combos") ? "For a meal or bundle, add the items that come with it (1 Fried chicken, 1 Rice, 1 Iced tea). " : ""}Selling this takes each item out of stock.</p>
+              {recipe.map((r, i) => (
+                <div key={i} className="flex items-end gap-2">
+                  <Field label="Item"><Select value={r.ingredient_id} onChange={(e) => { setRecipe(recipe.map((x, j) => (j === i ? { ...x, ingredient_id: e.target.value } : x))); setRecipeDirty(true); }}><option value="">Choose…</option>{(products.data?.items ?? []).filter((x) => x.id !== editing?.id).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}</Select></Field>
+                  <Field label="How many"><Input inputMode="decimal" value={r.quantity} onChange={(e) => { setRecipe(recipe.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x))); setRecipeDirty(true); }} className="w-24" /></Field>
+                  <Button type="button" variant="ghost" onClick={() => { setRecipe(recipe.filter((_, j) => j !== i)); setRecipeDirty(true); }}>Remove</Button>
+                </div>
+              ))}
+              <Button type="button" variant="secondary" onClick={() => { setRecipe([...recipe, { ingredient_id: "", quantity: "1" }]); setRecipeDirty(true); }}>Add an item</Button>
+            </fieldset>
+          )}
           <OptionsEditor variants={variants} modifiers={modifiers} ingredients={ingredients as { id: string; name: string; unit: string }[]} onChange={(v, m) => (setVariants(v), setModifiers(m), setOptionsDirty(true))} />
         </div>
         <ErrorText>{error}</ErrorText>

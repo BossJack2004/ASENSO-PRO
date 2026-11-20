@@ -8,7 +8,7 @@
 
 "use client";
 
-import { applyPayments, computeCart, gramsToUnit, isMeasured, parseCode, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig } from "@precodes/core";
+import { applyPayments, computeCart, gramsToUnit, isMeasured, parseCode, quantityForAmount, PAYMENT_METHODS, REFERENCE_REQUIRED, type CartLine, type PaymentInput, type PaymentMethod, type ScPwdClaim, type TaxConfig, parsePriceTiers, unitPriceFor } from "@precodes/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi, qs } from "@/lib/api";
@@ -77,6 +77,8 @@ function WebPos() {
   const [scForm, setScForm] = useState<{ type: "SC" | "PWD"; idNumber: string; name: string; party: number } | null>(null);
   // Same rule as the tablet app: food places pick dine-in, takeout, delivery or pickup; shops that deliver pick walk-in or delivery.
   const orderTypes: [string, string][] = isFood ? [["dine_in", "Dine-in"], ["takeout", "Takeout"], ["delivery", "Delivery"], ["pickup", "Pickup"]] : modules.includes("delivery") ? [["other", "Walk-in"], ["delivery", "Delivery"]] : [];
+  /** Who and where a delivery goes; printed with the sale. */
+  const [deliverTo, setDeliverTo] = useState("");
   const [channel, setChannel] = useState(tableId ? "dine_in" : isFood ? "takeout" : "other");
   const [payOpen, setPayOpen] = useState(false);
   const [payments, setPayments] = useState<PaymentInput[]>([]);
@@ -213,7 +215,13 @@ function WebPos() {
 
   const tax: TaxConfig | null = biz.data ? { vatRegistered: !!biz.data.vat_registered, vatRateBps: biz.data.vat_rate_bps, scPwdDiscountBps: biz.data.sc_pwd_discount_bps, scPwdVatExempt: !!biz.data.sc_pwd_vat_exempt } : null;
   /** Lines being paid now: everything, or the ones ticked for a split bill. */
-  const paying = split ? cart.filter((c) => split.has(c.line.lineId)) : cart;
+  // Wholesale prices apply by quantity, the same rule as the tablets.
+  const priced = (c: (typeof cart)[number]) => {
+    const tiers = parsePriceTiers((c.product as { price_tiers?: unknown }).price_tiers);
+    if (!tiers.length) return c;
+    return { ...c, line: { ...c.line, unitPrice: c.line.unitPrice - c.product.selling_price + unitPriceFor(c.product.selling_price, tiers, c.line.quantity) } };
+  };
+  const paying = (split ? cart.filter((c) => split.has(c.line.lineId)) : cart).map(priced);
   const totals = useMemo(() => {
     if (!tax || paying.length === 0) return null;
     try {
@@ -377,6 +385,7 @@ function WebPos() {
           depositFrom: job ? { type: job.type ?? "job_order", id: job.id } : undefined,
           orderDiscount: quoteDiscount ? { kind: "fixed", amount: quoteDiscount, reason: "Quotation" } : undefined,
           fromQuote: quoteId ?? undefined,
+          notes: channel === "delivery" && deliverTo.trim() ? `Deliver to: ${deliverTo.trim()}` : undefined,
         },
       });
       const left = split ? cart.filter((c) => !split.has(c.line.lineId)) : [];
@@ -402,6 +411,7 @@ function WebPos() {
       setSplit(null);
       setSc(null);
       setPayments([]);
+      setDeliverTo("");
       setRx("");
       setPayOpen(false);
       attemptKey.current = null;
@@ -491,6 +501,7 @@ function WebPos() {
                 </button>
               )}
               {!stayId && orderTypes.length > 0 && <Select value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32" aria-label="Order type">{orderTypes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</Select>}
+              {channel === "delivery" && <Input value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} maxLength={300} placeholder="Name, mobile number, address and landmark" aria-label="Delivery details" className="min-w-56 flex-1" />}
             </div>
           }
         >

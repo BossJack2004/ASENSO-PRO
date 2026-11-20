@@ -10,7 +10,7 @@ import { all, first, stmt, uuid, nowIso, isUniqueViolation } from "../db.js";
 import { badRequest, conflict, forbidden, json, notFound, readJson, v, type Router } from "../http.js";
 import { assertBranch, auditStmt, changeFeedStmt, hasAny, requireTenant, type Ctx } from "../context.js";
 import { ledgerStatements } from "../ledger.js";
-import { starterCatalog } from "@precodes/core";
+import { checkPriceTiers, parsePriceTiers, starterCatalog } from "@precodes/core";
 
 /**
  * Adds the starter items for the business's kind of business. Items whose name
@@ -47,7 +47,7 @@ export async function addStarterItems(ctx: Ctx, tenantId: string): Promise<{ cre
   return { created, skipped: items.length - created };
 }
 
-const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices", "is_service", "duration_min", "commission_bps", "track_batches", "rx_required", "classification"] as const;
+const PRODUCT_FIELDS = ["category_id", "name", "sku", "barcode", "unit", "cost_price", "selling_price", "discount_price", "track_stock", "min_stock", "vat_exempt", "is_ingredient", "channel_prices", "is_service", "duration_min", "commission_bps", "track_batches", "rx_required", "classification", "price_tiers"] as const;
 
 function productInput(b: Record<string, unknown>, partial: boolean) {
   const o: Record<string, unknown> = {};
@@ -65,6 +65,14 @@ function productInput(b: Record<string, unknown>, partial: boolean) {
   if (has("duration_min")) o.duration_min = v.int(b, "duration_min", { optional: true, min: 5, max: 1440 });
   if (has("commission_bps")) o.commission_bps = v.int(b, "commission_bps", { min: 0, max: 10000 });
   if (has("classification")) o.classification = v.str(b, "classification", { optional: true, max: 60 });
+  if (has("price_tiers")) {
+    if (b.price_tiers === null || (Array.isArray(b.price_tiers) && b.price_tiers.length === 0)) o.price_tiers = null;
+    else {
+      const t = checkPriceTiers(typeof b.price_tiers === "string" ? parsePriceTiers(b.price_tiers) : b.price_tiers);
+      if (typeof t === "string") throw badRequest(t);
+      o.price_tiers = JSON.stringify(t);
+    }
+  }
   if (has("channel_prices")) {
     const cp = b.channel_prices as Record<string, unknown>;
     if (typeof cp !== "object" || cp === null) throw badRequest("channel_prices must be an object");
@@ -197,9 +205,13 @@ export function registerCatalogRoutes(r: Router<Ctx>) {
     const o = productInput(b, true);
     for (const k of Object.keys(o)) if (!(PRODUCT_FIELDS as readonly string[]).includes(k)) delete o[k];
     const keys = Object.keys(o);
-    if (!keys.length) throw badRequest("no fields to update");
+    // A recipe, pack or combo sent with the update replaces the old one.
+    const recipe = Array.isArray(b.recipe) ? (b.recipe as Record<string, unknown>[]).map((ing) => ({ id: v.str(ing, "ingredient_id"), qty: v.num(ing, "quantity", { positive: true }) })) : null;
+    if (recipe?.some((r) => r.id === p.id)) throw badRequest("a product cannot contain itself");
+    if (!keys.length && !recipe) throw badRequest("no fields to update");
     const res = await ctx.db.batch([
-      stmt(ctx.db, `UPDATE products SET ${keys.map((k) => `${k} = ?`).join(", ")}, version = version + 1, updated_at = ? WHERE id = ? AND tenant_id = ? AND version = ?`, ...keys.map((k) => o[k]), nowIso(), p.id, a.tenantId, baseVersion),
+      stmt(ctx.db, `UPDATE products SET ${[...keys.map((k) => `${k} = ?`), "version = version + 1"].join(", ")}, updated_at = ? WHERE id = ? AND tenant_id = ? AND version = ?`, ...keys.map((k) => o[k]), nowIso(), p.id, a.tenantId, baseVersion),
+      ...(recipe ? [stmt(ctx.db, "DELETE FROM product_recipes WHERE product_id = ? AND tenant_id = ?", p.id, a.tenantId), ...recipe.map((r) => stmt(ctx.db, "INSERT INTO product_recipes (tenant_id, product_id, ingredient_id, quantity) VALUES (?,?,?,?)", a.tenantId, p.id, r.id, r.qty))] : []),
       changeFeedStmt(ctx, a.tenantId, "product", p.id),
       auditStmt(ctx, "product.updated", { type: "product", id: p.id, before, after: o }),
     ]);

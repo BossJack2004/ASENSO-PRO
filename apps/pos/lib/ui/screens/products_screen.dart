@@ -166,6 +166,13 @@ class _ProductFormState extends State<ProductForm> {
   late bool isIngredient = widget.product?.isIngredient ?? false;
   late List<({String ingredientId, double quantity})> recipe = List.of(widget.product?.recipe ?? const []);
   List<Product> ingredients = [];
+
+  /// Wholesale prices being edited: quantity and peso price per unit.
+  late final List<(TextEditingController, TextEditingController)> tiers = [
+    for (final t in widget.product?.priceTiers ?? const <({double min, int price})>[]) (TextEditingController(text: _num(t.min)), TextEditingController(text: (t.price / 100).toStringAsFixed(2))),
+  ];
+
+  static String _num(double q) => q == q.roundToDouble() ? q.toStringAsFixed(0) : '$q';
   late List<ProductVariant> variants = List.of(widget.product?.variants ?? const []);
   late List<ProductModifier> modifiers = List.of(widget.product?.modifiers ?? const []);
   bool optionsChanged = false;
@@ -177,7 +184,8 @@ class _ProductFormState extends State<ProductForm> {
     super.initState();
     final store = context.read<AppState>().store;
     store.products(includeIngredients: true).then((all) {
-      if (mounted) setState(() => ingredients = all.where((p) => p.isIngredient).toList());
+      // Ingredients first, then everything else that is sold: packs and combo meals are made of sellable items.
+      if (mounted) setState(() => ingredients = [...all.where((p) => p.isIngredient), ...all.where((p) => !p.isIngredient && p.id != widget.product?.id && p.sku != deliveryFeeSku)]);
     });
     if (widget.product != null) {
       store.imagesFor(widget.product!.id).then((r) {
@@ -190,6 +198,16 @@ class _ProductFormState extends State<ProductForm> {
     if (!_form.currentState!.validate()) return;
     final app = context.read<AppState>();
     final isNew = widget.product == null;
+    final priceTiers = <({double min, int price})>[];
+    for (final (q, pr) in tiers) {
+      final min = double.tryParse(q.text.trim());
+      final price = parsePesos(pr.text);
+      if (q.text.trim().isEmpty && pr.text.trim().isEmpty) continue;
+      if (min == null || min <= 0 || price == null) return toast(context, 'Each wholesale price needs a quantity and a price.', error: true);
+      if (priceTiers.any((t) => t.min == min)) return toast(context, 'Two wholesale prices have the same quantity.', error: true);
+      priceTiers.add((min: min, price: price));
+    }
+    priceTiers.sort((a, b) => a.min.compareTo(b.min));
     final p = Product(
       id: widget.product?.id ?? newId(),
       categoryId: categoryId,
@@ -208,6 +226,7 @@ class _ProductFormState extends State<ProductForm> {
       isService: widget.product?.isService ?? false,
       version: widget.product?.version ?? 1,
       recipe: recipe,
+      priceTiers: priceTiers,
     );
     await app.store.saveProduct(p, isNew: isNew);
     if (optionsChanged) await app.store.saveOptions(p.id, variants, modifiers);
@@ -286,18 +305,18 @@ class _ProductFormState extends State<ProductForm> {
   }
 
   Future<void> _addIngredient() async {
-    if (ingredients.isEmpty) return toast(context, 'Create ingredient products first (turn on "This is an ingredient")', error: true);
+    if (ingredients.isEmpty) return toast(context, 'Add the items that go inside first.', error: true);
     String id = ingredients.first.id;
     final qty = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('Add ingredient'),
+          title: Text(context.read<AppState>().business?.has('combos') == true ? 'Add an item' : 'Add ingredient'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField(value: id, items: [for (final i in ingredients) DropdownMenuItem(value: i.id, child: Text('${i.name} (${i.unit})'))], onChanged: (v) => set(() => id = v!)),
             const SizedBox(height: 12),
-            TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Quantity used per item sold')),
+            TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many per one sold')),
           ]),
           actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add'))],
         ),
@@ -336,6 +355,22 @@ class _ProductFormState extends State<ProductForm> {
             const SizedBox(width: 12),
             Expanded(child: TextFormField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Cost (for profit reports)', prefixText: '₱ '))),
           ]),
+          if (!isIngredient && (context.read<AppState>().business?.has('bulk_pricing') == true || tiers.isNotEmpty)) ...[
+            const SectionTitle('Wholesale prices'),
+            Text('A lower price per ${unit.text.isEmpty ? 'unit' : unit.text} when someone buys more. The cart uses it by itself.', style: const TextStyle(color: slate)),
+            const SizedBox(height: 8),
+            for (final (i, (q, pr)) in tiers.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(children: [
+                  Expanded(child: TextField(controller: q, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'From', suffixText: unit.text))),
+                  const SizedBox(width: 12),
+                  Expanded(child: TextField(controller: pr, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Price each', prefixText: '₱ '))),
+                  IconButton(tooltip: 'Remove', icon: const Icon(Icons.close), onPressed: () => setState(() => tiers.removeAt(i))),
+                ]),
+              ),
+            if (tiers.length < 5) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setState(() => tiers.add((TextEditingController(), TextEditingController()))), icon: const Icon(Icons.add), label: const Text('Wholesale price'))),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: TextFormField(controller: sku, decoration: const InputDecoration(labelText: 'SKU (optional)'))),
@@ -387,11 +422,12 @@ class _ProductFormState extends State<ProductForm> {
               OutlinedButton.icon(onPressed: () => _addOption(size: true), icon: const Icon(Icons.add), label: const Text('Size')),
               OutlinedButton.icon(onPressed: () => _addOption(size: false), icon: const Icon(Icons.add), label: const Text('Option')),
             ]),
-            const SectionTitle('Recipe'),
+            SectionTitle(context.read<AppState>().business?.has('combos') == true ? "What's in this combo or recipe" : 'Recipe'),
+            if (context.read<AppState>().business?.has('combos') == true) const Text('For a meal or bundle: add the items that come with it, for example 1 Fried chicken, 1 Rice and 1 Iced tea. Selling the combo takes each item out of stock.', style: TextStyle(color: slate)),
             const Text('Also for packs: a Sack of rice with "Rice 50 kg", or a Tray of eggs with "Egg 30". Selling the pack takes the base item out of stock, and receiving a pack adds base items.', style: TextStyle(color: slate)),
             for (final r in recipe)
               ListTile(title: Text(ingName[r.ingredientId]?.name ?? r.ingredientId), subtitle: Text('${r.quantity} ${ingName[r.ingredientId]?.unit ?? ''} per item'), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => recipe.remove(r)))),
-            OutlinedButton.icon(onPressed: _addIngredient, icon: const Icon(Icons.add), label: const Text('Add ingredient')),
+            OutlinedButton.icon(onPressed: _addIngredient, icon: const Icon(Icons.add), label: Text(context.read<AppState>().business?.has('combos') == true ? 'Add an item' : 'Add ingredient')),
           ],
           const SizedBox(height: 24),
           FilledButton(onPressed: _save, child: const Text('Save')),

@@ -13,6 +13,20 @@ import 'dart:math';
 
 // 'credit' is utang on the palista; the sale needs a customer.
 const paymentMethods = ['cash', 'gcash', 'maya', 'debit_card', 'credit_card', 'bank_transfer', 'credit', 'deposit', 'other'];
+
+/// The pay buttons in the order this kind of business is usually paid, first
+/// one picked by default. Nothing is removed: every method stays available.
+/// Freelancers' clients pay by transfer or e-wallet; shops and markets by cash.
+List<String> paymentMethodsFor({String? industry, bool credit = false}) {
+  final freelance = industry != null && industry.startsWith('freelance_');
+  final stay = industry == 'hotel' || industry == 'resort';
+  final order = freelance
+      ? ['bank_transfer', 'gcash', 'maya', 'cash', 'credit_card', 'debit_card', 'credit']
+      : stay
+          ? ['cash', 'credit_card', 'debit_card', 'gcash', 'maya', 'bank_transfer', 'credit']
+          : ['cash', 'gcash', 'maya', 'debit_card', 'credit_card', 'bank_transfer', 'credit'];
+  return [for (final m in order) if (m != 'credit' || credit) m];
+}
 const referenceRequired = {'gcash', 'maya', 'bank_transfer'};
 
 const paymentLabels = {

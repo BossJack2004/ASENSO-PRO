@@ -31,3 +31,4 @@ export * from "./tax.js";
 export * from "./plans.js";
 export * from "./starters.js";
 export * from "./loyalty.js";
+export * from "./pricing.js";

@@ -44,17 +44,27 @@ class SaleReceipt {
   final int change;
   final List<({String type, String idNumber, String name})> scPwd;
   final int reprintNumber;
-  const SaleReceipt({required this.saleId, required this.docNumber, required this.cashierName, required this.channel, required this.createdAt, required this.lines, required this.totals, required this.payments, required this.change, required this.scPwd, this.reprintNumber = 0});
+
+  /// Delivery details or other notes typed at the counter.
+  final String? notes;
+
+  /// The number the customer listens for (cafes, fast food, kiosks).
+  final int? orderNumber;
+  const SaleReceipt({required this.saleId, required this.docNumber, required this.cashierName, required this.channel, required this.createdAt, required this.lines, required this.totals, required this.payments, required this.change, required this.scPwd, this.reprintNumber = 0, this.notes, this.orderNumber});
 
   int get total => totals['total']!;
 
-  SaleReceipt reprint(int n) => SaleReceipt(saleId: saleId, docNumber: docNumber, cashierName: cashierName, channel: channel, createdAt: createdAt, lines: lines, totals: totals, payments: payments, change: change, scPwd: scPwd, reprintNumber: n);
+  SaleReceipt reprint(int n) => SaleReceipt(saleId: saleId, docNumber: docNumber, cashierName: cashierName, channel: channel, createdAt: createdAt, lines: lines, totals: totals, payments: payments, change: change, scPwd: scPwd, reprintNumber: n, notes: notes, orderNumber: orderNumber);
+
+  SaleReceipt withOrderNumber(int n) => SaleReceipt(saleId: saleId, docNumber: docNumber, cashierName: cashierName, channel: channel, createdAt: createdAt, lines: lines, totals: totals, payments: payments, change: change, scPwd: scPwd, reprintNumber: reprintNumber, notes: notes, orderNumber: n);
 
   Map<String, Object?> toJson() => {
         'saleId': saleId, 'docNumber': docNumber, 'cashierName': cashierName, 'channel': channel, 'createdAt': createdAt.toIso8601String(),
         'lines': [for (final l in lines) l.toJson()], 'totals': totals,
         'payments': [for (final p in payments) {'method': p.method, 'amount': p.amount, 'tendered': p.tendered, 'reference': p.reference}],
         'change': change, 'scPwd': [for (final c in scPwd) {'type': c.type, 'idNumber': c.idNumber, 'name': c.name}],
+        if (notes != null) 'notes': notes,
+        if (orderNumber != null) 'orderNumber': orderNumber,
       };
 
   factory SaleReceipt.fromJson(Map<String, dynamic> j) => SaleReceipt(
@@ -65,6 +75,8 @@ class SaleReceipt {
         payments: [for (final p in (j['payments'] as List).cast<Map<String, dynamic>>()) (method: p['method'] as String, amount: p['amount'] as int, tendered: p['tendered'] as int, reference: p['reference'] as String?)],
         change: j['change'] as int,
         scPwd: [for (final c in (j['scPwd'] as List).cast<Map<String, dynamic>>()) (type: c['type'] as String, idNumber: c['idNumber'] as String, name: c['name'] as String)],
+        notes: j['notes'] as String?,
+        orderNumber: j['orderNumber'] as int?,
       );
 }
 
@@ -142,7 +154,7 @@ class LocalStore {
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, _) async {
         final batch = db.batch();
-        for (final s in [...schemaV1, ...schemaV2, ...schemaV3, ...schemaV4]) {
+        for (final s in [...schemaV1, ...schemaV2, ...schemaV3, ...schemaV4, ...schemaV5]) {
           batch.execute(s);
         }
         await batch.commit(noResult: true);
@@ -160,6 +172,11 @@ class LocalStore {
         }
         if (from < 4) {
           for (final s in schemaV4) {
+            await db.execute(s);
+          }
+        }
+        if (from < 5) {
+          for (final s in schemaV5) {
             await db.execute(s);
           }
         }
@@ -379,8 +396,10 @@ class LocalStore {
       for (final r in prod.recipe) {
         await t.insert('product_recipes', {'product_id': prod.id, 'ingredient_id': r.ingredientId, 'quantity': r.quantity});
       }
-      final payload = {...cols, 'track_stock': prod.trackStock, 'vat_exempt': prod.vatExempt, 'is_ingredient': prod.isIngredient, 'rx_required': prod.rxRequired, 'is_service': prod.isService, if (isNew) 'recipe': [for (final r in prod.recipe) {'ingredient_id': r.ingredientId, 'quantity': r.quantity}]};
+      final payload = {...cols, 'track_stock': prod.trackStock, 'vat_exempt': prod.vatExempt, 'is_ingredient': prod.isIngredient, 'rx_required': prod.rxRequired, 'is_service': prod.isService, 'recipe': [for (final r in prod.recipe) {'ingredient_id': r.ingredientId, 'quantity': r.quantity}]};
       payload.removeWhere((k, v) => v == null);
+      // Clearing wholesale prices must reach the cloud too.
+      if (!isNew && prod.priceTiers.isEmpty) payload['price_tiers'] = <Object>[];
       await _enqueue(t, 'product', prod.id, payload, key: 'product:${prod.id}:v${isNew ? 1 : prod.version + 1}', baseVersion: isNew ? null : prod.version);
     });
   }
@@ -648,6 +667,7 @@ class LocalStore {
         payments: [for (final a in pay.applied) (method: a.method, amount: a.amount, tendered: a.tendered, reference: a.reference)],
         change: pay.change,
         scPwd: [for (final c in scPwd) (type: c.type, idNumber: c.idNumber, name: c.name)],
+        notes: notes,
       );
       await t.insert('sales', {
         'id': saleId, 'cashier_id': cashier.id, 'shift_id': shift?['id'], 'customer_id': customerId, 'doc_number': docNumber, 'channel': channel, 'status': 'completed',
@@ -878,6 +898,11 @@ class LocalStore {
   /// Creates a kitchen ticket with the next number for today (restarts daily;
   /// also the pickup number for fast food). Two offline tablets in one branch
   /// can produce the same number; the ticket ids stay distinct.
+  /// Saves the order number on a stored receipt, so reprints show it too.
+  Future<void> setReceiptOrderNumber(SaleReceipt r, int n) async {
+    await db.update('sales', {'receipt': jsonEncode(r.withOrderNumber(n).toJson())}, where: 'id = ?', whereArgs: [r.saleId]);
+  }
+
   Future<int> sendToKitchen({required List<({String name, double quantity, List<String> modifiers})> items, String? tableLabel, String? label, required String channel, required String sourceId}) async {
     final id = newId();
     final day = manilaDate();
@@ -964,7 +989,7 @@ class LocalStore {
       for (final pr in (data['products'] as List? ?? const []).cast<Map<String, dynamic>>()) {
         if (pendingProducts.contains(pr['id'])) continue;
         await t.insert('products', {
-          for (final k in ['id', 'category_id', 'name', 'sku', 'barcode', 'unit', 'cost_price', 'selling_price', 'track_stock', 'min_stock', 'vat_exempt', 'is_ingredient', 'rx_required', 'is_service', 'archived_at', 'version', 'created_at', 'updated_at']) k: pr[k] ?? (k == 'rx_required' || k == 'is_service' ? 0 : null),
+          for (final k in ['id', 'category_id', 'name', 'sku', 'barcode', 'unit', 'cost_price', 'selling_price', 'track_stock', 'min_stock', 'vat_exempt', 'is_ingredient', 'rx_required', 'is_service', 'price_tiers', 'archived_at', 'version', 'created_at', 'updated_at']) k: pr[k] ?? (k == 'rx_required' || k == 'is_service' ? 0 : null),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       for (final id in (data['deletedProductIds'] as List? ?? const [])) {

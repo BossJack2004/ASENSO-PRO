@@ -28,22 +28,8 @@ import 'jobs_screen.dart' show openAsensoCode;
 import 'menu_orders_screen.dart' show openMenuOrderNumber;
 import 'payment_screen.dart';
 
-/// The order types this business offers, from its kind and the features it has on.
-/// Food places choose dine-in, takeout, delivery or pickup; shops that deliver
-/// choose walk-in or delivery; everyone else has no choice to make ('other').
-Map<String, String> orderTypes(Business b) {
-  final food = industryById(b.industry)?.group == 'Food and drinks' || const {'cafe', 'restaurant', 'fast_food'}.contains(b.businessType) || b.has('tables') || b.has('kitchen_tickets') || b.has('order_queue');
-  if (food) {
-    return {
-      if (b.has('tables') || b.industry != 'catering') 'dine_in': 'Dine-in',
-      'takeout': 'Takeout',
-      if (b.has('delivery') || b.industry != 'catering') 'delivery': 'Delivery',
-      'pickup': 'Pickup',
-    };
-  }
-  if (b.has('delivery')) return const {'other': 'Walk-in', 'delivery': 'Delivery'};
-  return const {};
-}
+/// The order types this business offers (see [Business.orderTypes]).
+Map<String, String> orderTypes(Business b) => b.orderTypes;
 
 /// The cashier screen: product grid on the left, cart on the right.
 /// On narrow screens the cart opens as a bottom sheet.
@@ -265,6 +251,8 @@ class _ProductTileState extends State<_ProductTile> {
               ),
               const SizedBox(height: 8),
               Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.2)),
+              if (product.priceTiers.isNotEmpty)
+                Text('${formatPHP(product.priceTiers.first.price)} from ${_fmt(product.priceTiers.first.min)} ${product.unit}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF1E7B48), fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               Row(children: [
                 Expanded(child: Text(formatPHP(product.sellingPrice), style: numStyle(15, weight: FontWeight.w700))),
@@ -360,6 +348,41 @@ class CartPanel extends StatelessWidget {
     if (result != null) app.addScPwd(result);
   }
 
+  /// Name, number, address and fee for a delivery. The fee becomes its own line.
+  Future<void> _delivery(BuildContext context, AppState app) async {
+    final d = app.delivery;
+    final name = TextEditingController(text: d?.name ?? app.customer?.name ?? '');
+    final phone = TextEditingController(text: d?.phone ?? app.customer?.contactNumber ?? '');
+    final address = TextEditingController(text: d?.address ?? '');
+    final fee = TextEditingController(text: d == null || d.fee == 0 ? '' : (d.fee / 100).toStringAsFixed(2));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delivery details'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Customer name')),
+            const SizedBox(height: 10),
+            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
+            const SizedBox(height: 10),
+            TextField(controller: address, minLines: 2, maxLines: 3, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Address and landmark')),
+            const SizedBox(height: 10),
+            TextField(controller: fee, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Delivery fee (optional)', prefixText: '₱ ')),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save'))],
+      ),
+    );
+    if (ok != true) return;
+    final f = fee.text.trim().isEmpty ? 0 : parsePesos(fee.text);
+    if (f == null) {
+      if (context.mounted) toast(context, 'Delivery fee must be an amount in pesos', error: true);
+      return;
+    }
+    await app.setDelivery(name: name.text.trim(), phone: phone.text.trim(), address: address.text.trim(), fee: f);
+  }
+
   Future<void> _discount(BuildContext context, AppState app, {CartItem? line}) async {
     final ctrl = TextEditingController();
     var percent = true;
@@ -434,7 +457,7 @@ class CartPanel extends StatelessWidget {
     final empty = app.cart.isEmpty;
     final channels = orderTypes(app.business!);
     // A sale is always recorded with a type the business offers (a table order stays dine-in).
-    if (app.table == null && !channels.containsKey(app.channel)) app.channel = channels.keys.firstWhere((k) => k == 'takeout', orElse: () => channels.isEmpty ? 'other' : channels.keys.first);
+    if (app.table == null && !channels.containsKey(app.channel)) app.channel = app.business!.defaultOrderType;
     // Senior/PWD discounts are for goods and services sold to the public, not freelance invoices.
     final scPwd = !isFreelanceIndustry(app.business!.industry);
 
@@ -476,6 +499,7 @@ class CartPanel extends StatelessWidget {
           },
         ),
       if (app.cart.length > 1 && (app.business!.has('split_bill') || app.table != null)) _Action(icon: Icons.call_split, label: split == null ? 'Split bill' : 'Cancel split', active: split != null, onTap: app.toggleSplit),
+      if (app.channel == 'delivery') _Action(icon: Icons.local_shipping_outlined, label: app.delivery == null ? 'Delivery details' : 'Deliver to ${app.delivery!.name.isEmpty ? 'customer' : app.delivery!.name.split(' ').first}', active: app.delivery != null, onTap: empty ? null : () => _delivery(context, app)),
       if (app.can('pos.hold')) _Action(icon: Icons.pause_circle_outline, label: 'Hold', onTap: empty ? null : () => _hold(context, app)),
     ];
 

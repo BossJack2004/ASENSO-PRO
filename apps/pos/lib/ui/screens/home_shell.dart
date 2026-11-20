@@ -32,6 +32,7 @@ import 'inventory_screen.dart';
 import 'kitchen_screen.dart';
 import 'tables_screen.dart';
 import 'pos_screen.dart';
+import 'prices_screen.dart';
 import 'products_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -63,6 +64,7 @@ final _all = <_Dest>[
   _Dest('rooms', 'Rooms', Icons.bed_outlined, 'stays.manage', (sell) => RoomsScreen(goToSell: sell), ['rooms']),
   _Dest('sales', 'Sales', Icons.receipt_long, null, (_) => const HistoryScreen()),
   _Dest('shift', 'Shift', Icons.payments_outlined, 'shifts.operate', (_) => const ShiftScreen()),
+  _Dest('prices', "Today's prices", Icons.sell_outlined, 'products.manage', (_) => const PricesScreen(), ['daily_prices']),
   _Dest('products', 'Products', Icons.inventory_2_outlined, 'products.manage', (_) => const ProductsScreen()),
   _Dest('stock', 'Stock', Icons.warehouse_outlined, 'inventory.adjust', (_) => const InventoryScreen()),
   _Dest('expiry', 'Expiry', Icons.event_busy_outlined, 'inventory.view', (_) => const BatchesScreen(), ['batches', 'expiry']),

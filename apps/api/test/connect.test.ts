@@ -136,3 +136,28 @@ test("the owner sets or changes a staff member's PIN, and two people cannot shar
   const pull = await call("GET", `/api/v1/sync/pull?since=0&branchId=${BRANCH}`, undefined, OWNER);
   assert.ok(pull.data.staff.some((s: any) => s.full_name === "Ana"));
 });
+
+test("wholesale prices are saved on a product, checked, and sent to devices", async () => {
+  const bad = await call("POST", "/api/v1/products", { name: "Sinandomeng", selling_price: 5200, unit: "kg", price_tiers: [{ min: 0, price: 5000 }] }, OWNER);
+  assert.equal(bad.status, 400);
+  const p = await call("POST", "/api/v1/products", { name: "Sinandomeng", selling_price: 5200, unit: "kg", price_tiers: [{ min: 50, price: 4800 }, { min: 25, price: 5000 }] }, OWNER);
+  assert.equal(p.status, 201, JSON.stringify(p.data));
+  const pull = await call("GET", `/api/v1/sync/pull?since=0&branchId=${BRANCH}`, undefined, OWNER);
+  const row = pull.data.products.find((x: any) => x.id === p.data.id);
+  assert.deepEqual(JSON.parse(row.price_tiers), [{ min: 25, price: 5000 }, { min: 50, price: 4800 }]);
+  const cleared = await call("PATCH", `/api/v1/products/${p.data.id}`, { price_tiers: [], version: row.version }, OWNER);
+  assert.equal(cleared.status, 200, JSON.stringify(cleared.data));
+});
+
+test("a combo's items can be changed after it was made, and a product cannot contain itself", async () => {
+  const a = await call("POST", "/api/v1/products", { name: "Fried chicken", selling_price: 7000 }, OWNER);
+  const b = await call("POST", "/api/v1/products", { name: "Rice cup", selling_price: 2000 }, OWNER);
+  const combo = await call("POST", "/api/v1/products", { name: "Chicken meal", selling_price: 8500, track_stock: false, recipe: [{ ingredient_id: a.data.id, quantity: 1 }] }, OWNER);
+  assert.equal(combo.status, 201, JSON.stringify(combo.data));
+  const self = await call("PATCH", `/api/v1/products/${combo.data.id}`, { version: 1, recipe: [{ ingredient_id: combo.data.id, quantity: 1 }] }, OWNER);
+  assert.equal(self.status, 400);
+  const upd = await call("PATCH", `/api/v1/products/${combo.data.id}`, { version: 1, recipe: [{ ingredient_id: a.data.id, quantity: 1 }, { ingredient_id: b.data.id, quantity: 2 }] }, OWNER);
+  assert.equal(upd.status, 200, JSON.stringify(upd.data));
+  const d = await call("GET", `/api/v1/products/${combo.data.id}`, undefined, OWNER);
+  assert.deepEqual(d.data.recipe.map((r: any) => [r.ingredient_id, r.quantity]).sort(), [[a.data.id, 1], [b.data.id, 2]].sort());
+});

@@ -34,6 +34,26 @@ class Business {
 
   bool has(String module) => modules.contains(module);
 
+  /// The order types this business offers, from its kind and the features it has on.
+  /// Food places choose dine-in, takeout, delivery or pickup; shops that deliver
+  /// choose walk-in or delivery; everyone else has nothing to choose ('other').
+  Map<String, String> get orderTypes {
+    final food = industryById(industry)?.group == 'Food and drinks' || const {'cafe', 'restaurant', 'fast_food'}.contains(businessType) || has('tables') || has('kitchen_tickets') || has('order_queue');
+    if (food) {
+      return {
+        if (has('tables') || industry != 'catering') 'dine_in': 'Dine-in',
+        'takeout': 'Takeout',
+        if (has('delivery') || industry != 'catering') 'delivery': 'Delivery',
+        'pickup': 'Pickup',
+      };
+    }
+    if (has('delivery')) return const {'other': 'Walk-in', 'delivery': 'Delivery'};
+    return const {};
+  }
+
+  /// What a new order starts as: takeout for food, walk-in for everyone else.
+  String get defaultOrderType => orderTypes.containsKey('takeout') ? 'takeout' : 'other';
+
   /// What to call this kind of business on screen.
   String get kindLabel => industry == 'custom' && (industryLabel?.isNotEmpty ?? false) ? industryLabel! : industryById(industry)?.label ?? businessType.replaceAll('_', ' ');
 
@@ -240,6 +260,9 @@ List<({String name, int min, int max, List<ProductModifier> options})> modifierG
   return [for (final g in order) (name: g, min: byName[g]!.first.minSelect, max: byName[g]!.first.maxSelect, options: byName[g]!)];
 }
 
+/// SKU of the line the app adds for a delivery fee.
+const deliveryFeeSku = 'DELIVERY-FEE';
+
 class Product {
   final String id;
   final String? categoryId;
@@ -261,6 +284,21 @@ class Product {
   final List<ProductModifier> modifiers;
   /// First photo on this device, if any.
   final String? imagePath;
+
+  /// Wholesale prices: from `min` units up, each costs `price` centavos. Sorted by `min`.
+  final List<({double min, int price})> priceTiers;
+
+  /// The unit price when buying [quantity]: the regular price, or the largest wholesale tier reached.
+  int priceFor(double quantity) {
+    var p = sellingPrice;
+    for (final t in priceTiers) {
+      if (quantity >= t.min) p = t.price;
+    }
+    return p;
+  }
+
+  /// The same product sold at another regular price (a delivery fee typed at the counter).
+  Product copyWithPrice(int price) => Product(id: id, categoryId: categoryId, name: name, sku: sku, barcode: barcode, unit: unit, costPrice: costPrice, sellingPrice: price, trackStock: trackStock, minStock: minStock, vatExempt: vatExempt, isIngredient: isIngredient, rxRequired: rxRequired, isService: isService, version: version, recipe: recipe, variants: variants, modifiers: modifiers, imagePath: imagePath, priceTiers: priceTiers);
 
   bool get hasOptions => variants.isNotEmpty || modifiers.isNotEmpty;
 
@@ -284,6 +322,7 @@ class Product {
     this.variants = const [],
     this.modifiers = const [],
     this.imagePath,
+    this.priceTiers = const [],
   });
 
   factory Product.fromRow(Map<String, Object?> r, [List<({String ingredientId, double quantity})> recipe = const [], List<ProductVariant> variants = const [], List<ProductModifier> modifiers = const [], String? imagePath]) => Product(
@@ -306,6 +345,7 @@ class Product {
         variants: variants,
         modifiers: modifiers,
         imagePath: imagePath,
+        priceTiers: parsePriceTiers(r['price_tiers']),
       );
 
   /// Columns as stored locally and as the API's product endpoints expect.
@@ -323,7 +363,22 @@ class Product {
         'is_ingredient': isIngredient ? 1 : 0,
         'rx_required': rxRequired ? 1 : 0,
         'is_service': isService ? 1 : 0,
+        'price_tiers': priceTiers.isEmpty ? null : jsonEncode([for (final t in priceTiers) {'min': t.min, 'price': t.price}]),
       };
+}
+
+/// Reads the `price_tiers` column (JSON text). Bad rows are skipped.
+List<({double min, int price})> parsePriceTiers(Object? raw) {
+  if (raw is! String || raw.isEmpty) return const [];
+  try {
+    final out = [
+      for (final t in (jsonDecode(raw) as List).whereType<Map>())
+        if (t['min'] is num && (t['min'] as num) > 0 && t['price'] is int) (min: (t['min'] as num).toDouble(), price: t['price'] as int),
+    ]..sort((a, b) => a.min.compareTo(b.min));
+    return out;
+  } on FormatException {
+    return const [];
+  }
 }
 
 class Customer {
@@ -351,7 +406,8 @@ class CartItem {
   CartItem({required this.lineId, required this.product, this.variant, this.modifiers = const [], this.quantity = 1, this.discount, this.sent = 0});
 
   /// Base price plus size. Add-ons are carried separately as modifierTotal, as the server expects.
-  int get unitPrice => product.sellingPrice + (variant?.priceDelta ?? 0);
+  /// Wholesale prices apply by quantity: 25 kilos of rice sell at the 25-kilo price.
+  int get unitPrice => product.priceFor(quantity) + (variant?.priceDelta ?? 0);
   int get modifierTotal => modifiers.fold(0, (a, m) => a + m.priceDelta);
   String get displayName => [product.name, if (variant != null || modifiers.isNotEmpty) '(${[if (variant != null) variant!.name, ...modifiers.map((m) => m.name)].join(', ')})'].join(' ');
 

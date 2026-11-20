@@ -11,6 +11,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../core/industries.dart';
 import '../core/money.dart';
 import '../core/rules.dart';
 import '../data/models.dart';
@@ -29,6 +30,13 @@ String receiptTime(DateTime utc) => _manila.format(utc.toUtc().add(const Duratio
 /// The title says "Receipt", not "Official Receipt" or "Sales Invoice":
 /// those BIR terms are used only after the business's settings are validated
 /// and an accreditation (or permit) number is configured.
+/// "BILLING STATEMENT" for freelancers' clients; "RECEIPT" for everyone else.
+/// BIR terms such as "Sales Invoice" need an accreditation number first.
+String receiptTitle(Business b) => isFreelanceIndustry(b.industry) ? 'BILLING STATEMENT' : 'RECEIPT';
+
+/// How the order type reads on paper; walk-in sales leave it out.
+String? orderTypeLabel(String channel) => switch (channel) { 'other' => null, 'dine_in' => 'Dine-in', 'takeout' => 'Takeout', 'delivery' => 'Delivery', 'pickup' => 'Pickup', _ => channel.replaceAll('_', ' ') };
+
 Future<Uint8List> buildReceiptPdf(Business b, SaleReceipt r, {PaperWidth width = PaperWidth.mm80}) async {
   final doc = pw.Document(title: r.docNumber, author: b.name);
   final format = width == PaperWidth.mm58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80;
@@ -49,17 +57,23 @@ Future<Uint8List> buildReceiptPdf(Business b, SaleReceipt r, {PaperWidth width =
       if (b.tin != null) pw.Text('${b.vatRegistered ? 'VAT Reg' : 'Non-VAT Reg'} TIN ${b.tin}', style: t, textAlign: pw.TextAlign.center),
       if (b.receiptHeader != null) pw.Text(b.receiptHeader!, style: t, textAlign: pw.TextAlign.center),
       pw.SizedBox(height: 4),
-      pw.Text(r.reprintNumber > 0 ? 'RECEIPT (REPRINT #${r.reprintNumber})' : 'RECEIPT', style: bold, textAlign: pw.TextAlign.center),
+      pw.Text(r.reprintNumber > 0 ? '${receiptTitle(b)} (REPRINT #${r.reprintNumber})' : receiptTitle(b), style: bold, textAlign: pw.TextAlign.center),
+      if (r.orderNumber != null) ...[
+        pw.SizedBox(height: 4),
+        pw.Text('ORDER #${r.orderNumber}', style: bold.copyWith(fontSize: base + 8), textAlign: pw.TextAlign.center),
+        pw.SizedBox(height: 4),
+      ],
       row('No.', r.docNumber),
       row('Date', receiptTime(r.createdAt)),
       row('Cashier', r.cashierName),
-      row('Order', r.channel.replaceAll('_', ' ')),
+      if (orderTypeLabel(r.channel) != null) row('Order', orderTypeLabel(r.channel)!),
       divider,
       for (final l in r.lines) ...[
         pw.Text(l.name, style: t),
         row('  ${_qty(l.quantity)} x ${formatPHP(l.unitPrice)}', formatPHP(l.gross)),
         if (l.lineDiscount > 0) row('  Discount', '-${formatPHP(l.lineDiscount)}'),
       ],
+      if (r.notes != null && r.notes!.trim().isNotEmpty) ...[divider, pw.Text(r.notes!, style: t)],
       divider,
       row('Subtotal', formatPHP(v('grossSales'))),
       if (v('lineDiscounts') + v('orderDiscount') > 0) row('Discounts', '-${formatPHP(v('lineDiscounts') + v('orderDiscount'))}'),

@@ -9,7 +9,10 @@
 /// one business, so tenant_id is omitted locally and added by the server.
 library;
 
-const schemaVersion = 4;
+const schemaVersion = 5;
+
+/// Version 5: wholesale prices per product, as JSON (same column as the server).
+const schemaV5 = <String>['ALTER TABLE products ADD COLUMN price_tiers TEXT'];
 
 const _staffTable = '''(
     id TEXT PRIMARY KEY,

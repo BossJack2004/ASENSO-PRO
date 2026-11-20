@@ -230,10 +230,38 @@ class AppState extends ChangeNotifier {
 
   void setChannel(String c) {
     channel = c;
+    // Leaving delivery takes the delivery fee and address off the order.
+    if (c != 'delivery' && delivery != null) {
+      delivery = null;
+      notes = null;
+      cart.removeWhere((x) => x.product.sku == deliveryFeeSku);
+    }
+    notifyListeners();
+  }
+
+  /// Who and where a delivery goes, typed at the counter. Printed on the receipt.
+  ({String name, String phone, String address, int fee})? delivery;
+
+  /// Saves the delivery details and the delivery fee as its own line, so the
+  /// fee is in the total, the reports and the receipt. Works offline.
+  Future<void> setDelivery({required String name, required String phone, required String address, required int fee}) async {
+    delivery = (name: name, phone: phone, address: address, fee: fee);
+    notes = ['Deliver to: ${[name, phone].where((x) => x.isNotEmpty).join(' · ')}', if (address.isNotEmpty) address].join('\n');
+    cart.removeWhere((c) => c.product.sku == deliveryFeeSku);
+    if (fee > 0) {
+      final existing = (await store.products(search: 'Delivery fee', includeIngredients: true)).where((p) => p.sku == deliveryFeeSku);
+      var p = existing.isEmpty ? null : existing.first;
+      if (p == null) {
+        p = Product(id: newId(), name: 'Delivery fee', sku: deliveryFeeSku, unit: 'trip', sellingPrice: fee, trackStock: false, isService: true);
+        await store.saveProduct(p, isNew: true);
+      }
+      cart.add(CartItem(lineId: '${++_line}', product: p.copyWithPrice(fee), quantity: 1));
+    }
     notifyListeners();
   }
 
   void clearCart() {
+    delivery = null;
     table = null;
     stayId = null;
     appointmentId = null;
@@ -291,8 +319,10 @@ class AppState extends ChangeNotifier {
 
   Future<SaleReceipt> checkout(List<PaymentInput> payments, {String? rxReference}) async {
     final paying = payingItems;
+    // A sale is always recorded with a type this business offers (tables and menu orders are dine-in).
+    if (table == null && menuOrder == null && !business!.orderTypes.containsKey(channel)) channel = business!.defaultOrderType;
     final stay = stayId, appointment = appointmentId, job = jobOrder, member = membershipId;
-    final r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': job.type, 'id': job.id}, fromQuote: quoteId);
+    var r = await store.completeSale(business: business!, cashier: staff!, items: List.of(paying), payments: payments, scPwd: List.of(scPwd), orderDiscount: orderDiscount, customerId: customer?.id, channel: channel, notes: notes, rxReference: rxReference, depositFrom: job == null ? null : {'type': job.type, 'id': job.id}, fromQuote: quoteId);
     final quote = quoteId;
     final menu = menuOrder;
     final paidItems = List.of(paying);
@@ -328,6 +358,15 @@ class AppState extends ChangeNotifier {
       }
     }
     if (left.isEmpty && member != null) await store.queueMembershipActivate(member, r.saleId);
+    // Cafes, fast food and kiosks call orders by number: a counter order that
+    // did not go to the kitchen yet goes now, and its number is on the receipt.
+    final queue = business?.has('order_queue') == true || business?.has('pickup_numbers') == true || business?.has('kitchen_tickets') == true;
+    final unsent = paidItems.where((c) => c.quantity > c.sent).toList();
+    if (queue && menu == null && table == null && unsent.isNotEmpty) {
+      final n = await store.sendToKitchen(items: [for (final c in unsent) (name: c.displayName, quantity: c.quantity - c.sent, modifiers: [for (final m in c.modifiers) m.name])], channel: r.channel, sourceId: r.saleId);
+      await store.setReceiptOrderNumber(r, n);
+      r = r.withOrderNumber(n);
+    }
     // Fire and forget: the sale is already safe on the device.
     sync.touch();
     sync.run();

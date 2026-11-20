@@ -11,7 +11,7 @@ import '../core/money.dart';
 import '../core/rules.dart';
 import '../data/models.dart';
 import '../data/store.dart' show SaleReceipt;
-import '../receipts/receipt_pdf.dart' show PaperWidth, receiptTime;
+import '../receipts/receipt_pdf.dart' show PaperWidth, orderTypeLabel, receiptTime, receiptTitle;
 
 class EscPos {
   EscPos(this.width) : cols = width == PaperWidth.mm58 ? 32 : 48;
@@ -136,16 +136,21 @@ List<int> receiptEscPos(Business b, SaleReceipt r, {PaperWidth width = PaperWidt
   if (b.tin != null) p.center('${b.vatRegistered ? 'VAT Reg' : 'Non-VAT Reg'} TIN ${b.tin}');
   if (b.receiptHeader != null) p.center(b.receiptHeader!);
   p.feed(1);
-  p.center(r.reprintNumber > 0 ? 'RECEIPT (REPRINT #${r.reprintNumber})' : 'RECEIPT', strong: true);
+  p.center(r.reprintNumber > 0 ? '${receiptTitle(b)} (REPRINT #${r.reprintNumber})' : receiptTitle(b), strong: true);
+  if (r.orderNumber != null) p.center('ORDER #${r.orderNumber}', strong: true, big: true);
   p.row('No.', r.docNumber);
   p.row('Date', receiptTime(r.createdAt));
   p.row('Cashier', r.cashierName);
-  p.row('Order', r.channel.replaceAll('_', ' '));
+  if (orderTypeLabel(r.channel) != null) p.row('Order', orderTypeLabel(r.channel)!);
   p.divider();
   for (final l in r.lines) {
     p.text(l.name);
     p.row('  ${_qty(l.quantity)} x ${formatPHP(l.unitPrice)}', formatPHP(l.gross));
     if (l.lineDiscount > 0) p.row('  Discount', '-${formatPHP(l.lineDiscount)}');
+  }
+  if (r.notes != null && r.notes!.trim().isNotEmpty) {
+    p.divider();
+    p.text(r.notes!);
   }
   p.divider();
   p.row('Subtotal', formatPHP(v('grossSales')));

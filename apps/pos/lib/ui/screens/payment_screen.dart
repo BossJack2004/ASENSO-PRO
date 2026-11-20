@@ -45,6 +45,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final dep = context.read<AppState>().jobOrder?.deposit ?? 0;
     if (dep > 0) payments.add(PaymentInput('deposit', dep > widget.total ? widget.total : dep));
     amount.text = (remaining / 100).toStringAsFixed(2);
+    // The usual way this kind of business is paid is picked first.
+    method = paymentMethodsFor(industry: context.read<AppState>().business?.industry).first;
   }
 
   void _add() {
@@ -58,7 +60,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       payments.add(PaymentInput(method, v, reference: reference.text.trim().isEmpty ? null : reference.text.trim(), cardLast4: card && last4.text.isNotEmpty ? last4.text : null));
       reference.clear();
       last4.clear();
-      method = 'cash';
+      method = paymentMethodsFor(industry: context.read<AppState>().business?.industry).first;
       amount.text = remaining > 0 ? (remaining / 100).toStringAsFixed(2) : '';
     });
   }
@@ -123,7 +125,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 final cols = c.maxWidth > 480 ? 4 : 3;
                 final w = (c.maxWidth - (cols - 1) * 8) / cols;
                 return Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final m in paymentMethods.where((m) => m != 'other' && m != 'deposit' && (m != 'credit' || (context.read<AppState>().business?.has('credit') ?? false))))
+                  for (final m in paymentMethodsFor(industry: context.read<AppState>().business?.industry, credit: context.read<AppState>().business?.has('credit') ?? false))
                     SizedBox(
                       width: w,
                       height: 74,
