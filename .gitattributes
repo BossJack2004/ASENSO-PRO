@@ -1,0 +1,3 @@
+# Hooks and workflows run under sh on every OS: keep Unix line endings.
+scripts/git-hooks/* text eol=lf
+*.yml text eol=lf
