@@ -1,0 +1,113 @@
+# AsensoPro — Point of Sale & Business Management Platform
+# Built and owned by Precodes IT Solutions | Jack Daniel Pineda (09150652600)
+# Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved. Proprietary — see LICENSE.
+
+# Every push to main: run the tests; if they pass, apply new database
+# migrations and deploy the API, the web app and the website to Cloudflare.
+#
+# Needs one repository secret, CLOUDFLARE_API_TOKEN (see docs/deployment.md,
+# "Automatic deploys"). Until it is set, the tests still run and the deploy
+# job explains what is missing instead of failing.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the running one to finish.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: e793b51ff6780a8fdcb6147f6a12a0a2
+  LIVE_URL: https://asensopro.pages.dev
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Core, API and web tests
+        run: npm test
+      - name: Type checks
+        run: |
+          npm run typecheck
+          npm run typecheck -w @precodes/web
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check the Cloudflare token is set
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN is not set, so nothing was deployed. Add it under Settings > Secrets and variables > Actions (see docs/deployment.md, Automatic deploys)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci
+
+      # Migrations first: they only add columns and tables, so the API that
+      # is still running keeps working, and the new API finds them in place.
+      - name: Database migrations
+        if: steps.token.outputs.ok == 'true'
+        working-directory: apps/api
+        run: npx wrangler d1 migrations apply DB --remote
+
+      - name: Deploy the API
+        if: steps.token.outputs.ok == 'true'
+        working-directory: apps/api
+        run: npx wrangler deploy
+
+      - name: Deploy the web app
+        if: steps.token.outputs.ok == 'true'
+        run: npm run deploy -w @precodes/web
+
+      # The installers are not in git (too big). Copy the ones the manifest
+      # lists from the live site; if a new release was staged but never
+      # uploaded, keep the live website as it is and say so.
+      - name: Fetch the installers from the live site
+        id: releases
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          if node scripts/fetch-live-releases.mjs "$LIVE_URL"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The installers in releases/manifest.json are not on the live site yet. The website was not redeployed; upload the new release from the build PC (docs/pos-app.md, Releases)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy the website
+        if: steps.token.outputs.ok == 'true' && steps.releases.outputs.ok == 'true'
+        working-directory: apps/site
+        run: ../../node_modules/.bin/wrangler pages deploy . --project-name asensopro --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --pretty=%s | head -c 300)"
+
+      - name: Check the live site
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          sleep 10
+          curl -fsS "$LIVE_URL/api/v1/health"
+          curl -fsS -o /dev/null -w "login page %{http_code}\n" "$LIVE_URL/login"

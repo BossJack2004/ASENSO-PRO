@@ -1,0 +1,21 @@
+#!/bin/sh
+# AsensoPro — Precodes IT Solutions. Proprietary — see LICENSE.
+#
+# After a commit on main, push it to GitHub. GitHub Actions then runs the
+# tests and, if they pass, deploys the website, API and database changes
+# (.github/workflows/deploy.yml).
+#
+# Skip once:   AP_NO_PUSH=1 git commit ...
+# Turn off:    git config --unset core.hooksPath
+
+[ -n "$AP_NO_PUSH" ] && exit 0
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+[ "$branch" = "main" ] || exit 0
+
+echo "Pushing main to GitHub so it is tested and deployed..."
+if git push --quiet origin main; then
+  echo "Pushed. Follow the deploy at https://github.com/BossJack2004/Precodes-IT-Solutions-POS/actions"
+else
+  echo "Push failed (offline?). Your commit is saved here; run 'git push origin main' later to deploy it."
+fi
+exit 0

@@ -100,6 +100,22 @@ and copy the file to R2 or offline storage. Test a restore into a scratch databa
 4. Migrations must be backward compatible with the previous app release, because devices update over days, not at once.
 
 
+## Automatic deploys
+
+Every push to `main` runs `.github/workflows/deploy.yml`: the core, API and web tests and type checks, then (only if they pass) `d1 migrations apply --remote`, the API, the web app and the website. The Flutter app is not built there; app releases are still built and uploaded from the build PC (docs/pos-app.md, Releases).
+
+On the development PC, `git config core.hooksPath scripts/git-hooks` turns on a post-commit hook that pushes each commit on `main` straight away, so committing is enough to deploy. Skip it once with `AP_NO_PUSH=1 git commit ...`; turn it off with `git config --unset core.hooksPath`.
+
+The workflow needs one repository secret, `CLOUDFLARE_API_TOKEN`:
+
+1. Cloudflare dashboard → My Profile → API Tokens → Create Token → "Edit Cloudflare Workers" template.
+2. Make sure the token also has Account → D1 → Edit and Account → Cloudflare Pages → Edit, limited to this account.
+3. GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret, named `CLOUDFLARE_API_TOKEN`.
+
+Until the secret exists the tests still run and the deploy job only prints a warning.
+
+The website deploy needs the installer files, which are not in git. `scripts/fetch-live-releases.mjs` downloads the ones `apps/site/releases/manifest.json` lists from the live site and checks their SHA-256. If a new release was staged but not uploaded yet, the website is left as it is and the run says so; upload that release from the build PC first.
+
 ## Current Cloudflare setup (November 2026)
 
 | Piece | Cloudflare name | Notes |
