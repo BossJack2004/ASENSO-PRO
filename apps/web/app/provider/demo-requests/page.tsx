@@ -17,7 +17,7 @@ import { Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Table, us
 const STEPS = ["new", "contacted", "demo_done", "signed_up", "not_interested"] as const;
 const TONE: Record<string, "warn" | "good" | "neutral" | "bad"> = { new: "warn", contacted: "neutral", demo_done: "neutral", signed_up: "good", not_interested: "bad" };
 
-/** People who asked for a demo on asensopro.com, and where each one is. */
+/** People who asked for a demo on asensopro.online, and where each one is. */
 export default function DemoRequests() {
   const { can } = useMe();
   const toast = useToast();
@@ -37,7 +37,7 @@ export default function DemoRequests() {
   const contactLink = (c: string) => (c.includes("@") ? `mailto:${c}` : `tel:${c.replace(/[^\d+]/g, "")}`);
   return (
     <div className="space-y-5">
-      <PageHeader title="Demo requests" description="From the form on asensopro.com. Call or email within one business day, as the site promises." />
+      <PageHeader title="Demo requests" description="From the form on asensopro.online. Call or email within one business day, as the site promises." />
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {[["open", "To follow up"], ...STEPS.map((s) => [s, label(s).replace(/^./, (c: string) => c.toUpperCase())]), ["all", "All"]].map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${filter === k ? "bg-navy text-white" : "bg-white text-slate-700 ring-1 ring-line"}`}>{l}{k in counts ? ` ${counts[k]}` : ""}</button>

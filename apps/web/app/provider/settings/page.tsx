@@ -58,7 +58,7 @@ const GROUPS: { id: keyof Data["status"] | "app"; title: string; about: string; 
     keys: ["brevo.api_key", "brevo.sender_email", "brevo.sender_name"],
     steps: () => (
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Brevo, Senders and domains: add and verify asensopro.com (DKIM and DMARC records in Cloudflare DNS).</li>
+        <li>Brevo, Senders and domains: add and verify asensopro.online (DKIM and DMARC records in Cloudflare DNS).</li>
         <li>Brevo, SMTP and API, API keys: create a key and paste it here.</li>
         <li>Use a sender address on the verified domain, then send a test email.</li>
       </ol>

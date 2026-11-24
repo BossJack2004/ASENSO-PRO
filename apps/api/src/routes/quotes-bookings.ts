@@ -76,7 +76,7 @@ export function bookingView(b: Record<string, any>) {
 }
 
 export function registerQuotesAndBookings(r: Router<Ctx>): void {
-  const link = (ctx: Ctx, code: string) => `${(ctx.env.WEB_URL ?? "https://asensopro.com").replace(/\/+$/, "")}/t/${code}`;
+  const link = (ctx: Ctx, code: string) => `${(ctx.env.WEB_URL ?? "https://asensopro.online").replace(/\/+$/, "")}/t/${code}`;
 
   // Quotations ---------------------------------------------------------------------
   r.get("/api/v1/quotations", async (req, ctx) => {

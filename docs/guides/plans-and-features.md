@@ -46,7 +46,7 @@ Six steps: You, Business (pick a kind of business, or **I want to build my own**
 
 ## Which plan fits which business
 
-The plan cards on asensopro.com, in sign-up and on Subscription show a **Best for** list. The lists live in `packages/core/src/plans.ts` (`bestFor`, `highlights`), and the website cards are generated from the same data.
+The plan cards on asensopro.online, in sign-up and on Subscription show a **Best for** list. The lists live in `packages/core/src/plans.ts` (`bestFor`, `highlights`), and the website cards are generated from the same data.
 
 | Plan | Best for |
 |---|---|

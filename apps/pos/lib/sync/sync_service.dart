@@ -31,7 +31,7 @@ const licensePublicJwk = String.fromEnvironment(
 
 /// Where the app finds AsensoPro cloud. Set at build time with
 /// --dart-define=DEFAULT_API_URL=...; nobody types it in.
-const defaultApiUrl = String.fromEnvironment('DEFAULT_API_URL', defaultValue: kDebugMode ? 'http://127.0.0.1:8787' : 'https://asensopro.pages.dev');
+const defaultApiUrl = String.fromEnvironment('DEFAULT_API_URL', defaultValue: kDebugMode ? 'http://127.0.0.1:8787' : 'https://asensopro.online');
 
 /// A code this device is showing as a QR, waiting for someone on the website to approve it.
 class DevicePairing {

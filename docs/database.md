@@ -129,7 +129,7 @@ Permissions `people.manage` (owner, branch manager) and `payroll.manage` (owner)
 
 | Table or column | Purpose |
 |---|---|
-| `businesses.slug` | Unique link name in `app.asensopro.com/<slug>/login`. Older businesses got `shop-<8 characters>` |
+| `businesses.slug` | Unique link name in `asensopro.online/<slug>/login`. Older businesses got `shop-<8 characters>` |
 | `business_slug_history` | Old link names, so they keep working after a rename |
 | `businesses.brand_locked` | 1 when Precodes stops the owner changing the logo and colors |
 

@@ -1,6 +1,6 @@
-# asensopro.com marketing site
+# asensopro.online marketing site
 
-A static home page plus generated pages, no build step at deploy. Deploy it to Cloudflare Pages with `apps/site` as the output folder and attach the `asensopro.com` domain.
+A static home page plus generated pages, no build step at deploy. Deploy it to Cloudflare Pages with `apps/site` as the output folder and attach the `asensopro.online` domain.
 
 ## Pages for search and AI answers
 

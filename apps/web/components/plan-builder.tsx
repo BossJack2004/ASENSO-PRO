@@ -138,7 +138,7 @@ export function PlanBuilder({ onChanged }: { onChanged: () => void }) {
         <ErrorText>{error}</ErrorText>
       </div>
       {s.pending && <p className="rounded-2xl bg-page p-3 text-sm">Coming next: <b>{PLANS.find((p) => p.code === s.pending.plan)?.name}</b> from {String(s.pending.startsAt).slice(0, 10)}.</p>}
-      {plan !== "pro" && <p className="text-xs text-slate-500">Not in {PLANS.find((p) => p.code === plan)?.name}: {[...TOOL_MODULES.map((t) => t.id), ...MODULES.map((m) => m.id)].filter((id) => !PLANS.find((p) => p.code === plan)!.modules.includes(id) && !(addons.payroll && (id === "payroll" || id === "staff_hr"))).map((id) => NAMES[id]).slice(0, 8).join(", ")}{"…"} Need more than Pro? Ask for a <a className="underline" href="mailto:hello@asensopro.com?subject=Custom%20plan">Custom plan</a>.</p>}
+      {plan !== "pro" && <p className="text-xs text-slate-500">Not in {PLANS.find((p) => p.code === plan)?.name}: {[...TOOL_MODULES.map((t) => t.id), ...MODULES.map((m) => m.id)].filter((id) => !PLANS.find((p) => p.code === plan)!.modules.includes(id) && !(addons.payroll && (id === "payroll" || id === "staff_hr"))).map((id) => NAMES[id]).slice(0, 8).join(", ")}{"…"} Need more than Pro? Ask for a <a className="underline" href="mailto:hello@asensopro.online?subject=Custom%20plan">Custom plan</a>.</p>}
     </div>
   );
 }

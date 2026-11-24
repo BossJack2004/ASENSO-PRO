@@ -29,6 +29,6 @@ migrations_dir = "migrations"
 crons = ["*/5 * * * *", "0 1 * * *"]
 
 [vars]
-ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:8080,http://127.0.0.1:3000,http://127.0.0.1:8080,https://asensopro.pages.dev"
-WEB_URL = "https://asensopro.pages.dev"
-API_URL = "https://asensopro.pages.dev"
+ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:8080,http://127.0.0.1:3000,http://127.0.0.1:8080,https://asensopro.online,https://www.asensopro.online,https://asensopro.pages.dev"
+WEB_URL = "https://asensopro.online"
+API_URL = "https://asensopro.online"

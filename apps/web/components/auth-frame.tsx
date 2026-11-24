@@ -15,7 +15,6 @@ function useSiteUrl() {
   useEffect(() => {
     const h = window.location.hostname;
     if (h === "localhost" || h === "127.0.0.1") setSite({ href: `http://${h}:8080`, label: `${h}:8080` });
-    else if (h === "app.asensopro.com") setSite({ href: "https://asensopro.com", label: "asensopro.com" });
     else setSite({ href: "/?site=1", label: window.location.host });
   }, []);
   return site;

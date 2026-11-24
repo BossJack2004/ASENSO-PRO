@@ -9,7 +9,7 @@
 @import "tailwindcss";
 @source "../../../packages/core/src";
 
-/* AsensoPro palette, taken from the logo and shared with asensopro.com.
+/* AsensoPro palette, taken from the logo and shared with asensopro.online.
    The emerald scale is remapped to the brand navy and orange so every
    existing emerald class follows the brand. Success badges use green. */
 @theme {

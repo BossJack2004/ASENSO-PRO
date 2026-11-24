@@ -15,7 +15,7 @@ import { AuthFrame, BusinessAuthFrame } from "@/components/auth-frame";
 import { LoginForm, type PublicBusiness } from "@/components/login-form";
 import { Skeleton } from "@/components/ui";
 
-/** app.asensopro.com/<business>/login: the staff login page of one business. */
+/** asensopro.online/<business>/login: the staff login page of one business. */
 export default function BusinessLoginPage() {
   const { slug } = useParams<{ slug: string }>();
   const [biz, setBiz] = useState<PublicBusiness | null | undefined>(undefined);

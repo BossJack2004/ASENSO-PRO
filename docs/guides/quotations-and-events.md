@@ -8,7 +8,7 @@ Turn on **Quotations** in Settings, Features. It is on for new hardware and cons
 
 1. **Make it.** Customer, mobile, items from your product list (change quantity and price per line), a discount, valid-until date, terms and notes.
 2. **Send it.** Send link opens a message with the quotation link for SMS, Viber, Messenger or email. Print A4 or share the PDF; the printout has a signature line for the customer's conforme and a QR.
-3. **The customer accepts online.** The link `asensopro.com/t/<code>` shows the business, items, total, terms and an Accept button. They type their name and accept. The quote shows Accepted with their name and time. Expired quotes cannot be accepted.
+3. **The customer accepts online.** The link `asensopro.online/t/<code>` shows the business, items, total, terms and an Accept button. They type their name and accept. The quote shows Accepted with their name and time. Expired quotes cannot be accepted.
 4. **Then:**
    - **Sell now** opens the Sell screen with the quoted prices and the discount. The cashier does not need discount rights for the quoted discount, and only that exact amount. The quote becomes Done when the sale is saved (on the app, when it syncs).
    - **Make job order** (printing, repairs): the lines become a job order with a claim stub.

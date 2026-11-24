@@ -115,7 +115,7 @@ export function registerAccountRoutes(r: Router<Ctx>) {
       const token = randomToken(32);
       const now = nowIso();
       await stmt(ctx.db, "INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?,?,?,?)", await sha256Hex(token), user.id, new Date(Date.now() + RESET_MINUTES * 60_000).toISOString(), now).run();
-      const web = (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
+      const web = (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
       await sendLater(ctx, sendEmail(ctx, { to: email, toName: user.full_name, tenantId: user.tenant_id, template: "password_reset", data: { name: user.full_name, minutes: RESET_MINUTES, url: `${web}/reset?token=${token}` } }));
     }
     return json({ ok: true });

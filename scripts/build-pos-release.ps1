@@ -13,7 +13,7 @@
 param(
   [ValidateSet("windows", "apk", "appbundle", "macos", "linux", "ios")]
   [string]$Target = "windows",
-  [string]$ApiUrl = "https://asensopro.pages.dev",
+  [string]$ApiUrl = "https://asensopro.online",
   [string]$LicensePublicJwk = $env:LICENSE_PUBLIC_JWK
 )
 

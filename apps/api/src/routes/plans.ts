@@ -179,7 +179,7 @@ export function registerPlanRoutes(r: Router<Ctx>): void {
     const b = await first<{ name: string; owner_name: string; email: string }>(ctx.db, "SELECT name, owner_name, email FROM businesses WHERE tenant_id = ?", a.tenantId);
     const id = uuid();
     const now = nowIso();
-    const web = (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
+    const web = (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
     const planRow = `plan_${q.plan}${q.period === "yearly" ? "_yearly" : ""}`;
     const res = await outbound(ctx)(`${await hitpayBase(ctx)}/v1/payment-requests`, {
       method: "POST",

@@ -34,7 +34,7 @@ Scanning:
 - **Scan button**: on Job orders in the app, and Scan a code in the web menu. Phones, iPads and Macs can use the camera. Windows uses a scanner or typing.
 - A code from another business is not found.
 
-The public status page `asensopro.com/t/<code>` shows the business name, branch, job number, status, ready-by time and balance. It does not show the customer's name or number.
+The public status page `asensopro.online/t/<code>` shows the business name, branch, job number, status, ready-by time and balance. It does not show the customer's name or number.
 
 ## API
 

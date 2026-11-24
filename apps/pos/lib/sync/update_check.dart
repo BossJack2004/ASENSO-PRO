@@ -47,7 +47,7 @@ UpdateInfo? newerRelease(Map<String, dynamic> manifest, String platform, String 
 
 String? get _platformKey => Platform.isAndroid ? 'android' : Platform.isWindows ? 'windows' : null;
 
-const _defaultOrigin = String.fromEnvironment('DEFAULT_API_URL', defaultValue: 'https://asensopro.pages.dev');
+const _defaultOrigin = String.fromEnvironment('DEFAULT_API_URL', defaultValue: 'https://asensopro.online');
 
 Future<UpdateInfo?> checkForUpdate(LocalStore store, {http.Client? client}) async {
   final platform = _platformKey;

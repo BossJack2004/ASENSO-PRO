@@ -83,7 +83,7 @@ export function registerBillingRoutes(r: Router<Ctx>) {
     const b = await first<{ name: string; owner_name: string; email: string }>(ctx.db, "SELECT name, owner_name, email FROM businesses WHERE tenant_id = ?", a.tenantId);
     const id = uuid();
     const now = nowIso();
-    const web = (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
+    const web = (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
     const form = new URLSearchParams({
       amount: (plan.price / 100).toFixed(2),
       currency: "PHP",

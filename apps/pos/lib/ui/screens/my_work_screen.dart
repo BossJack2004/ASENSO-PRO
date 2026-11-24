@@ -127,7 +127,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
   Widget build(BuildContext context) {
     final staff = context.watch<AppState>().staff;
     if (staff?.serverId == null) {
-      return const EmptyState(icon: Icons.badge_outlined, title: 'Not linked to the cloud yet', body: 'Your account was made on this tablet only. Ask the owner to add you under Staff on app.asensopro.com, then sync.');
+      return const EmptyState(icon: Icons.badge_outlined, title: 'Not linked to the cloud yet', body: 'Your account was made on this tablet only. Ask the owner to add you under Staff on app.asensopro.online, then sync.');
     }
     return ListView(padding: const EdgeInsets.fromLTRB(0, 0, 0, 96), children: [
       ScreenHeader('My work', subtitle: 'Hi ${staff!.fullName.split(' ').first}. Your time, schedule, leave and pay.', actions: [

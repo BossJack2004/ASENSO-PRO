@@ -7,7 +7,7 @@
  */
 
 /**
- * The business name in a staff login link: app.asensopro.com/<slug>/login.
+ * The business name in a staff login link: asensopro.online/<slug>/login.
  * Lowercase letters, numbers and single hyphens, 3 to 40 characters.
  */
 

@@ -150,7 +150,7 @@ export async function sendEmail<T extends TemplateName>(
       await log("skipped", undefined, "Brevo is not set up");
       return "skipped";
     }
-    const web = (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
+    const web = (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
     const m = render(o.template, o.data, web);
     const res = await outbound(ctx)("https://api.brevo.com/v3/smtp/email", {
       method: "POST",

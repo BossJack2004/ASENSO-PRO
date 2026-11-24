@@ -6,7 +6,7 @@
  * Proprietary & Confidential — See LICENSE in repository root.
  */
 
-// Builds the search and AI-answer files for asensopro.com:
+// Builds the search and AI-answer files for asensopro.online:
 //   for/<slug>/index.html           English page per kind of business
 //   fil/para-sa/<slug>/index.html   Filipino page per kind of business
 //   for/index.html, fil/index.html  hub pages
@@ -22,8 +22,8 @@ import { PLANS, PLAN_BY_CODE } from "../packages/core/src/plans.ts";
 import { INDUSTRIES } from "../packages/core/src/industries.ts";
 import { BIZ_PAGES, type BizPage, type PageCopy } from "./site-pages-data.ts";
 
-const ORIGIN = "https://asensopro.com";
-const APP = "https://app.asensopro.com";
+const ORIGIN = "https://asensopro.online";
+const APP = "https://asensopro.online";
 const UPDATED = new Date().toISOString().slice(0, 10);
 const site = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "site");
 
@@ -40,7 +40,7 @@ const ORG = {
   name: "Precodes IT Solutions",
   url: ORIGIN,
   logo: `${ORIGIN}/assets/logo.png`,
-  email: "hello@asensopro.com",
+  email: "hello@asensopro.online",
   areaServed: "PH",
 };
 
@@ -114,7 +114,7 @@ function footer(lang: "en" | "fil"): string {
   const links = BIZ_PAGES.map((p) => `<a href="${lang === "en" ? `/for/${p.slug}/` : `/fil/para-sa/${p.slug}/`}">${esc(p.label[lang])}</a>`).join("");
   return `<footer><div class="wrap">
   <nav class="foot-links" aria-label="${lang === "en" ? "Businesses" : "Mga negosyo"}">${links}</nav>
-  <p>AsensoPro by Precodes IT Solutions · Philippines · <a href="mailto:hello@asensopro.com">hello@asensopro.com</a> · ${lang === "en" ? "Updated" : "Na-update"} ${UPDATED}</p>
+  <p>AsensoPro by Precodes IT Solutions · Philippines · <a href="mailto:hello@asensopro.online">hello@asensopro.online</a> · ${lang === "en" ? "Updated" : "Na-update"} ${UPDATED}</p>
 </div></footer>`;
 }
 
@@ -240,7 +240,7 @@ ${body}
 export function robotsTxt(): string {
   const allow = ["/$", "/for/", "/fil/", "/assets/", "/register", "/downloads", "/llms.txt", "/sitemap.xml", "/releases/manifest.json"];
   const block = (agent: string) => `User-agent: ${agent}\n${allow.map((a) => `Allow: ${a}`).join("\n")}\nDisallow: /\n`;
-  return `# asensopro.com — public pages are open to search and AI answer engines.\n# The signed-in app, receipts, passes and menu links are private.\n\n${["*", "GPTBot", "OAI-SearchBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended"].map(block).join("\n")}\nSitemap: ${ORIGIN}/sitemap.xml\n`;
+  return `# asensopro.online — public pages are open to search and AI answer engines.\n# The signed-in app, receipts, passes and menu links are private.\n\n${["*", "GPTBot", "OAI-SearchBot", "ClaudeBot", "Claude-SearchBot", "PerplexityBot", "Google-Extended"].map(block).join("\n")}\nSitemap: ${ORIGIN}/sitemap.xml\n`;
 }
 
 function llmsTxt(): string {
@@ -251,7 +251,7 @@ function llmsTxt(): string {
 > AsensoPro is a point of sale (POS) and business management platform for Philippine businesses, built by Precodes IT Solutions. It runs offline on Android phones and tablets, Windows PCs and in the browser, keeps prices in Philippine pesos, prints BIR-layout receipts, computes 12% VAT and Senior Citizen / PWD discounts, and syncs to the cloud when online. Every feature is free for 14 days with no credit card.
 
 Key facts:
-- Made by: Precodes IT Solutions, Philippines. Contact: hello@asensopro.com
+- Made by: Precodes IT Solutions, Philippines. Contact: hello@asensopro.online
 - Website: ${ORIGIN} · App: ${APP} · Sign up: ${ORIGIN}/register · Downloads: ${ORIGIN}/downloads
 - Platforms: Android 8+ (phone and tablet), Windows 10/11 64-bit, any modern browser (web POS). Works offline; sales upload in order when back online without double counting.
 - Payments: cash, GCash, Maya, cards, bank transfer, split payments, palista (store credit / utang).

@@ -59,7 +59,7 @@ export function registerMenu(r: Router<Ctx>): void {
     await requireModule(ctx, a.tenantId, "digital_menu");
     const branchId = new URL(req.url).searchParams.get("branchId");
     const rows = await all(ctx.db, "SELECT q.*, t.label AS table_label FROM menu_qr_codes q LEFT JOIN tables t ON t.id = q.table_id WHERE q.tenant_id = ? AND (? IS NULL OR q.branch_id = ?) ORDER BY q.table_id IS NOT NULL, q.label", a.tenantId, branchId, branchId);
-    const base = (ctx.env.WEB_URL ?? "https://asensopro.com").replace(/\/+$/, "");
+    const base = (ctx.env.WEB_URL ?? "https://asensopro.online").replace(/\/+$/, "");
     return json(rows.map((q: any) => ({ ...q, url: `${base}/${q.kiosk ? "k" : "m"}/${q.token}` })));
   });
 

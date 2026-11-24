@@ -62,7 +62,7 @@ function readyMessage(business: string, j: Record<string, any>, trackUrl: string
 }
 
 export function registerCodesAndJobs(r: Router<Ctx>): void {
-  const base = (ctx: Ctx) => (ctx.env.WEB_URL ?? "https://asensopro.com").replace(/\/+$/, "");
+  const base = (ctx: Ctx) => (ctx.env.WEB_URL ?? "https://asensopro.online").replace(/\/+$/, "");
   const trackUrl = (ctx: Ctx, code: string) => `${base(ctx)}/t/${code}`;
 
   // What was scanned -----------------------------------------------------------

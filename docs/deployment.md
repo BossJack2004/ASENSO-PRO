@@ -53,7 +53,7 @@ curl https://<worker-host>/api/v1/health
 npx wrangler secret put ALLOW_PROVIDER_BOOTSTRAP     # value: 1
 curl -X POST https://<worker-host>/api/v1/auth/provider-bootstrap \
   -H 'content-type: application/json' \
-  -d '{"email":"admin@asensopro.com","fullName":"…","password":"at least 12 characters"}'
+  -d '{"email":"admin@asensopro.online","fullName":"…","password":"at least 12 characters"}'
 npx wrangler secret delete ALLOW_PROVIDER_BOOTSTRAP
 ```
 
@@ -61,17 +61,19 @@ Sign in, enable 2FA (`/auth/2fa/setup`, then `/auth/2fa/enable`), and sign in ag
 
 ## 6. Custom domain
 
-Add a route such as `api.asensopro.com/*` in the Cloudflare dashboard or `wrangler.toml`. Platform webhooks will point to `https://api.asensopro.com/api/v1/integrations/webhooks/<platform>/<environment>`.
+`asensopro.online` is a Cloudflare zone (nameservers moved from Hostinger). One domain serves everything through the Pages project `asensopro` and its `_worker.js`:
 
-### Domains
-
-| Host | Points to |
+| Path on asensopro.online | Served by |
 |---|---|
-| asensopro.com | Marketing site |
-| app.asensopro.com | Next.js dashboards (apps/web). Set `API_URL=https://api.asensopro.com` |
-| api.asensopro.com | Cloudflare Worker (apps/api) |
+| `/`, `/for/*`, `/fil/*`, `/assets/*`, `/releases/*`, `sitemap.xml`, `robots.txt`, `llms.txt` | Static website (apps/site) |
+| `/api/v1/*` | API Worker `asensopro-api` (service binding) |
+| everything else (`/login`, `/register`, `/<business>/login`, `/m/`, `/k/`, `/t/`, the dashboards) | Web app Worker `asensopro-app` (service binding) |
 
-Register asensopro.com with Cloudflare Registrar or add it as a zone so the Worker route and the web app share one account.
+Set up once in the Cloudflare dashboard: Workers & Pages → `asensopro` → Custom domains → add `asensopro.online` and `www.asensopro.online`. Cloudflare creates the DNS records and certificates when the zone is active.
+
+`WEB_URL` and `API_URL` in `apps/api/wrangler.toml` are `https://asensopro.online`, so emails, QR codes, claim stubs, menu links and staff login links use it. `asensopro.pages.dev` keeps working: devices installed before 0.4.1 saved that address and keep syncing through it.
+
+If Google sign-in or Brevo email are turned on later, add `https://asensopro.online/api/auth/google/callback` to the Google OAuth client, and verify `asensopro.online` as a Brevo sender domain.
 
 ## Cron
 
@@ -126,4 +128,4 @@ The website deploy needs the installer files, which are not in git. `scripts/fet
 
 Secrets for `asensopro-api`, set with `wrangler secret put`: `JWT_SECRET`, `LICENSE_PRIVATE_JWK`, `LICENSE_PUBLIC_JWK`, `CREDENTIALS_KEY`, `MOCK_WEBHOOK_SECRET`, `GRABFOOD_WEBHOOK_SECRET`, `FOODPANDA_WEBHOOK_SECRET`. Google, Brevo and HitPay keys go in the provider console.
 
-When `asensopro.com` is connected, update `WEB_URL`, `API_URL` and `ALLOWED_ORIGINS` in `apps/api/wrangler.toml`, and the `app.web_url` platform setting so emails link to the right address.
+The live address is `https://asensopro.online` (`WEB_URL`, `API_URL`, `ALLOWED_ORIGINS` in `apps/api/wrangler.toml`). A `app.web_url` platform setting, if saved in the provider console, overrides it.

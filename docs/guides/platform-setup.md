@@ -24,9 +24,9 @@ How it behaves:
 
 ## Brevo email
 
-1. In Brevo, open Senders, Domains and dedicated IPs, add `asensopro.com`, and add the DKIM, DMARC and Brevo code records it lists to Cloudflare DNS.
+1. In Brevo, open Senders, Domains and dedicated IPs, add `asensopro.online`, and add the DKIM, DMARC and Brevo code records it lists to Cloudflare DNS.
 2. Open SMTP and API, then API keys, and create a key.
-3. Paste the key, a sender email on the verified domain (for example `hello@asensopro.com`) and a sender name.
+3. Paste the key, a sender email on the verified domain (for example `hello@asensopro.online`) and a sender name.
 4. Press **Send test email to me**. The result appears in **Recent emails** at the bottom of the page.
 
 Emails AsensoPro sends:

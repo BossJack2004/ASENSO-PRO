@@ -16,4 +16,4 @@ binding = "API"
 service = "asensopro-api"
 
 [vars]
-API_URL = "https://asensopro.pages.dev"
+API_URL = "https://asensopro.online"

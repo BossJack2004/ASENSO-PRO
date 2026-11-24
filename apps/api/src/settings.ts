@@ -16,12 +16,12 @@ import type { Ctx } from "./context.js";
  * whether they are set and their last four characters.
  */
 export const SETTINGS = {
-  "app.web_url": { label: "Web app URL", secret: false, env: "WEB_URL", example: "https://app.asensopro.com" },
-  "app.api_url": { label: "API URL", secret: false, env: "API_URL", example: "https://api.asensopro.com" },
+  "app.web_url": { label: "Web app URL", secret: false, env: "WEB_URL", example: "https://asensopro.online" },
+  "app.api_url": { label: "API URL", secret: false, env: "API_URL", example: "https://asensopro.online" },
   "google.client_id": { label: "Google OAuth client ID", secret: false, env: "GOOGLE_CLIENT_ID", example: "1234.apps.googleusercontent.com" },
   "google.client_secret": { label: "Google OAuth client secret", secret: true, env: "GOOGLE_CLIENT_SECRET", example: "GOCSPX-…" },
   "brevo.api_key": { label: "Brevo API key", secret: true, env: "BREVO_API_KEY", example: "xkeysib-…" },
-  "brevo.sender_email": { label: "Sender email", secret: false, env: undefined, example: "hello@asensopro.com" },
+  "brevo.sender_email": { label: "Sender email", secret: false, env: undefined, example: "hello@asensopro.online" },
   "brevo.sender_name": { label: "Sender name", secret: false, env: undefined, example: "AsensoPro" },
   "hitpay.api_key": { label: "HitPay API key", secret: true, env: "HITPAY_API_KEY", example: "" },
   "hitpay.salt": { label: "HitPay salt", secret: true, env: "HITPAY_SALT", example: "" },

@@ -8,7 +8,7 @@ Every business on AsensoPro gets the staff system, whatever its industry. It cov
 
 | Person | Where | What they can do |
 |---|---|---|
-| Every staff member, cashiers included | **My work** on app.asensopro.com, and the **My work** tab on the tablet and desktop app | Time in and out, see their schedule for the next 7 days, see their DTR, leave balances and requests, file or cancel leave, ask for a cash advance, open released payslips |
+| Every staff member, cashiers included | **My work** on asensopro.online, and the **My work** tab on the tablet and desktop app | Time in and out, see their schedule for the next 7 days, see their DTR, leave balances and requests, file or cancel leave, ask for a cash advance, open released payslips |
 | Managers with **Manage staff** (`people.manage`) | **People** in the dashboard, for their own branches | Make schedules and assign people to a branch and a station, fix time records, approve overtime, approve or decline leave, add holidays |
 | Owners, and anyone given **Run payroll** (`payroll.manage`) | **People, Payroll** | Set salary rates and government numbers, run payroll, check the draft, release payslips, approve cash advances, see 13th month and monthly remittances |
 

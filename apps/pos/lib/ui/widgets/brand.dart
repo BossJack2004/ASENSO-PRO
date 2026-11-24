@@ -23,7 +23,7 @@ const softOrange = Color(0xFFFFE6D6);
 /// Money and counts line up in columns.
 TextStyle numStyle(double size, {FontWeight weight = FontWeight.w600, Color color = brandNavy}) => TextStyle(fontSize: size, fontWeight: weight, color: color, fontFeatures: tabular, letterSpacing: -0.2);
 
-/// Dashed rule, the same as the receipt on asensopro.com.
+/// Dashed rule, the same as the receipt on asensopro.online.
 class DashedRule extends StatelessWidget {
   const DashedRule({super.key, this.color = brandLine, this.padding = const EdgeInsets.symmetric(vertical: 10)});
   final Color color;

@@ -8,10 +8,10 @@
 
 import type { MetadataRoute } from "next";
 
-/** app.asensopro.com is the signed-in app. Search engines may see sign-up and downloads only. */
+/** The signed-in app (asensopro.online/login and the pages after it). Search engines may see sign-up and downloads only. */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{ userAgent: "*", allow: ["/register", "/downloads"], disallow: "/" }],
-    sitemap: "https://asensopro.com/sitemap.xml",
+    sitemap: "https://asensopro.online/sitemap.xml",
   };
 }

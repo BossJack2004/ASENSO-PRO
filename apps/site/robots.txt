@@ -1,4 +1,4 @@
-# asensopro.com — public pages are open to search and AI answer engines.
+# asensopro.online — public pages are open to search and AI answer engines.
 # The signed-in app, receipts, passes and menu links are private.
 
 User-agent: *
@@ -85,4 +85,4 @@ Allow: /sitemap.xml
 Allow: /releases/manifest.json
 Disallow: /
 
-Sitemap: https://asensopro.com/sitemap.xml
+Sitemap: https://asensopro.online/sitemap.xml

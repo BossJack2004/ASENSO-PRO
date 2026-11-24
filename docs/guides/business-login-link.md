@@ -1,6 +1,6 @@
 # Business login link and white label
 
-Every business gets its own staff login page at `app.asensopro.com/<link-name>/login`, with its own logo, name and colors and a small "Powered by AsensoPro, by Precodes IT Solutions" line.
+Every business gets its own staff login page at `asensopro.online/<link-name>/login`, with its own logo, name and colors and a small "Powered by AsensoPro, by Precodes IT Solutions" line.
 
 ![Business login on a phone](../brand/business-login-phone.png)
 

@@ -9,7 +9,7 @@
 /**
  * Each business's own staff login link and look.
  *
- * app.asensopro.com/<slug>/login shows the business's name, logo and colors
+ * asensopro.online/<slug>/login shows the business's name, logo and colors
  * with a small "Powered by AsensoPro". Staff sign in only there. The owner may
  * use the main login too, and Precodes staff use only the main login. The
  * check runs on the server, so it holds for every client.
@@ -21,7 +21,7 @@ import { auditStmt, changeFeedStmt, requireTenant, type Ctx } from "../context.j
 import { setting } from "../settings.js";
 
 export async function webUrl(ctx: Ctx): Promise<string> {
-  return (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
+  return (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
 }
 
 /** Full staff login link of a business, for emails and the Settings page. */

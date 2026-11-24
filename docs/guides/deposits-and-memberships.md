@@ -21,7 +21,7 @@ Turn on **Memberships** in Settings, Features. It is on for new gym businesses.
 
 1. **Plans** on the dashboard: name, price, days valid, and optional number of visits (for a 10-session card). Each plan creates its own service product, so it sells and prints like any item.
 2. **New member.** Enter the name, mobile and plan, then Continue to payment. The Sell screen opens with the pass. The pass starts when the sale is recorded, so every payment has an official receipt. On the app this also works offline; the pass starts when the sale syncs.
-3. **Pass.** Print it, share it as a PDF, or send the member the link `asensopro.com/t/<code>`. The link shows the member's first name, plan, status, valid-until date and the QR, so they can show it from their phone.
+3. **Pass.** Print it, share it as a PDF, or send the member the link `asensopro.online/t/<code>`. The link shows the member's first name, plan, status, valid-until date and the QR, so they can show it from their phone.
 4. **Check-in.** Scan the pass at the front desk (Members, Scan pass to check in on the app; the front desk box on the web). The screen shows whether the pass is active, its days or visits left, and checks the member in. A second check-in on the same day asks first. A visit-limited plan counts down.
 5. **Renew** or switch plan from the member's page; the Sell screen opens with the plan. Renewing early adds the new days after the current end date.
 6. **Reminders.** "Ending in 3 days" lists who to remind; Send reminder opens a ready message for SMS or Viber.

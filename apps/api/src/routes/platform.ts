@@ -37,8 +37,8 @@ export function registerPlatformRoutes(r: Router<Ctx>) {
         };
       }),
     );
-    const web = (await setting(ctx, "app.web_url")) ?? "https://app.asensopro.com";
-    const api = (await setting(ctx, "app.api_url")) ?? "https://api.asensopro.com";
+    const web = (await setting(ctx, "app.web_url")) ?? "https://asensopro.online";
+    const api = (await setting(ctx, "app.api_url")) ?? "https://asensopro.online";
     return json({
       items,
       status: {

@@ -46,7 +46,7 @@ Drag the tabs into the order the counter staff should see, or use the arrows. **
 - **Main color** and **Accent** recolor the dashboard (sidebar, buttons, headings, charts) and the tablet (buttons, side rail, focus, tabs). Status colors such as green Paid and red Expired stay the same so they keep their meaning.
 - **Upload logo** takes a PNG, JPEG or WebP under 200 KB. It shows in the sidebar, the phone top bar, the tablet rail and the PIN screen.
 - "Powered by AsensoPro" stays on every white-labelled screen. **Use AsensoPro look** clears all four settings.
-- The login page at app.asensopro.com stays AsensoPro-branded, because every business signs in there.
+- The login page at asensopro.online stays AsensoPro-branded, because every business signs in there.
 
 ![A white-labelled dashboard](../brand/white-label-preview.png)
 
