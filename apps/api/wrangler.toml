@@ -32,3 +32,7 @@ crons = ["*/5 * * * *", "0 1 * * *"]
 ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:8080,http://127.0.0.1:3000,http://127.0.0.1:8080,https://asensopro.online,https://www.asensopro.online,https://asensopro.pages.dev"
 WEB_URL = "https://asensopro.online"
 API_URL = "https://asensopro.online"
+# Emails come from this address once a Brevo API key is saved in the provider console.
+# The domain must be verified in Brevo (Senders, Domains): add its DNS records in Cloudflare.
+BREVO_SENDER_EMAIL = "hello@asensopro.online"
+BREVO_SENDER_NAME = "AsensoPro"

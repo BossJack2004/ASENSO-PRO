@@ -58,9 +58,10 @@ const GROUPS: { id: keyof Data["status"] | "app"; title: string; about: string; 
     keys: ["brevo.api_key", "brevo.sender_email", "brevo.sender_name"],
     steps: () => (
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Brevo, Senders and domains: add and verify asensopro.online (DKIM and DMARC records in Cloudflare DNS).</li>
-        <li>Brevo, SMTP and API, API keys: create a key and paste it here.</li>
-        <li>Use a sender address on the verified domain, then send a test email.</li>
+        <li>In Brevo, open SMTP &amp; API, then API keys. Create a key and paste it in Brevo API key below. Save.</li>
+        <li>Sender email and name are already set to hello@asensopro.online and AsensoPro. Change them only if you want another address.</li>
+        <li>In Brevo, open Senders, Domains, and add asensopro.online. Copy the DNS records it shows into Cloudflare DNS, then press Verify in Brevo.</li>
+        <li>Press Send test email to me. If it says why it failed, follow that.</li>
       </ol>
     ),
   },
@@ -115,7 +116,7 @@ export default function ProviderSettings() {
     setBusy("test");
     try {
       const r = await api("/provider/settings/test-email", { body: {} });
-      toast(r.status === "sent" ? `Test email sent to ${r.to}` : `Not sent: ${r.error ?? r.status}`, r.status !== "sent");
+      toast(r.status === "sent" ? `Test email sent to ${r.to}. Check the inbox and the spam folder.` : `Not sent. ${r.hint ?? r.error ?? r.status}`, r.status !== "sent");
       emails.reload();
     } finally {
       setBusy(null);

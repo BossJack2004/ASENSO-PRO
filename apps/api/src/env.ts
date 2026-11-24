@@ -40,6 +40,9 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   BREVO_API_KEY?: string;
+  /** Default sender for Brevo emails; the provider console can override both. */
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
   HITPAY_API_KEY?: string;
   HITPAY_SALT?: string;
   /** Public URLs used in emails and payment redirects. */

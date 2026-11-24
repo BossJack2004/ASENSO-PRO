@@ -82,13 +82,24 @@ export function registerPlatformRoutes(r: Router<Ctx>) {
     const to = typeof b.to === "string" && b.to ? v.email(b, "to") : me!.email;
     const status = await sendEmail(ctx, { to, toName: me!.full_name, template: "test", data: {} });
     const last = await first<{ error: string | null }>(ctx.db, "SELECT error FROM email_log WHERE to_email = ? AND template = 'test' ORDER BY created_at DESC LIMIT 1", to);
-    return json({ status, to, error: last?.error ?? null });
+    return json({ status, to, error: last?.error ?? null, hint: status === "sent" ? null : emailHint(last?.error ?? "") });
   });
 
   r.get("/api/v1/provider/emails", async (_req, ctx) => {
     requireProvider(ctx, "provider.settings.manage");
     return json(await all(ctx.db, "SELECT e.id, e.to_email, e.template, e.status, e.error, e.created_at, b.name AS business_name FROM email_log e LEFT JOIN businesses b ON b.tenant_id = e.tenant_id ORDER BY e.created_at DESC LIMIT 100"));
   });
+}
+
+/** What to do about a failed test email, from Brevo's answer. */
+export function emailHint(error: string): string {
+  const e = error.toLowerCase();
+  if (e.includes("not set up")) return "Paste the Brevo API key in Email (Brevo) above and save.";
+  if (e.startsWith("401") || e.includes("key not found") || e.includes("unauthorized")) return "Brevo did not accept the API key. Make a new one in Brevo (SMTP & API, API keys) and paste it again.";
+  if (e.includes("sender") || e.includes("not valid") || e.includes("domain")) return "The sender address is not verified. In Brevo, open Senders, Domains, add the domain and add its DNS records in Cloudflare.";
+  if (e.includes("ip") && e.includes("authorised")) return "Brevo blocks unknown IP addresses on this key. In Brevo, Security, Authorised IPs, turn the IP restriction off.";
+  if (e.startsWith("402") || e.includes("credit")) return "The Brevo account has no email credits left for today.";
+  return "Check the Brevo dashboard (Transactional, Logs) for the reason.";
 }
 
 /**

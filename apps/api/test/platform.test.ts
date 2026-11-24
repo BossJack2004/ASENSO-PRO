@@ -346,3 +346,12 @@ test("plans: change any time, add-ons, prorated upgrade, scheduled downgrade, fe
   assert.equal((await call("GET", "/api/v1/expenses", undefined, O)).data.error.code, "feature_off");
   assert.equal((await call("PUT", "/api/v1/business/features", { on: [...on, "delivery_platforms"] }, O)).status, 403);
 });
+
+test("Brevo: only the API key is needed; placeholder addresses are never mailed; failures say what to do", async () => {
+  const { emailHint } = await import("../src/routes/platform.ts");
+  assert.match(emailHint("401 Key not found"), /did not accept the API key/);
+  assert.match(emailHint("400 Sender is not valid"), /not verified/);
+  assert.match(emailHint("Brevo is not set up"), /Paste the Brevo API key/);
+  const pinOnly = await import("../src/email.ts").then((m) => m.sendEmail({ env, db: d1, ip: "t" } as never, { to: "abc@pin-only.asensopro.invalid", template: "test", data: {} }));
+  assert.equal(pinOnly, "skipped");
+});

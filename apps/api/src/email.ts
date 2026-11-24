@@ -146,6 +146,11 @@ export async function sendEmail<T extends TemplateName>(
   const key = await setting(ctx, "brevo.api_key");
   const sender = await setting(ctx, "brevo.sender_email");
   try {
+    // Staff with a PIN only have a placeholder address that cannot receive mail.
+    if (/\.invalid$/i.test(o.to)) {
+      await log("skipped", undefined, "no real email address");
+      return "skipped";
+    }
     if (!key || !sender) {
       await log("skipped", undefined, "Brevo is not set up");
       return "skipped";
@@ -155,7 +160,7 @@ export async function sendEmail<T extends TemplateName>(
     const res = await outbound(ctx)("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { email: sender, name: (await setting(ctx, "brevo.sender_name")) ?? "AsensoPro" }, to: [{ email: o.to, name: o.toName ?? o.to }], subject: m.subject, htmlContent: m.html, textContent: m.text, tags: [o.template] }),
+      body: JSON.stringify({ sender: { email: sender, name: (await setting(ctx, "brevo.sender_name")) ?? "AsensoPro" }, replyTo: { email: (await setting(ctx, "notify.email")) ?? sender }, to: [{ email: o.to, name: o.toName ?? o.to }], subject: m.subject, htmlContent: m.html, textContent: m.text, tags: [o.template] }),
     });
     const body = (await res.json().catch(() => ({}))) as { messageId?: string; message?: string };
     if (!res.ok) {
