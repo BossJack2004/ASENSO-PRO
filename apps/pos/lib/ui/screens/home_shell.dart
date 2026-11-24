@@ -28,6 +28,7 @@ import 'history_screen.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/connect_panel.dart';
+import '../widgets/help.dart';
 import 'inventory_screen.dart';
 import 'kitchen_screen.dart';
 import 'tables_screen.dart';
@@ -89,6 +90,9 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     // Only owners and managers decide when to install; cashiers are not interrupted.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // A short guide the first time each person signs in on this device.
+      await showTourOnce(context);
+      if (!mounted) return;
       final app = context.read<AppState>();
       if (!app.can('settings.manage')) return;
       final u = await checkForUpdate(app.store);
@@ -190,7 +194,8 @@ class _HomeShellState extends State<HomeShell> {
         title: Text(biz.displayName),
         actions: [
           _SyncChip(sync: sync),
-          const SizedBox(width: 8),
+          IconButton(tooltip: app.language == 'fil' ? 'Tulong' : 'Help', icon: const Icon(Icons.help_outline_rounded), onPressed: () => showHelp(context)),
+          const SizedBox(width: 4),
           Tooltip(
             message: app.staff!.fullName,
             child: CircleAvatar(radius: 17, backgroundColor: brandOrange, child: Text(app.staff!.fullName.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join(), style: const TextStyle(color: brandNavy, fontWeight: FontWeight.w800, fontSize: 13))),

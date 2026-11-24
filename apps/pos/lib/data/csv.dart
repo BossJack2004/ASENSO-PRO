@@ -46,6 +46,14 @@ List<List<String>> parseCsv(String text) {
   return rows;
 }
 
+/// A ready-to-fill spreadsheet: the column names the importer reads, and two
+/// example rows to copy. Opens in Excel or Google Sheets; save it as CSV.
+String productCsvTemplate({String unit = 'pc'}) => [
+      'Name,Category,Unit,Price,Cost,Stock,Low stock,Barcode,SKU',
+      'Sample item (replace me),General,$unit,50.00,35.00,20,5,,ITEM-001',
+      'Another item,General,$unit,120.00,90.00,10,2,4800016644801,ITEM-002',
+    ].join('\r\n');
+
 const _aliases = <String, List<String>>{
   'name': ['name', 'product', 'product name', 'item', 'item name', 'description', 'pangalan'],
   'sku': ['sku', 'code', 'item code', 'product code'],

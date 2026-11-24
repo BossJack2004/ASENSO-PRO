@@ -27,6 +27,7 @@ import '../../core/codes.dart';
 import 'jobs_screen.dart' show openAsensoCode;
 import 'menu_orders_screen.dart' show openMenuOrderNumber;
 import 'payment_screen.dart';
+import 'products_screen.dart' show ProductForm;
 
 /// The order types this business offers (see [Business.orderTypes]).
 Map<String, String> orderTypes(Business b) => b.orderTypes;
@@ -90,7 +91,25 @@ class _PosScreenState extends State<PosScreen> {
       app.add(hit);
       search.clear();
       _load();
+      return;
     }
+    // A scanner reading something we do not sell yet: offer to add it, barcode filled in.
+    final barcode = v.trim();
+    if (!RegExp(r'^[0-9A-Za-z-]{6,32}$').hasMatch(barcode) || barcode.contains(' ')) return;
+    if (!mounted) return;
+    if (!app.can('products.manage')) {
+      toast(context, 'Barcode $barcode is not in the products list. Ask the owner or manager to add it.', error: true);
+      return;
+    }
+    final add = await confirm(context, 'New barcode', '$barcode is not in your products yet. Add it now? You only type the name and price.', action: 'Add product');
+    if (!add || !mounted) return;
+    search.clear();
+    final cats = await app.store.categories();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductForm(categories: cats, initialBarcode: barcode)));
+    _load();
+    final made = await app.store.productByBarcode(barcode);
+    if (made != null) app.add(made);
   }
 
   @override

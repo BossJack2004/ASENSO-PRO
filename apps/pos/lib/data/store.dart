@@ -309,6 +309,8 @@ class LocalStore {
     return Staff(id: id, fullName: name, pinHash: hash, role: role);
   }
 
+  Future<void> setStaffPin(String id, String pin) async => db.update('staff', {'pin_hash': await hashPin(pin)}, where: 'id = ?', whereArgs: [id]);
+
   Future<void> deactivateStaff(String id) => db.update('staff', {'active': 0}, where: 'id = ?', whereArgs: [id]);
 
   /// Replace cloud-managed staff with the list from /sync/pull, keeping local-only staff.

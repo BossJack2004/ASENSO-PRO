@@ -44,7 +44,7 @@ class ApiClient {
 
   Future<dynamic> call(String method, String path, {Object? body, bool auth = true, bool retried = false}) async {
     final base = await baseUrl;
-    if (base == null) throw const ApiException(0, 'not_connected', 'cloud is not set up on this device');
+    if (base == null) throw const ApiException(0, 'not_connected', 'This device is not connected to AsensoPro yet. The owner can connect it in Settings.');
     final headers = {'content-type': 'application/json'};
     if (auth) {
       final token = await store.getSetting('access_token');
@@ -56,7 +56,7 @@ class ApiClient {
       if (body != null) req.body = jsonEncode(body);
       res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 30)));
     } catch (e) {
-      throw ApiException(0, 'network', 'cannot reach the server: $e');
+      throw const ApiException(0, 'network', 'No internet right now. Sales are saved on this device and upload when the internet is back.');
     }
     if (res.statusCode == 401 && auth && !retried && await _refresh()) {
       return call(method, path, body: body, auth: auth, retried: true);

@@ -209,7 +209,7 @@ export default function ProductsPage() {
   const downloadTemplate = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: "text/csv" }));
-    a.download = "precodes-products-template.csv";
+    a.download = "AsensoPro-products-template.csv";
     a.click();
   };
 

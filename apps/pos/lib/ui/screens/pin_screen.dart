@@ -15,6 +15,7 @@ import '../../data/models.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/help.dart';
 
 /// Staff sign in with their PIN. Works offline: PIN hashes are stored on the device.
 ///
@@ -89,6 +90,8 @@ class _PinScreenState extends State<PinScreen> {
               AnimatedSize(duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic, child: header),
               const SizedBox(height: 24),
               PinPad(onSubmit: app.signIn),
+              const SizedBox(height: 4),
+              TextButton(onPressed: () => forgotPin(context), child: Text(fil ? 'Nakalimutan ang PIN?' : 'Forgot your PIN?')),
             ]);
           },
         ),

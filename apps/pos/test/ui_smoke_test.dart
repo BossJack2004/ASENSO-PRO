@@ -48,6 +48,7 @@ void main() {
       sync = SyncService(store, ApiClient(store, client: client));
       app = AppState(store, sync);
       await app.load();
+      await store.setSetting('tour_off', '1');
     });
     addTearDown(() async {
       await tester.runAsync(() async {

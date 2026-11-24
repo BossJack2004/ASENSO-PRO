@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:precodes_pos/app_state.dart';
 import 'package:precodes_pos/core/industries.dart';
 import 'package:precodes_pos/core/rules.dart';
+import 'package:precodes_pos/data/csv.dart';
 import 'package:precodes_pos/data/models.dart';
 import 'package:precodes_pos/data/store.dart';
 import 'package:precodes_pos/receipts/receipt_pdf.dart';
@@ -138,6 +139,27 @@ void main() {
     final left = await store.onHand();
     expect(left[chicken.id], 8);
     expect(left[rice.id], 8);
+    await settle(store);
+  });
+
+  test('the spreadsheet template imports as two products with prices and stock', () {
+    final parsed = csvToRows(productCsvTemplate(unit: 'kg'));
+    expect(parsed.unknown, isEmpty);
+    expect(parsed.rows.length, 2);
+    expect(parsed.rows.first['name'], 'Sample item (replace me)');
+    expect(parsed.rows.first['selling_price'], 5000);
+    expect(parsed.rows.first['unit'], 'kg');
+    expect(parsed.rows.last['barcode'], '4800016644801');
+  });
+
+  test('the owner gives someone a new PIN on the device; the old one stops working', () async {
+    final (store, app) = await shop('grocery');
+    final joy = await store.addStaff('Joy', '222222', 'cashier');
+    await expectLater(app.resetStaffPin(joy, '111111'), throwsA(isA<StateError>())); // the owner's PIN
+    await app.resetStaffPin(joy, '333333');
+    expect(await app.signIn('222222'), isFalse);
+    expect(await app.signIn('333333'), isTrue);
+    expect(app.staff!.fullName, 'Joy');
     await settle(store);
   });
 }

@@ -18,6 +18,9 @@ import '../../data/store.dart';
 import '../../core/industries.dart';
 import '../../data/csv.dart';
 import '../../sync/sync_service.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'prices_screen.dart';
 import '../theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
@@ -51,8 +54,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
-  Future<void> _edit([Product? p]) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductForm(product: p, categories: categories)));
+  /// Saves the spreadsheet template and offers it to Excel, Sheets, email or Files.
+  Future<void> _template() async {
+    final b = context.read<AppState>().business;
+    final unit = industryById(b?.industry)?.units.first ?? 'pc';
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/AsensoPro-products-template.csv');
+    await f.writeAsString(productCsvTemplate(unit: unit));
+    await Share.shareXFiles([XFile(f.path, mimeType: 'text/csv')], text: 'Fill in one product per row, save as CSV, then tap Import CSV.');
+  }
+
+  Future<void> _edit([Product? p, String? barcode]) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductForm(product: p, categories: categories, initialBarcode: barcode)));
     _load();
   }
 
@@ -93,6 +106,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       body: Column(children: [
         ScreenHeader('Products', subtitle: '${items.length} item(s). Tap one to edit its price, photo, sizes or stock settings.', actions: [
           OutlinedButton.icon(onPressed: _addCategory, icon: const Icon(Icons.label_outline), label: const Text('Category')),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(body: SafeArea(child: PricesScreen())))).then((_) => _load()), icon: const Icon(Icons.sell_outlined), label: const Text('Change prices')),
+          OutlinedButton.icon(onPressed: _template, icon: const Icon(Icons.download_outlined), label: const Text('Spreadsheet template')),
           OutlinedButton.icon(onPressed: _importCsv, icon: const Icon(Icons.upload_file), label: const Text('Import CSV')),
         ]),
         Padding(
@@ -144,8 +159,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
 }
 
 class ProductForm extends StatefulWidget {
-  const ProductForm({super.key, this.product, required this.categories});
+  const ProductForm({super.key, this.product, required this.categories, this.initialBarcode});
   final Product? product;
+
+  /// A barcode scanned at the counter that is not in the list yet.
+  final String? initialBarcode;
   final List<Category> categories;
   @override
   State<ProductForm> createState() => _ProductFormState();
@@ -157,7 +175,7 @@ class _ProductFormState extends State<ProductForm> {
   late final price = TextEditingController(text: widget.product == null ? '' : (widget.product!.sellingPrice / 100).toStringAsFixed(2));
   late final cost = TextEditingController(text: widget.product == null ? '' : (widget.product!.costPrice / 100).toStringAsFixed(2));
   late final sku = TextEditingController(text: widget.product?.sku);
-  late final barcode = TextEditingController(text: widget.product?.barcode);
+  late final barcode = TextEditingController(text: widget.product?.barcode ?? widget.initialBarcode);
   late final unit = TextEditingController(text: widget.product?.unit ?? 'pc');
   late final minStock = TextEditingController(text: '${widget.product?.minStock ?? 0}');
   late String? categoryId = widget.product?.categoryId;

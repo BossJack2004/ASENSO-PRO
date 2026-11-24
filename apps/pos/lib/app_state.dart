@@ -124,6 +124,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A new PIN for someone, set by the owner or a manager on this device.
+  /// Staff from the website get it in the cloud as well (every device), which
+  /// needs the internet; staff made only on this device change here alone.
+  Future<void> resetStaffPin(Staff who, String pin) async {
+    final other = await findByPin(pin);
+    if (other != null && other.id != who.id) throw StateError('Someone else already uses that PIN. Choose another.');
+    if (who.serverId != null) {
+      await sync.api.call('PATCH', '/api/v1/users/${who.serverId}', body: {'pin': pin});
+    }
+    await store.setStaffPin(who.id, pin);
+    await store.setSetting('pin_failed_attempts', null);
+    await store.setSetting('pin_locked_until', null);
+    pinLockedUntil = null;
+    notifyListeners();
+  }
+
   /// Checks whether any active staff member already uses [pin] (no lockout side-effects).
   Future<Staff?> findByPin(String pin) async {
     for (final s in await store.staff()) {
