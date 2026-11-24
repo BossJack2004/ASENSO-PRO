@@ -27,6 +27,8 @@ export function prettyDate(s: string): string {
 export interface EmailBrand {
   name: string;
   primary?: string;
+  /** A normal https image address (mail apps block data: images). */
+  logoUrl?: string;
 }
 
 const NAVY = "#02205F";
@@ -44,8 +46,11 @@ function layout(o: { web: string; preheader: string; title: string; body: string
   const accent = o.brand ? safeColor(o.brand.primary, NAVY) : NAVY;
   const header = o.brand
     ? `<tr><td style="background:${accent};padding:22px 32px;border-radius:16px 16px 0 0">
-         <div style="font-size:22px;font-weight:bold;color:#ffffff;line-height:1.2">${esc(o.brand.name)}</div>
-         <div style="font-size:12px;color:#ffffff;opacity:0.75;padding-top:4px">Powered by AsensoPro</div>
+         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+           ${o.brand.logoUrl ? `<td style="padding-right:14px"><img src="${esc(o.brand.logoUrl)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border-radius:10px;background:#ffffff;object-fit:contain"></td>` : ""}
+           <td><div style="font-size:22px;font-weight:bold;color:#ffffff;line-height:1.2">${esc(o.brand.name)}</div>
+           <div style="font-size:12px;color:#ffffff;opacity:0.75;padding-top:4px">Powered by AsensoPro</div></td>
+         </tr></table>
        </td></tr>`
     : `<tr><td style="background:${NAVY};padding:20px 32px;border-radius:16px 16px 0 0">
          <div style="font-size:24px;font-weight:bold;color:#ffffff;letter-spacing:-0.3px">Asenso<span style="color:${ORANGE}">Pro</span></div>
@@ -309,11 +314,11 @@ export async function sendEmail<T extends TemplateName>(
     // Emails to a business's staff and customers speak in the business's name and color.
     let brand: EmailBrand | undefined;
     if (o.tenantId && isBusinessBranded(o.template)) {
-      const biz = await first<{ name: string; brand: string | null }>(ctx.db, "SELECT name, brand FROM businesses WHERE tenant_id = ?", o.tenantId);
+      const biz = await first<{ name: string; brand: string | null; slug: string | null }>(ctx.db, "SELECT name, brand, slug FROM businesses WHERE tenant_id = ?", o.tenantId);
       if (biz) {
-        let custom: { displayName?: string; primary?: string } = {};
+        let custom: { displayName?: string; primary?: string; logo?: string } = {};
         try { custom = biz.brand ? JSON.parse(biz.brand) : {}; } catch { /* keep the plain name */ }
-        brand = { name: custom.displayName || biz.name, primary: custom.primary };
+        brand = { name: custom.displayName || biz.name, primary: custom.primary, logoUrl: custom.logo && biz.slug ? `${web}/api/v1/public/business/${biz.slug}/logo` : undefined };
       }
     }
     const m = render(o.template, o.data, web, brand);

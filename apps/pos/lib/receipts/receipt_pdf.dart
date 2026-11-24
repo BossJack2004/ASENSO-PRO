@@ -4,6 +4,7 @@
 // Copyright (c) 2026 Precodes IT Solutions. All Rights Reserved.
 // Proprietary & Confidential — See LICENSE in repository root.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
@@ -52,7 +53,8 @@ Future<Uint8List> buildReceiptPdf(Business b, SaleReceipt r, {PaperWidth width =
   doc.addPage(pw.Page(
     pageFormat: format.copyWith(marginLeft: 6, marginRight: 6, marginTop: 8, marginBottom: 8),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      pw.Text(b.name, style: bold.copyWith(fontSize: base + 3), textAlign: pw.TextAlign.center),
+      if (_logo(b) case final img?) pw.Center(child: pw.Padding(padding: const pw.EdgeInsets.only(bottom: 4), child: pw.Image(img, width: 56, height: 56, fit: pw.BoxFit.contain))),
+      pw.Text(b.displayName, style: bold.copyWith(fontSize: base + 3), textAlign: pw.TextAlign.center),
       pw.Text(b.address, style: t, textAlign: pw.TextAlign.center),
       if (b.tin != null) pw.Text('${b.vatRegistered ? 'VAT Reg' : 'Non-VAT Reg'} TIN ${b.tin}', style: t, textAlign: pw.TextAlign.center),
       if (b.receiptHeader != null) pw.Text(b.receiptHeader!, style: t, textAlign: pw.TextAlign.center),
@@ -107,6 +109,17 @@ Future<Uint8List> buildReceiptPdf(Business b, SaleReceipt r, {PaperWidth width =
     ]),
   ));
   return doc.save();
+}
+
+/// The business's logo from the Business Builder, when it is a PNG or JPEG.
+pw.MemoryImage? _logo(Business b) {
+  final data = b.brand['logo'];
+  if (data == null || !RegExp(r'^data:image/(png|jpeg);base64,').hasMatch(data)) return null;
+  try {
+    return pw.MemoryImage(base64Decode(data.split(',').last));
+  } on FormatException {
+    return null;
+  }
 }
 
 String _qty(double q) => q == q.roundToDouble() ? q.toStringAsFixed(0) : q.toStringAsFixed(3);

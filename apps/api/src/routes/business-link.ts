@@ -91,6 +91,18 @@ export function registerBusinessLinkRoutes(r: Router<Ctx>): void {
     return json({ slug: found.slug, moved: found.moved, name: brand.displayName ?? b.name, brand });
   });
 
+  /** The business's logo as an image file, for emails and other places that cannot show data: URLs. */
+  r.get("/api/v1/public/business/:slug/logo", async (_req, ctx, p) => {
+    const found = await resolveSlug(ctx, p.slug.toLowerCase());
+    if (!found) throw notFound("logo");
+    const b = await first<{ brand: string | null }>(ctx.db, "SELECT brand FROM businesses WHERE tenant_id = ?", found.tenantId);
+    const logo = validBrand(b?.brand ? JSON.parse(b.brand) : {}).logo;
+    const m = logo ? /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(logo) : null;
+    if (!m) throw notFound("logo");
+    const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { "content-type": m[1], "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" } });
+  });
+
   r.get("/api/v1/business/link", async (_req, ctx) => {
     const a = requireTenant(ctx);
     const b = await first<{ slug: string; brand: string | null; brand_locked: number; name: string }>(ctx.db, "SELECT slug, brand, brand_locked, name FROM businesses WHERE tenant_id = ?", a.tenantId);

@@ -187,3 +187,13 @@ test("a self-order kiosk takes many unpaid orders from one screen, each dine-in 
   assert.equal(full.data.order_type, "takeout");
   assert.equal((await call("POST", `/api/v1/public/menu/${token}/orders`, { orderType: "delivery", items: [{ productId: item.id, quantity: 1 }] })).status, 400);
 });
+
+test("a business logo is served as an image for emails, and only a real image", async () => {
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  assert.equal((await call("PUT", "/api/v1/business/brand", { brand: { logo: png, primary: "#5B3A29" } }, OWNER)).status, 200);
+  const slug = (d1.db.prepare("SELECT slug FROM businesses WHERE name = 'Mia Bakeshop'").get() as { slug: string }).slug;
+  const img = await call("GET", `/api/v1/public/business/${slug}/logo`);
+  assert.equal(img.status, 200);
+  assert.ok((img.data as Uint8Array).length > 50);
+  assert.equal((await call("GET", "/api/v1/public/business/no-such-shop/logo")).status, 404);
+});
