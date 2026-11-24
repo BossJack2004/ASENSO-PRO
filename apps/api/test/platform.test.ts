@@ -355,3 +355,20 @@ test("Brevo: only the API key is needed; placeholder addresses are never mailed;
   const pinOnly = await import("../src/email.ts").then((m) => m.sendEmail({ env, db: d1, ip: "t" } as never, { to: "abc@pin-only.asensopro.invalid", template: "test", data: {} }));
   assert.equal(pinOnly, "skipped");
 });
+
+test("emails: dates read like dates, app buttons go through sign-in, staff and customer emails carry the business name", async () => {
+  const { render, prettyDate } = await import("../src/email.ts");
+  assert.equal(prettyDate("2026-12-08"), "December 8, 2026");
+  assert.equal(prettyDate("tomorrow"), "tomorrow");
+  const w = render("welcome", { name: "Mia", business: "Kapehan", trialEnds: "2026-12-08" }, "https://asensopro.online");
+  assert.match(w.html, /December 8, 2026/);
+  assert.match(w.html, /href="https:\/\/asensopro\.online\/login\?next=%2F"/);
+  assert.ok(!w.html.includes("cashier login"));
+  const r = render("palista_reminder", { name: "Nena", business: "Kapehan", balance: "₱1,250.00", contact: "0917" }, "https://asensopro.online", { name: "Kapehan sa Kanto", primary: "#5B3A29" });
+  assert.match(r.html, /Kapehan sa Kanto/);
+  assert.match(r.html, /Powered by AsensoPro/);
+  assert.match(r.html, /#5B3A29/);
+  assert.ok(!r.html.includes("your AsensoPro account"));
+  // A bad color from the builder falls back to navy rather than breaking the email.
+  assert.ok(!render("palista_reminder", { name: "N", business: "B", balance: "₱1", contact: "" }, "https://x", { name: "B", primary: "red;background:url(x)" }).html.includes("url(x)"));
+});
