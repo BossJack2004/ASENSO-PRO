@@ -39,12 +39,12 @@ Future<void> showTour(BuildContext context) {
   final steps = fil
       ? const [
           (Icons.touch_app_outlined, 'Pumili ng item', 'Pindutin ang item para idagdag sa order. Puwede ring i-scan ang barcode.'),
-          (Icons.payments_outlined, 'Pindutin ang Charge', 'Piliin kung paano nagbayad ang customer, tapos tapos na. Lalabas ang resibo.'),
+          (Icons.payments_outlined, 'Pindutin ang Charge', 'Pindutin ang Exact o ang perang inabot (₱100, ₱500). Tapos na, lalabas ang sukli.'),
           (Icons.logout_rounded, 'Mag-Log out pag tapos', 'Pindutin ang Log out sa itaas para ang susunod na tao naman ang mag-PIN.'),
         ]
       : const [
           (Icons.touch_app_outlined, 'Tap an item', 'Tap an item to add it to the order. You can also scan its barcode.'),
-          (Icons.payments_outlined, 'Press Charge', 'Choose how the customer paid, and you are done. The receipt shows next.'),
+          (Icons.payments_outlined, 'Press Charge', 'Tap Exact or the bill the customer gave (₱100, ₱500). Done, the change shows.'),
           (Icons.logout_rounded, 'Log out when you finish', 'Press Log out at the top so the next person can use their PIN.'),
         ];
   var i = 0;

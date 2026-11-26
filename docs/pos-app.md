@@ -160,10 +160,10 @@ The tablet, phone and desktop app share the web app's palette and shapes. `lib/u
 |---|---|
 | PIN | Navy screen with the full logo, orange dots that fill as digits are typed, large rounded keys, orange sign-in key |
 | Sell | Search with scan hint, category pills, product tiles with photo or initials, an orange count badge on items already in the cart, stock pills (left, out) |
-| Cart | Order name or table, order type tabs, swipe a line left to remove it, quantity stepper, actions in one scrollable row (Discount, SC/PWD, Send to kitchen, Save to table, Split, Hold), totals that read like the bottom of a receipt, the total counts up when it changes, a 60 px Charge button |
-| Cart on phones | A navy View cart bar with the item count slides up from the bottom and opens the cart as a sheet |
-| Payment | One large number: amount due, then the change in orange. Payment methods as icon tiles. Exact and bill-size quick buttons for cash. |
-| Receipt | Navy banner with a check mark that pops in, the sale number and the change |
+| Cart | Order name or table, Held orders and Clear (with Undo) at the top, order type tabs, swipe a line left to remove it, long-press for an item discount, quantity stepper, order actions in a grid (Discount, SC/PWD, To kitchen, Save to table, Split bill, Delivery, Hold), totals that read like the bottom of a receipt, a 60 px Charge button. Discount, SC/PWD, Delivery and Held orders open inside the cart, never as dialogs. Hold is one tap ("Order N") |
+| Cart on phones | A navy View cart bar with the item count slides up from the bottom and opens the cart as a full page |
+| Payment (inside the cart) | Charge turns the cart into the payment: one large number (amount due, Still to pay, or the change in orange), payment methods in a 3-column grid, big Exact and bill buttons that finish the sale in one tap, a large cash box (Enter pays, empty = exact, Esc = back), reference and last-4 fields inline, part payments listed with an X |
+| After a sale | The empty cart shows a check mark that pops in, the sale number, the change in large orange digits, Print, Share and See the receipt; on phones New sale. Optional auto-print in Settings, Printer |
 | Tables | Free and busy counts, white tiles for free tables, orange tiles for tables with an open order |
 | Orders (kitchen) | Ticket cards with a large number, minutes waiting (red after 15), dashed divider, quantities in orange, green Ready state. The pickup display is navy with orange numbers. |
 | Connect | Navy panel with the logo and three numbered steps; white card with the QR, the code, a countdown and Approve on this device instead. Stacked on phones |

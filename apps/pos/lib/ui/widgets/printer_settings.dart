@@ -23,6 +23,7 @@ class PrinterSettings extends StatefulWidget {
 
 class _PrinterSettingsState extends State<PrinterSettings> {
   PrinterChoice choice = const PrinterChoice();
+  bool autoPrint = false;
   List<({String name, String mac})> devices = [];
   bool busy = false;
   String? error;
@@ -33,8 +34,10 @@ class _PrinterSettingsState extends State<PrinterSettings> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final store = context.read<AppState>().store;
       final c = await printer.load();
-      if (mounted) setState(() => choice = c);
+      final auto = await store.getSetting('auto_print') == '1';
+      if (mounted) setState(() => (choice = c, autoPrint = auto));
     });
   }
 
@@ -76,7 +79,18 @@ class _PrinterSettingsState extends State<PrinterSettings> {
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('Receipts always show on screen and can be shared as PDF. A printer is optional.', style: TextStyle(color: slate)),
-      const SizedBox(height: 16),
+      const SizedBox(height: 8),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: autoPrint,
+        title: const Text('Print the receipt after every sale', style: TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: const Text('Off: press Print after the sale only when the customer asks.'),
+        onChanged: (v) async {
+          await context.read<AppState>().store.setSetting('auto_print', v ? '1' : '0');
+          setState(() => autoPrint = v);
+        },
+      ),
+      const SizedBox(height: 8),
       const Text('Paper width', style: TextStyle(fontWeight: FontWeight.w700, color: brandNavy)),
       const SizedBox(height: 8),
       SegmentedButton<PaperWidth>(

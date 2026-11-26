@@ -296,6 +296,33 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Empties the cart and returns a function that puts everything back, for the Undo after "Clear".
+  VoidCallback clearCartWithUndo() {
+    final items = List.of(cart), claims = List.of(scPwd);
+    final d = orderDiscount, c = customer, n = notes, del = delivery, tb = table, st = stayId, ap = appointmentId, jo = jobOrder, mb = membershipId, q = quoteId, mo = menuOrder, to = tableOrderId, g = guests, sl = splitLines;
+    clearCart();
+    return () {
+      clearCart();
+      cart.addAll(items);
+      scPwd.addAll(claims);
+      orderDiscount = d;
+      customer = c;
+      notes = n;
+      delivery = del;
+      table = tb;
+      stayId = st;
+      appointmentId = ap;
+      jobOrder = jo;
+      membershipId = mb;
+      quoteId = q;
+      menuOrder = mo;
+      tableOrderId = to;
+      guests = g;
+      splitLines = sl;
+      notifyListeners();
+    };
+  }
+
   /// Live totals for the cart panel. Returns null and an error message if the
   /// cart is invalid (e.g. an SC claim with no ID number).
   ({CartTotals? totals, String? error}) get totals {

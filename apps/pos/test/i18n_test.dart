@@ -20,7 +20,7 @@ void main() {
   });
 
   test('every Filipino entry is used on a cashier screen or as a tab', () {
-    final screens = Directory('lib/ui/screens').listSync().whereType<File>().map((f) => f.readAsStringSync()).join('\n');
+    final screens = [for (final d in ['lib/ui/screens', 'lib/ui/widgets']) ...Directory(d).listSync().whereType<File>().map((f) => f.readAsStringSync())].join('\n');
     final tabs = File('lib/core/industries.dart').readAsStringSync() + screens;
     for (final k in filipino.keys) {
       expect(tabs.contains("'$k'"), isTrue, reason: '"$k" is not used anywhere');

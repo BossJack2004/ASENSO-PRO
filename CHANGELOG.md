@@ -2,6 +2,51 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.34.0 - 2026-11-26 (apps 0.5.0)
+
+### Changed: selling with no pop-ups
+- **Pay inside the cart.** Charge turns the cart into the payment panel; the old Payment screen is gone. Cash is picked first. One tap on **Exact** or on a bill that covers the total (for example ₱100, ₱200, ₱500, ₱1,000) saves the sale at once. Before: Charge, then a new screen, then Add payment, then Complete sale, then a Receipt screen (at least 4 taps and 2 screens).
+- **Change shows in the cart.** After a sale the cart shows a check mark, the receipt number and the change in large orange digits, with Print, Share and See the receipt. The next sale starts by tapping a product. No Receipt screen opens on its own.
+- **GCash, Maya, card, bank, QR Ph and palista** in a 3-column grid. The reference number, the last 4 card digits and the amount are typed right in the panel. A palista sale says inline that a customer must be picked first.
+- **Split payments.** Type a smaller amount (for example ₱50 by GCash) and the rest stays due ("Still to pay") for any other method. Paid parts are listed with an X to remove them. A job order's deposit still counts first, and the prescription reference still shows when the cart has Rx medicine.
+- **Keyboard.** Type the cash received and press Enter. Enter on an empty box pays the exact amount. Esc goes back to the order.
+- **Discount, Senior/PWD, delivery and held orders open inside the cart, not as dialogs.**
+  - Discount has one-tap 5%, 10%, 15%, 20% and 50% buttons, plus a % or ₱ box and Remove discount. Long-press an item for a discount on that item only.
+  - Senior/PWD asks for the name, the ID number and how many share the order. It lists the claims already added, with a way to remove them.
+  - Delivery asks for the name, mobile number, address and fee.
+- **Hold takes one tap.** The order is saved as "Order N" with no naming box. **Held** (top of the cart) lists held orders with their time. Opening one while the cart has items holds those first, so nothing is lost. Deleting a held order asks for a second tap on the same row.
+- **Clear has Undo.** Clear empties the cart at once and shows Undo, which puts back the items, discounts, SC/PWD, customer, delivery and table.
+- **Phones** open the cart as a full page instead of a sheet over the products, with the payment inside it and **New sale** to go back.
+- **Order buttons in a grid** (Discount, SC/PWD, To kitchen, Save to table, Split bill, Delivery, Hold), so they no longer run off the side of the cart.
+- The quick guide now says "Tap Exact or the bill the customer gave".
+
+### Added
+- Settings, Printer: **Print the receipt after every sale** (off by default).
+- A barcode the shop does not sell yet can be added on the spot from the sell screen: only the name and price are typed (owner and manager).
+- Products: **Spreadsheet template** (CSV with Name, Category, Unit, Price, Cost, Stock, Low stock, Barcode, SKU), and a **Change prices** button.
+- **Forgot PIN** on the PIN screen: an owner or manager approves, picks the person and sets a new 6-digit PIN. Staff from the website get it in the cloud too.
+- A short first-use guide (3 steps, once per person) and a **Help** button (guide, help pages, email).
+- The business logo at the top of PDF and printed receipts, and next to the business name in emails (`GET /api/v1/public/business/:slug/logo`).
+- Emails carry the business's name and color with "Powered by AsensoPro". Buttons go through sign-in to the right page, words are plain, and every email uses one layout. Brevo works once the API key is pasted, and the test email gives a hint when it fails.
+- Every push to `main` deploys automatically (tests, D1 migrations, API, web, website). See docs/deployment.md.
+- Migration 0033: the 0.5.0 release rows for Windows and Android.
+
+### Changed
+- Every link uses **asensopro.online** (website, app, API, emails, installers).
+
+### Fixed
+- The cart's action row overflowed on narrow carts.
+- Desktop installs bundle sqlite3 (`sqlite3_flutter_libs`), and if the local database still cannot open, the app shows the reason instead of a blank window.
+- Removed two Filipino words that no screen used any more.
+
+### Tests
+- New `apps/pos/test/pos_checkout_test.dart` covers four things:
+  - A cash sale with a ₱100 bill, with no dialog and no new screen.
+  - A GCash part payment plus Enter for the rest.
+  - Discount, Clear with Undo, and Hold with re-open.
+  - The phone's full-page cart with New sale.
+- 67 Flutter tests pass.
+
 ## 0.33.0 - 2026-11-20 (apps 0.4.0)
 
 ### Added

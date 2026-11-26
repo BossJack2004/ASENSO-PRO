@@ -21,20 +21,30 @@ int? parsePesos(String s) {
 }
 
 class PesoField extends StatelessWidget {
-  const PesoField({super.key, required this.controller, required this.label, this.autofocus = false, this.onChanged});
+  const PesoField({super.key, required this.controller, required this.label, this.autofocus = false, this.onChanged, this.onSubmitted, this.focusNode, this.hint, this.big = false});
   final TextEditingController controller;
   final String label;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final String? hint;
+
+  /// Large digits, for the amount the cashier types at the counter.
+  final bool big;
 
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
         autofocus: autofocus,
+        focusNode: focusNode,
         onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        textInputAction: TextInputAction.done,
+        style: big ? const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]) : null,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-        decoration: InputDecoration(labelText: label, prefixText: '₱ '),
+        decoration: InputDecoration(labelText: label, hintText: hint, prefixText: '₱ '),
       );
 }
 

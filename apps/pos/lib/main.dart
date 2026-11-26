@@ -21,22 +21,37 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+  try {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    final store = await LocalStore.open();
+    final sync = SyncService(store, ApiClient(store));
+    final app = AppState(store, sync);
+    await app.load();
+    await sync.start();
+    runApp(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: app),
+        ChangeNotifierProvider.value(value: sync),
+      ],
+      child: const PrecodesPosApp(),
+    ));
+  } catch (e, st) {
+    runApp(MaterialApp(
+      title: 'AsensoPro',
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: SelectableText('AsensoPro could not open its local database:\n\n$e\n\n$st'),
+          ),
+        ),
+      ),
+    ));
   }
-  final store = await LocalStore.open();
-  final sync = SyncService(store, ApiClient(store));
-  final app = AppState(store, sync);
-  await app.load();
-  await sync.start();
-  runApp(MultiProvider(
-    providers: [
-      ChangeNotifierProvider.value(value: app),
-      ChangeNotifierProvider.value(value: sync),
-    ],
-    child: const PrecodesPosApp(),
-  ));
 }
 
 class PrecodesPosApp extends StatelessWidget {
