@@ -76,20 +76,55 @@ class _KitchenScreenState extends State<KitchenScreen> {
       return ListView(padding: const EdgeInsets.all(16), children: [for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.only(bottom: 12), child: Skeleton(height: 96, radius: 18))]);
     }
     if (pickupView) {
-      final ready = tickets.where((t) => t['status'] == 'ready');
-      return GestureDetector(
-        onTap: () => setState(() => pickupView = false),
-        child: Container(
-          color: brandNavy,
-          padding: const EdgeInsets.all(32),
+      // The screen customers watch: big numbers when an order is ready.
+      final ready = tickets.where((t) => t['status'] == 'ready').toList();
+      final preparing = tickets.where((t) => t['status'] != 'ready').toList();
+      final phone = MediaQuery.sizeOf(context).width < 600;
+      return Container(
+        width: double.infinity,
+        color: brandNavy,
+        padding: EdgeInsets.fromLTRB(phone ? 16 : 32, 12, phone ? 16 : 32, phone ? 16 : 32),
+        child: SafeArea(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Ready for pickup', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 24),
-            Wrap(spacing: 24, runSpacing: 24, children: [
-              for (final t in ready) Container(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16), decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(20)), child: Text('${t['ticket_number']}', style: numStyle(80, weight: FontWeight.w800, color: Colors.white))),
-            ]),
-            const Spacer(),
-            Text('Preparing: ${tickets.where((t) => t['status'] != 'ready').map((t) => t['ticket_number']).join('  ')}', style: const TextStyle(color: Colors.white70, fontSize: 24)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => setState(() => pickupView = false),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Back to orders'),
+              ),
+            ),
+            Text('Ready for pickup', style: TextStyle(color: Colors.white, fontSize: phone ? 28 : 40, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ready.isEmpty
+                  ? const Center(child: Text('Nothing ready yet', style: TextStyle(color: Colors.white70, fontSize: 22)))
+                  : SingleChildScrollView(
+                      child: Wrap(spacing: 16, runSpacing: 16, children: [
+                        for (final t in ready)
+                          Container(
+                            constraints: BoxConstraints(minWidth: phone ? 96 : 140),
+                            padding: EdgeInsets.symmetric(horizontal: phone ? 20 : 32, vertical: phone ? 10 : 16),
+                            decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(20)),
+                            child: Text('${t['ticket_number']}', textAlign: TextAlign.center, style: numStyle(phone ? 56 : 80, weight: FontWeight.w800, color: Colors.white)),
+                          ),
+                      ]),
+                    ),
+            ),
+            if (preparing.isNotEmpty) ...[
+              const Divider(color: Colors.white24, height: 24),
+              const Text('Being prepared', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final t in preparing)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(border: Border.all(color: Colors.white38), borderRadius: BorderRadius.circular(12)),
+                    child: Text('${t['ticket_number']}', style: numStyle(phone ? 22 : 28, weight: FontWeight.w700, color: Colors.white)),
+                  ),
+              ]),
+            ],
           ]),
         ),
       );
@@ -98,8 +133,8 @@ class _KitchenScreenState extends State<KitchenScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Row(children: [
-          const Expanded(child: Text('Order queue', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy, letterSpacing: -0.4))),
-          OutlinedButton.icon(onPressed: () => setState(() => pickupView = true), icon: const Icon(Icons.tv), label: const Text('Pickup screen')),
+          const Expanded(child: Text('Orders to make', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandNavy, letterSpacing: -0.4))),
+          OutlinedButton.icon(onPressed: () => setState(() => pickupView = true), icon: const Icon(Icons.tv), label: const Text('Show to customers')),
         ]),
       ),
       Expanded(

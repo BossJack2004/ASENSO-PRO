@@ -13,6 +13,7 @@ import { downloadCsv, useApi, qs } from "@/lib/api";
 import { label, manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Card, Field, Input, PageHeader, Select, Stat, Table, Button } from "@/components/ui";
+import { CpallyStrip } from "@/components/cpally";
 
 export default function ReportsPage() {
   const { branchId, branches, can } = useMe();
@@ -32,6 +33,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Reports" description="Dates are Manila business days. Gross sales, discounts, refunds, platform fees and settlements are kept separate." />
+      <CpallyStrip />
       <Card>
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="From"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>

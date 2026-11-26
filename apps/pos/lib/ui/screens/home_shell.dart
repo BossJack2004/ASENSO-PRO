@@ -193,7 +193,7 @@ class _HomeShellState extends State<HomeShell> {
         leading: wide ? null : Padding(padding: const EdgeInsets.all(10), child: BusinessLogo(brand: biz.brand, size: 36)),
         title: Text(biz.displayName),
         actions: [
-          _SyncChip(sync: sync),
+          _SyncChip(sync: sync, compact: MediaQuery.sizeOf(context).width < 600),
           IconButton(tooltip: app.language == 'fil' ? 'Tulong' : 'Help', icon: const Icon(Icons.help_outline_rounded), onPressed: () => showHelp(context)),
           const SizedBox(width: 4),
           Tooltip(
@@ -276,8 +276,11 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _SyncChip extends StatelessWidget {
-  const _SyncChip({required this.sync});
+  const _SyncChip({required this.sync, this.compact = false});
   final SyncService sync;
+
+  /// Phones: just the colored dot and icon, so the business name has room. The words show on long-press.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +301,9 @@ class _SyncChip extends StatelessWidget {
       SyncState.attention || SyncState.failed => const Color(0xFFD92D20),
       _ => brandOrange,
     };
-    return Material(
+    return Tooltip(
+      message: label,
+      child: Material(
       color: Colors.white,
       shape: const StadiumBorder(side: BorderSide(color: brandLine)),
       child: InkWell(
@@ -330,15 +335,18 @@ class _SyncChip extends StatelessWidget {
                 );
               },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 12, vertical: 7),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-            const SizedBox(width: 8),
-            Icon(icon, size: 16, color: brandNavy),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy, fontSize: 13)),
+            Icon(icon, size: 16, color: brandNavy),
+            if (!compact) ...[
+              const SizedBox(width: 6),
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: brandNavy, fontSize: 13)),
+            ],
           ]),
         ),
+      ),
       ),
     );
   }

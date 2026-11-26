@@ -78,26 +78,25 @@ class _ScaleSettingsState extends State<ScaleSettings> {
     }
     return ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Weighing scale', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brandNavy)),
-      const Text('Connect the scale by USB, or RS-232 with a USB-serial cable (USB-OTG on Android). Then items sold by kg, g or lb read their weight from the scale.', style: TextStyle(color: slate)),
+      const Text('Plug the scale into this device with its cable, then tap Look for the scale. Items sold by the kilo then read their weight by themselves. No scale? Skip this; you can type the weight when selling.', style: TextStyle(color: slate)),
       const SizedBox(height: 12),
       DropdownButtonFormField<String?>(
         value: port,
-        decoration: const InputDecoration(labelText: 'Port'),
+        decoration: const InputDecoration(labelText: 'Scale'),
         items: [const DropdownMenuItem(value: null, child: Text('No scale')), for (final p in ports) DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => setState(() => port = v),
       ),
+      const SizedBox(height: 12),
       DropdownButtonFormField<int>(
         value: baud,
-        decoration: const InputDecoration(labelText: 'Speed (baud)', helperText: 'Most scales use 9600. Check the scale manual.'),
+        decoration: const InputDecoration(labelText: 'Scale speed', helperText: 'Leave at 9600 unless the scale manual says another number.'),
         items: [for (final b in const [1200, 2400, 4800, 9600, 19200, 38400]) DropdownMenuItem(value: b, child: Text('$b'))],
         onChanged: (v) => setState(() => baud = v ?? 9600),
       ),
       const SizedBox(height: 12),
-      Row(children: [
-        OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Find ports')),
-        const SizedBox(width: 8),
-        OutlinedButton.icon(onPressed: port == null ? null : _test, icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Test')),
-        const Spacer(),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.search), label: const Text('Look for the scale')),
+        OutlinedButton.icon(onPressed: port == null ? null : _test, icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Try it')),
         FilledButton(onPressed: _save, child: const Text('Save')),
       ]),
       const SizedBox(height: 16),

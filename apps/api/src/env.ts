@@ -48,6 +48,8 @@ export interface Env {
   /** Public URLs used in emails and payment redirects. */
   WEB_URL?: string;
   API_URL?: string;
+  /** CPAlly Sales API base; tests point it elsewhere. Default https://api.cpally.ph. */
+  CPALLY_API_URL?: string;
   /** Test hook: replaces global fetch for calls to Google, Brevo and HitPay. */
   OUTBOUND_FETCH?: typeof fetch;
   /** Set to "1" only when bootstrapping the first provider admin. */

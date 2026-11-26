@@ -2,6 +2,52 @@
 
 Every pull request adds an entry here before it is merged. Newest first. Dates are Manila time.
 
+## 0.35.0 - 2026-11-26 (apps 0.5.1)
+
+### Added: CPAlly books (sales go to CPAlly for VAT and BIR)
+- **Connect once:** on the website go to **Taxes, Send sales to CPAlly** (or Integrations for plans without Taxes) and paste the CPAlly API key.
+  - The key is checked with CPAlly first. The check sends an empty sale, which CPAlly refuses for missing fields, so nothing is recorded.
+  - The key is then stored AES-GCM encrypted like other credentials. It is never shown again (only its last 4 characters) and never reaches a device or browser.
+- **Every sale goes by itself:** sales from tablets, phones, the web POS and the kiosk are sent within a minute (new cron `* * * * *`).
+  - Each sale carries its items (product code = SKU, else barcode, else a code from the product id), quantities, unit prices, discounts and our receipt number as the reference.
+  - VAT businesses send VAT-inclusive prices.
+  - Senior/PWD sales and VAT-exempt items are sent as **VAT Exempt** lines. An order shared with a senior is split into an exempt line and a vatable line, so CPAlly's VAT matches the receipt.
+  - A sale fully on palista is sent as **Credit**.
+- **Voids** go to `POST /v1/sales/void`. **Refunds** go to `POST /v1/credit-memos` with the original's line numbers.
+- **No duplicates:** each item has a fixed Idempotency-Key (`ap-sale-<id>`, `ap-void-<id>`, `ap-refund-<id>`).
+  - CPAlly busy or down (429/5xx): it tries again later, waiting longer each time.
+  - Refused (422 and similar): it shows under **Needs a look** with CPAlly's reason and a **Try again** button.
+  - Key revoked, missing access, or plan limit reached: sending stops, nothing is marked failed, and the owner sees what to do.
+- **Options:** send sales from a chosen date; **Save as Verified** (counts for BIR right away; off by default); Pause/Resume; Check key; Use a new key; Disconnect.
+- **Status everywhere money is:** Taxes shows the full panel (sent today, waiting, needs a look, latest sent with the CPAlly invoice number). Reports, Download data, X/Z readings and Expenses show one line with the same status. Expenses says plainly that CPAlly's API takes sales only.
+- API: `GET/PUT/DELETE /api/v1/accounting/cpally`, `POST /api/v1/accounting/cpally/test`, `POST /api/v1/accounting/cpally/run`, `POST /api/v1/accounting/cpally/exports/:id/retry`. Migration 0034 (`accounting_links`, `accounting_exports`).
+
+### Fixed (app 0.5.1)
+- **The peso sign printed as a box (☒) on PDF receipts, quotes and slips.** The PDF's built-in font has no ₱, so the app now carries Work Sans (SIL Open Font License, `assets/fonts/OFL.txt`).
+- **Receipt screen on phones:** the Share, Print and New sale buttons sat under the phone's own buttons. They now sit in a bar above them. The receipt is a centered card with a small "Sale saved" header and the change.
+- **Kitchen pickup screen on phones:** it could only be closed by tapping anywhere, which nobody knew. It now has **Back to orders**, sizes that fit a phone, "Nothing ready yet" when empty, and the numbers being prepared shown as chips. Its buttons are **Show to customers** and **Orders to make**.
+- **Header on phones:** the sync badge shows only its colored dot and icon (the words show on long-press), so the business name is no longer cut off.
+
+### Changed: plain words in Settings (app)
+- "Cloud & sync" is now **Online**. "Saving to the cloud…" and "Terminal T03" are now **Saving online…** and "Sales from this phone or tablet are on the website too". "Sync now" is **Save now**. Times read "Today, 10:55 PM".
+- "License: full" is now **Subscription: Active**.
+- Staff show their job (Owner, Manager, Cashier, Access set by the owner) instead of "custom access · cloud account".
+- "Terminal code" is now **This device**.
+- Scale: no more "Port", "baud" or "RS-232". The buttons are **Look for the scale**, **Try it** and **Save**.
+- Backup explains that a connected device is already saved online.
+
+### Tests
+- New `apps/api/test/cpally.test.ts` with 9 tests, run against a stand-in CPAlly server:
+  - A wrong key is refused, and the key is never returned.
+  - One sale goes once.
+  - A senior's sale goes as VAT Exempt, and Verified is sent only when it is turned on.
+  - A refund becomes a credit memo and a void voids the sale.
+  - 500 errors are retried and 422 errors wait for Try again.
+  - A revoked key stops sending without marking sales failed.
+  - A shared senior order is split into two lines.
+- New `apps/pos/test/receipt_font_test.dart` checks that receipts use Work Sans.
+- Totals: core 56, API 120, web 9, Flutter 68.
+
 ## 0.34.0 - 2026-11-26 (apps 0.5.0)
 
 ### Changed: selling with no pop-ups

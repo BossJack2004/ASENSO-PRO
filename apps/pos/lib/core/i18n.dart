@@ -67,7 +67,7 @@ const filipino = <String, String>{
   // Receipt
   'New sale': 'Bagong benta',
   'Print': 'I-print',
-  'Share / save PDF': 'I-share / i-save ang PDF',
+  'Share': 'I-share',
   'Reprint / share': 'I-print ulit / i-share',
   // Shift
   'Open shift': 'Buksan ang shift',

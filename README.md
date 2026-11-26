@@ -27,10 +27,11 @@ Phases 1 to 3 of the build are here, plus the business-management features added
 | Part | Status | Location |
 |---|---|---|
 | Business rules (tax, SC/PWD, cart, payments, inventory ledger, shifts, licenses, sync rules, payroll, tax estimates, pricing, login link names) | Done, 56 tests, shared fixtures | `packages/core` |
-| Database schema, 127 tables in 33 migrations | Done | `apps/api/migrations` |
-| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 111 end-to-end tests | `apps/api` |
+| Database schema, 127 tables in 35 migrations | Done | `apps/api/migrations` |
+| Cloud API on Cloudflare Workers + D1 + R2, about 300 endpoints | Done, 120 end-to-end tests | `apps/api` |
+| CPAlly books: each business pastes its CPAlly API key once; every sale, void and refund is sent to CPAlly (VAT, invoice numbers, BIR) within a minute, with retries and no duplicates. Status on Taxes, Reports, Download data, X/Z readings and Expenses | Done, 9 tests against a stand-in CPAlly | `apps/api/src/accounting` |
 | GrabFood and foodpanda integration layer (mock mode working, production blocked until official API access) | Done | `apps/api/src/integrations` |
-| Flutter POS (app 0.5.0): standalone tablet, offline sales with payment inside the cart and no pop-ups (one tap on Exact or a bill), receipts with the business logo, Bluetooth printing and optional auto-print, shifts, stock, reports, cloud sync, backup, Forgot PIN, Help, Filipino cashier screens | Built and tested (67 tests). Windows installer and Android APKs on the download page | `apps/pos` |
+| Flutter POS (app 0.5.1): standalone tablet, offline sales with payment inside the cart and no pop-ups (one tap on Exact or a bill), receipts with the business logo, Bluetooth printing and optional auto-print, shifts, stock, reports, cloud sync, backup, Forgot PIN, Help, Filipino cashier screens | Built and tested (68 tests). Windows installer and Android APKs on the download page | `apps/pos` |
 | Next.js dashboards: Provider, Owner, Branch Manager, staff "My work", web POS, business login pages | Production build passes; 9 tests including an alignment check of all business types against the web menu and tablet tabs | `apps/web` |
 | Public website for asensopro.online: home page plus English and Filipino pages per business type, sitemap, robots.txt, llms.txt and schema.org data (`npm run site:generate`) | Done | `apps/site` |
 
@@ -102,6 +103,7 @@ npm run dev                                   # http://localhost:8787
 | [docs/integrations/foodpanda.md](docs/integrations/foodpanda.md) | foodpanda activation checklist |
 | [docs/deployment.md](docs/deployment.md) | Cloudflare setup, secrets, migrations, cron |
 | [docs/testing.md](docs/testing.md) | What the tests prove, mapped to PRD section 33 |
+| [docs/guides/cpally.md](docs/guides/cpally.md) | For owners: connect CPAlly once; every sale, void and refund goes to the CPAlly books (VAT, BIR); Verified or not; what to do when something fails |
 | [docs/guides/digital-menu.md](docs/guides/digital-menu.md) | QR menu at the counter or on tables, order codes, pay first at the cashier, anti-fake-order rules |
 | [docs/guides/scale-palista-packs.md](docs/guides/scale-palista-packs.md) | Weighing scale on app and web, palista on the app, packs (sack, tray, case) |
 | [docs/guides/quotations-and-events.md](docs/guides/quotations-and-events.md) | Quotations customers accept online, event calendar, booking deposits |

@@ -8,11 +8,13 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app_state.dart';
+import '../../core/rules.dart' show LicenseMode;
 import '../../data/store.dart';
 import '../../sync/sync_service.dart';
 import '../theme.dart';
@@ -29,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(length: 6,
       child: Column(children: [
-        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Cloud & sync'), Tab(text: 'Printer'), Tab(text: 'Scale'), Tab(text: 'Backup')])),
+        Container(color: Colors.white, child: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [Tab(text: 'Business'), Tab(text: 'Staff'), Tab(text: 'Online'), Tab(text: 'Printer'), Tab(text: 'Scale'), Tab(text: 'Backup')])),
         const Expanded(child: TabBarView(children: [_BusinessTab(), _StaffTab(), _CloudTab(), PrinterSettings(), ScaleSettings(), _BackupTab()])),
       ]),
     );
@@ -80,7 +82,7 @@ class _BusinessTabState extends State<_BusinessTab> {
       const SizedBox(height: 12),
       TextField(controller: footer, readOnly: !canEdit, decoration: const InputDecoration(labelText: 'Receipt footer message')),
       const SizedBox(height: 12),
-      ListTile(contentPadding: EdgeInsets.zero, title: const Text('Terminal code'), subtitle: Text('${b.terminalCode}. Receipt numbers start with SI-${b.terminalCode}-. Fixed once sales exist.')),
+      ListTile(contentPadding: EdgeInsets.zero, title: const Text('This device'), subtitle: Text('Device ${b.terminalCode}. Receipt numbers from this device start with SI-${b.terminalCode}-.')),
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('VAT'), subtitle: Text(b.vatRegistered ? 'VAT-registered, 12% included in prices' : 'Non-VAT')),
       const SizedBox(height: 16),
       if (canEdit)
@@ -117,7 +119,7 @@ class _StaffTabState extends State<_StaffTab> {
           for (final s in list)
             ListTile(
               title: Text(s.fullName),
-              subtitle: Text('${s.role == 'custom' ? 'custom access' : s.role.replaceAll('_', ' ')}${s.serverId != null ? ' · cloud account' : ''}'),
+              subtitle: Text(roleLabel(s.role)),
               trailing: !canManageStaff || s.role == 'owner' || s.id == app.staff!.id || (!isOwner && s.role == 'branch_manager')
                   ? null
                   : IconButton(
@@ -134,7 +136,7 @@ class _StaffTabState extends State<_StaffTab> {
           if (canManageStaff) ...[
             OutlinedButton.icon(onPressed: () => _add(context, isOwner), icon: const Icon(Icons.person_add_alt), label: const Text('Add staff')),
             const SizedBox(height: 8),
-            const Text('Staff added here sign in on this tablet only. Staff added in the cloud dashboard appear here after sync.', style: TextStyle(fontSize: 14)),
+            const Text('People you add here can sign in on this device only. People added on the website show up here by themselves.', style: TextStyle(fontSize: 14, color: slate)),
           ] else
             const Text('Only the owner or manager can add or remove staff on this device.', style: TextStyle(color: slate, fontSize: 13)),
         ]);
@@ -186,11 +188,11 @@ class _CloudTab extends StatefulWidget {
 class _CloudTabState extends State<_CloudTab> {
   /// What the sync state means to the person at the counter.
   static const _labels = {
-    SyncState.synced: ('Everything is saved to the cloud', Icons.cloud_done_outlined, Color(0xFF1E7B48), Color(0xFFE3F1E8)),
-    SyncState.syncing: ('Saving to the cloud…', Icons.cloud_sync_outlined, brandNavy, softNavy),
-    SyncState.pending: ('Waiting to upload', Icons.cloud_upload_outlined, Color(0xFFB54708), softOrange),
-    SyncState.failed: ('Could not upload. It will try again.', Icons.cloud_off_outlined, Color(0xFFB42318), Color(0xFFFDE4E1)),
-    SyncState.attention: ('Some records need your attention', Icons.error_outline, Color(0xFFB42318), Color(0xFFFDE4E1)),
+    SyncState.synced: ('Everything is saved online', Icons.cloud_done_outlined, Color(0xFF1E7B48), Color(0xFFE3F1E8)),
+    SyncState.syncing: ('Saving online…', Icons.cloud_sync_outlined, brandNavy, softNavy),
+    SyncState.pending: ('Waiting to save online', Icons.cloud_upload_outlined, Color(0xFFB54708), softOrange),
+    SyncState.failed: ('Could not save online yet. It tries again by itself.', Icons.cloud_off_outlined, Color(0xFFB42318), Color(0xFFFDE4E1)),
+    SyncState.attention: ('Some sales need a look', Icons.error_outline, Color(0xFFB42318), Color(0xFFFDE4E1)),
   };
 
   @override
@@ -241,22 +243,22 @@ class _CloudTabState extends State<_CloudTab> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 17)),
-                Text(waiting == 0 ? 'Terminal ${app.business?.terminalCode ?? ''}' : '$waiting record(s) waiting · Terminal ${app.business?.terminalCode ?? ''}', style: TextStyle(color: fg, fontSize: 13)),
+                Text(waiting == 0 ? 'Sales from this phone or tablet are on the website too.' : '$waiting not saved online yet. They are safe on this device.', style: TextStyle(color: fg, fontSize: 13)),
               ]),
             ),
-            FilledButton(onPressed: sync.run, child: const Text('Sync now')),
+            FilledButton(onPressed: sync.run, child: const Text('Save now')),
           ]),
         ),
         const SizedBox(height: 8),
-        if (sync.lastSyncAt != null) ListTile(title: const Text('Last sync'), subtitle: Text('${sync.lastSyncAt}'.split('.').first)),
-        if (sync.lastError != null) ListTile(title: const Text('Last error'), subtitle: Text(sync.lastError!)),
-        if (sync.license != null) ListTile(title: const Text('License'), subtitle: Text([sync.license!.mode.name, ...sync.license!.reasons].join(' · '))),
+        if (sync.lastSyncAt != null) ListTile(title: const Text('Last saved online'), subtitle: Text(friendlyTime(sync.lastSyncAt!))),
+        if (sync.lastError != null && sync.state != SyncState.synced) ListTile(title: const Text('What went wrong'), subtitle: Text(sync.lastError!)),
+        if (sync.license != null) ListTile(title: const Text('Subscription'), subtitle: Text([switch (sync.license!.mode) { LicenseMode.full => 'Active', LicenseMode.grace => 'Active. Renew soon to keep selling.', LicenseMode.restricted => 'Paused. Renew on the website to sell again.' }, ...sync.license!.reasons].join(' · '))),
         if ((snap.data ?? const []).isNotEmpty) ...[
-          const SectionTitle('Needs attention'),
-          const Text('The server refused these. They stay on this device until fixed and retried.', style: TextStyle(fontSize: 14)),
+          const SectionTitle('Needs a look'),
+          const Text('These could not be saved online. They are safe on this device. Fix the reason, then tap Try again.', style: TextStyle(fontSize: 14)),
           for (final op in snap.data!)
             ListTile(
-              title: Text('${op['entity']} ${op['entity_id']}'),
+              title: Text(entityLabel('${op['entity']}')),
               subtitle: Text('${op['last_error']}'),
               trailing: TextButton(
                 onPressed: () async {
@@ -264,7 +266,7 @@ class _CloudTabState extends State<_CloudTab> {
                   await sync.run();
                   setState(() {});
                 },
-                child: const Text('Retry'),
+                child: const Text('Try again'),
               ),
             ),
         ],
@@ -272,7 +274,7 @@ class _CloudTabState extends State<_CloudTab> {
         if (app.can('business.manage'))
           OutlinedButton(
             onPressed: () async {
-              if (await confirm(context, 'Disconnect from cloud?', 'This device keeps working on its own. Anything not yet uploaded stays here and uploads when you connect it again by QR code.')) await sync.disconnect();
+              if (await confirm(context, 'Disconnect this device?', 'It keeps selling on its own, but sales stop showing on the website. Anything not saved online yet stays here and is saved when you connect again by QR code.')) await sync.disconnect();
             },
             child: const Text('Disconnect this device'),
           ),
@@ -325,13 +327,45 @@ class _BackupTab extends StatelessWidget {
     return FutureBuilder(
       future: app.store.getSetting('last_backup_at'),
       builder: (_, snap) => ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Data on this tablet is lost if the tablet is lost, broken or reset, unless it is backed up or synced to the cloud. Save a backup to Google Drive, email or another phone at least once a day.'),
+        Text(context.watch<SyncService>().state == SyncState.standalone ? 'Keep a copy of the sales and products. If the phone is lost or reset, you can bring everything back. Save a copy to Google Drive or email once a day.' : 'Your sales are already saved online. A copy here is extra: you can keep it in Google Drive or email.', style: const TextStyle(color: slate)),
         const SizedBox(height: 12),
-        ListTile(title: const Text('Last backup'), subtitle: Text(snap.data ?? 'Never')),
+        ListTile(title: const Text('Last copy saved'), subtitle: Text(snap.data == null ? 'Never' : friendlyTime(DateTime.tryParse(snap.data!) ?? DateTime.now()))),
         FilledButton.icon(onPressed: () => _backup(context), icon: const Icon(Icons.backup_outlined), label: const Text('Back up and share')),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: () => _restore(context), icon: const Icon(Icons.restore), label: const Text('Restore from a backup file')),
       ]),
     );
   }
+}
+
+/// A job name people use, not the code in the database.
+String roleLabel(String role) => switch (role) {
+      'owner' => 'Owner',
+      'branch_manager' || 'manager' => 'Manager',
+      'cashier' => 'Cashier',
+      'kitchen' => 'Kitchen',
+      'stock_keeper' || 'inventory_clerk' => 'Stock keeper',
+      'custom' => 'Access set by the owner',
+      _ => role.isEmpty ? '' : '${role[0].toUpperCase()}${role.substring(1).replaceAll('_', ' ')}',
+    };
+
+/// What a waiting record is, in plain words.
+String entityLabel(String e) => switch (e) {
+      'sale' => 'A sale',
+      'refund' => 'A refund',
+      'void' => 'A voided sale',
+      'shift' || 'shift_open' || 'shift_close' => 'A shift',
+      'cash_movement' => 'Cash in or out',
+      'product' => 'A product',
+      'customer' => 'A customer',
+      'stock' || 'stock_movement' || 'inventory' => 'A stock change',
+      _ => e.replaceAll('_', ' '),
+    };
+
+/// "Today, 10:55 PM" or "Nov 26, 10:55 PM" on this device's clock.
+String friendlyTime(DateTime t) {
+  final l = t.toLocal();
+  final now = DateTime.now();
+  final sameDay = l.year == now.year && l.month == now.month && l.day == now.day;
+  return sameDay ? 'Today, ${DateFormat('h:mm a').format(l)}' : DateFormat('MMM d, h:mm a').format(l);
 }

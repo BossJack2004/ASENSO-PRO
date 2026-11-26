@@ -11,13 +11,14 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../core/money.dart';
+import 'receipt_pdf.dart' show receiptTheme;
 
 /// A4 quotation, the same layout as the web print page. The QR opens it
 /// online, where the customer can accept.
 Future<Uint8List> buildQuotePdf(Map<String, dynamic> q) async {
   final biz = (q['business'] as Map?)?.cast<String, dynamic>() ?? {};
   final items = (q['items'] as List).cast<Map<String, dynamic>>();
-  final doc = pw.Document(title: q['number'] as String, author: '${biz['name'] ?? ''}');
+  final doc = pw.Document(title: q['number'] as String, author: '${biz['name'] ?? ''}', theme: await receiptTheme());
   const t = pw.TextStyle(fontSize: 10);
   final b = pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold);
   pw.Widget cell(String s, {bool right = false, pw.TextStyle style = t}) => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 3), child: pw.Text(s, style: style, textAlign: right ? pw.TextAlign.right : pw.TextAlign.left));

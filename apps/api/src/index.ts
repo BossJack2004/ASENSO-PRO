@@ -21,6 +21,8 @@ import { registerSalesRoutes } from "./routes/sales.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerSyncRoutes } from "./routes/sync.js";
 import { registerIntegrationRoutes } from "./routes/integrations.js";
+import { registerAccountingRoutes } from "./routes/accounting.js";
+import { runCpally } from "./accounting/cpally.js";
 import { registerSystemRoutes } from "./routes/system.js";
 import { registerMediaRoutes } from "./routes/media.js";
 import { registerIndustryRoutes } from "./routes/industry.js";
@@ -58,6 +60,7 @@ registerInventoryRoutes(router);
 registerSalesRoutes(router);
 registerReportRoutes(router);
 registerIntegrationRoutes(router);
+registerAccountingRoutes(router);
 registerSystemRoutes(router);
 registerMediaRoutes(router);
 registerIndustryRoutes(router);
@@ -266,6 +269,11 @@ export default {
   /** Cron trigger (see wrangler.toml): integration retries and license expiry. */
   async scheduled(event: { cron?: string } | undefined, env: Env): Promise<void> {
     const ctx: Ctx = { env, db: env.DB, ip: "cron" };
+    // Every minute: send new sales, voids and refunds to CPAlly for the businesses that connected it.
+    if (event?.cron === "* * * * *") {
+      await runCpally(ctx);
+      return;
+    }
     if (event?.cron === "0 1 * * *") {
       await sendTrialReminders(ctx);
       await sendDailySummaries(ctx);

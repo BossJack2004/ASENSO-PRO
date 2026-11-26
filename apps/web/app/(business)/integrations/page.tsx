@@ -12,6 +12,7 @@ import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { label, manilaTime } from "@/lib/format";
 import { useMe } from "@/components/me";
+import { CpallyPanel } from "@/components/cpally";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, statusTone, useToast } from "@/components/ui";
 
 export default function IntegrationsPage() {
@@ -54,6 +55,7 @@ export default function IntegrationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="GrabFood & foodpanda" description="Delivery orders land in the same inbox, stock and reports as in-store sales." actions={<Button onClick={() => setConnectOpen(true)}>Connect</Button>} />
+      <div id="cpally" className="scroll-mt-20"><CpallyPanel /></div>
       <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Production connections need official API access from GrabFood and foodpanda, which Precodes is still arranging. Mock mode works now: it runs test orders through the real order path so staff can practise. Test orders never move real stock and never appear in delivery financial reports.</p>
       <Card>
         <Table rows={list.data} onRowClick={setSel} empty="No connections yet" columns={[{ key: "platform", header: "Platform" }, { key: "environment", header: "Mode", render: (r) => <Badge tone={r.environment === "production" ? "good" : "warn"}>{r.environment}</Badge> }, { key: "status", header: "Status", render: (r) => <Badge tone={statusTone(r.status)}>{label(r.status)}</Badge> }, { key: "last_order_at", header: "Last order", render: (r) => manilaTime(r.last_order_at) }, { key: "pending_operations", header: "Pending", align: "right" }, { key: "failed_operations", header: "Failed", align: "right" }, { key: "last_error", header: "Last error" }]} />

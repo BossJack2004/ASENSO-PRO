@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../core/i18n.dart';
 import '../../app_state.dart';
 import '../../core/money.dart';
+import '../../data/models.dart';
 import '../../data/store.dart';
 import '../../hardware/receipt_printer.dart';
 import '../../receipts/receipt_pdf.dart';
@@ -25,38 +26,55 @@ class ReceiptScreen extends StatelessWidget {
   final SaleReceipt receipt;
   final bool justSold;
 
+  Future<void> _print(BuildContext context, Business b) async {
+    try {
+      final note = await ReceiptPrinter(context.read<AppState>().store).printReceipt(b, receipt);
+      if (note != null && context.mounted) toast(context, note, error: true);
+    } catch (e) {
+      if (context.mounted) toast(context, 'No printer available. The receipt is saved and can be shared instead.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
     final b = app.business!;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
-      appBar: AppBar(title: Text(justSold ? 'Receipt' : receipt.docNumber), automaticallyImplyLeading: !justSold, backgroundColor: justSold ? brandNavy : null, foregroundColor: justSold ? Colors.white : null),
+      backgroundColor: const Color(0xFFF1F3F7),
+      appBar: AppBar(title: Text(justSold ? tr('Receipt') : receipt.docNumber), automaticallyImplyLeading: !justSold),
       body: Column(children: [
         if (justSold)
           Container(
             width: double.infinity,
-            color: brandNavy,
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-            child: Column(children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: MediaQuery.of(context).disableAnimations ? 1 : 0, end: 1),
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutBack,
-                builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                child: Container(width: 52, height: 52, decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, color: Colors.white, size: 32)),
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: brandLine)),
+            child: Row(children: [
+              Container(width: 40, height: 40, decoration: const BoxDecoration(color: brandOrange, shape: BoxShape.circle), child: const Icon(Icons.check_rounded, color: Colors.white, size: 26)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Sale saved'), style: const TextStyle(fontWeight: FontWeight.w800, color: brandNavy, fontSize: 16)),
+                  Text(receipt.docNumber, style: const TextStyle(color: muted, fontFeatures: tabular)),
+                ]),
               ),
-              const SizedBox(height: 10),
-              Text('Sale saved, ${receipt.docNumber}', style: const TextStyle(color: Color(0xCCFFFFFF), fontWeight: FontWeight.w600)),
-              if (receipt.change > 0) ...[
-                const SizedBox(height: 6),
-                Text(tr('Change'), style: const TextStyle(color: Color(0xCCFFFFFF))),
-                Text(formatPHP(receipt.change), style: numStyle(40, weight: FontWeight.w800, color: Colors.white)),
-              ],
+              if (receipt.change > 0)
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(tr('Change'), style: const TextStyle(color: slate, fontSize: 13)),
+                  Text(formatPHP(receipt.change), style: numStyle(24, weight: FontWeight.w800, color: brandOrange)),
+                ]),
             ]),
           ),
         Expanded(
           child: PdfPreview(
             build: (_) => buildReceiptPdf(b, receipt),
+            maxPageWidth: phone ? 360 : 420,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            previewPageMargin: EdgeInsets.zero,
+            scrollViewDecoration: const BoxDecoration(color: Color(0xFFF1F3F7)),
+            pdfPreviewPageDecoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6), border: Border.all(color: brandLine)),
+            useActions: false,
             canChangeOrientation: false,
             canChangePageFormat: false,
             canDebug: false,
@@ -64,24 +82,23 @@ class ReceiptScreen extends StatelessWidget {
             allowSharing: false,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
-            OutlinedButton.icon(onPressed: () => shareReceipt(b, receipt), icon: const Icon(Icons.share), label: Text(tr('Share / save PDF'))),
-            OutlinedButton.icon(
-              onPressed: () async {
-                try {
-                  final note = await ReceiptPrinter(context.read<AppState>().store).printReceipt(b, receipt);
-                  if (note != null && context.mounted) toast(context, note, error: true);
-                } catch (e) {
-                  if (context.mounted) toast(context, 'No printer available. The receipt is saved and can be shared instead.', error: true);
-                }
-              },
-              icon: const Icon(Icons.print_outlined),
-              label: Text(tr('Print')),
-            ),
-            if (justSold) FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.add_shopping_cart), label: Text(tr('New sale'))),
-          ]),
+        Container(
+          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: brandLine))),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => shareReceipt(b, receipt), icon: const Icon(Icons.share_outlined), label: Text(tr('Share'))))),
+                const SizedBox(width: 10),
+                Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(onPressed: () => _print(context, b), icon: const Icon(Icons.print_outlined), label: Text(tr('Print'))))),
+              ]),
+              if (justSold) ...[
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, height: 56, child: FilledButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.add_shopping_cart), label: Text(tr('New sale'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)))),
+              ],
+            ]),
+          ),
         ),
       ]),
     );

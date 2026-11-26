@@ -13,6 +13,7 @@ import { api, useApi, qs } from "@/lib/api";
 import { manilaTime, manilaToday, peso } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table } from "@/components/ui";
+import { CpallyStrip } from "@/components/cpally";
 
 export default function ReadingsPage() {
   const { branchId, can } = useMe();
@@ -43,6 +44,7 @@ export default function ReadingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="X and Z readings" description="Per terminal. Z-reading runs once per business day and carries the grand total forward. Readings are never edited." />
+      <CpallyStrip />
       <Card>
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Terminal"><Select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}><option value="">Choose…</option>{activeDevices.map((d) => <option key={d.id} value={d.id}>{d.terminal_code} · {d.name}</option>)}</Select></Field>

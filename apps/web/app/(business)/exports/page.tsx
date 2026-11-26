@@ -13,6 +13,7 @@ import { useApi } from "@/lib/api";
 import { manilaToday } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Card, Field, Input, PageHeader, Select, Skeleton } from "@/components/ui";
+import { CpallyStrip } from "@/components/cpally";
 
 const ABOUT: Record<string, string> = {
   sales: "One row per receipt: date, cashier, customer, discounts, VAT breakdown, total, how it was paid",
@@ -41,6 +42,7 @@ export default function ExportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Download your data" description="CSV files that open in Excel, Google Sheets and Numbers. Peso amounts come with two decimals so totals add up. Every download is in the audit log." />
+      <CpallyStrip />
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="From"><Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>

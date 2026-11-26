@@ -10,7 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import 'receipt_pdf.dart' show PaperWidth;
+import 'receipt_pdf.dart' show PaperWidth, receiptTheme;
 
 /// One row on a slip: a label and a value, or a full-width note when value is null.
 typedef SlipRow = (String, String?);
@@ -27,7 +27,7 @@ class Slip {
 }
 
 Future<Uint8List> buildSlipPdf(Slip s, {PaperWidth width = PaperWidth.mm80}) async {
-  final doc = pw.Document(title: s.number, author: s.businessName);
+  final doc = pw.Document(title: s.number, author: s.businessName, theme: await receiptTheme());
   final format = width == PaperWidth.mm58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80;
   final base = width == PaperWidth.mm58 ? 7.0 : 8.0;
   final t = pw.TextStyle(fontSize: base);

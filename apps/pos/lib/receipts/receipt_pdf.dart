@@ -7,6 +7,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -38,8 +39,22 @@ String receiptTitle(Business b) => isFreelanceIndustry(b.industry) ? 'BILLING ST
 /// How the order type reads on paper; walk-in sales leave it out.
 String? orderTypeLabel(String channel) => switch (channel) { 'other' => null, 'dine_in' => 'Dine-in', 'takeout' => 'Takeout', 'delivery' => 'Delivery', 'pickup' => 'Pickup', _ => channel.replaceAll('_', ' ') };
 
+/// The receipt font. PDF's built-in Helvetica has no peso sign (it printed as a box),
+/// so the app carries Work Sans (SIL Open Font License, assets/fonts/OFL.txt).
+Future<pw.ThemeData?>? _theme;
+Future<pw.ThemeData?> receiptTheme() => _theme ??= () async {
+      try {
+        final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/WorkSans-Regular.ttf'));
+        final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/WorkSans-Bold.ttf'));
+        return pw.ThemeData.withFont(base: regular, bold: bold);
+      } catch (_) {
+        return null;
+      }
+    }();
+
 Future<Uint8List> buildReceiptPdf(Business b, SaleReceipt r, {PaperWidth width = PaperWidth.mm80}) async {
-  final doc = pw.Document(title: r.docNumber, author: b.name);
+  final theme = await receiptTheme();
+  final doc = pw.Document(title: r.docNumber, author: b.name, theme: theme);
   final format = width == PaperWidth.mm58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80;
   final base = width == PaperWidth.mm58 ? 7.0 : 8.0;
   final t = pw.TextStyle(fontSize: base);

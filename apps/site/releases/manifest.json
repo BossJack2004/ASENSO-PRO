@@ -1,63 +1,63 @@
 {
-  "generatedAt": "2026-11-26T14:34:11.888Z",
-  "version": "0.5.0",
+  "generatedAt": "2026-11-26T15:04:35.584Z",
+  "version": "0.5.1",
   "items": [
     {
       "platform": "windows",
-      "version": "0.5.0",
-      "file": "AsensoPro-Setup-x64-v0.5.0.exe",
-      "downloadUrl": "/releases/AsensoPro-Setup-x64-v0.5.0.exe",
+      "version": "0.5.1",
+      "file": "AsensoPro-Setup-x64-v0.5.1.exe",
+      "downloadUrl": "/releases/AsensoPro-Setup-x64-v0.5.1.exe",
       "contentType": "application/vnd.microsoft.portable-executable",
-      "sizeBytes": 14616107,
-      "sizeMb": 13.9,
-      "sha256": "c2a92306058e8813ef2d68ad6dce25d405a5138c88f5bc88728589637627d5e7",
+      "sizeBytes": 14750179,
+      "sizeMb": 14.1,
+      "sha256": "4ce89d1d6d8f61234e9c4c24b80412bbf9365febcb44cfab903a66b60013f4d8",
       "parts": [
-        "/releases/chunks/AsensoPro-Setup-x64-v0.5.0.exe.part00"
+        "/releases/chunks/AsensoPro-Setup-x64-v0.5.1.exe.part00"
       ],
       "installHint": "Run the setup on Windows 10 or 11 (64-bit). No administrator password needed. If SmartScreen appears, click More info, then Run anyway."
     },
     {
       "platform": "windows-portable",
-      "version": "0.5.0",
-      "file": "AsensoPro-Windows-x64-v0.5.0.zip",
-      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.5.0.zip",
+      "version": "0.5.1",
+      "file": "AsensoPro-Windows-x64-v0.5.1.zip",
+      "downloadUrl": "/releases/AsensoPro-Windows-x64-v0.5.1.zip",
       "contentType": "application/zip",
-      "sizeBytes": 17352019,
-      "sizeMb": 16.5,
-      "sha256": "03a5906846abac445841a3fa02a89ccaacf1b65d6935c8e39880c0e0627eb93e",
+      "sizeBytes": 17596472,
+      "sizeMb": 16.8,
+      "sha256": "74434638c387f46cc1afe0ff46913fe7f28c6d3844cdd06dd95ba38f67662eeb",
       "parts": [
-        "/releases/chunks/AsensoPro-Windows-x64-v0.5.0.zip.part00",
-        "/releases/chunks/AsensoPro-Windows-x64-v0.5.0.zip.part01"
+        "/releases/chunks/AsensoPro-Windows-x64-v0.5.1.zip.part00",
+        "/releases/chunks/AsensoPro-Windows-x64-v0.5.1.zip.part01"
       ],
       "installHint": "For PCs where you cannot install programs: extract the folder and open AsensoPro.exe."
     },
     {
       "platform": "android",
-      "version": "0.5.0",
-      "file": "AsensoPro-Android-v0.5.0.apk",
-      "downloadUrl": "/releases/AsensoPro-Android-v0.5.0.apk",
+      "version": "0.5.1",
+      "file": "AsensoPro-Android-v0.5.1.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-v0.5.1.apk",
       "contentType": "application/vnd.android.package-archive",
-      "sizeBytes": 29471588,
-      "sizeMb": 28.1,
-      "sha256": "1096dc694a0420488a9aa238c3091dc387fff7c7ec25b383b1a0e2547391b2c8",
+      "sizeBytes": 29757223,
+      "sizeMb": 28.4,
+      "sha256": "204306721ca81e7b2b44216de3cb05efd17820294d7f88d5ab8a14ec4f618e05",
       "parts": [
-        "/releases/chunks/AsensoPro-Android-v0.5.0.apk.part00",
-        "/releases/chunks/AsensoPro-Android-v0.5.0.apk.part01"
+        "/releases/chunks/AsensoPro-Android-v0.5.1.apk.part00",
+        "/releases/chunks/AsensoPro-Android-v0.5.1.apk.part01"
       ],
       "installHint": "For most phones and tablets (64-bit), Android 8 or newer. Open the file and allow installing from this source."
     },
     {
       "platform": "android-armv7",
-      "version": "0.5.0",
-      "file": "AsensoPro-Android-armv7-v0.5.0.apk",
-      "downloadUrl": "/releases/AsensoPro-Android-armv7-v0.5.0.apk",
+      "version": "0.5.1",
+      "file": "AsensoPro-Android-armv7-v0.5.1.apk",
+      "downloadUrl": "/releases/AsensoPro-Android-armv7-v0.5.1.apk",
       "contentType": "application/vnd.android.package-archive",
-      "sizeBytes": 25456086,
-      "sizeMb": 24.3,
-      "sha256": "64a281e9a54efa9e617d835fabaa2b45352f6280da90edd8e66f99ada97bbf14",
+      "sizeBytes": 25774489,
+      "sizeMb": 24.6,
+      "sha256": "4443c1fba7917fa70d809c74f877f5236f970e64824d5f13f73bdb6025893f7f",
       "parts": [
-        "/releases/chunks/AsensoPro-Android-armv7-v0.5.0.apk.part00",
-        "/releases/chunks/AsensoPro-Android-armv7-v0.5.0.apk.part01"
+        "/releases/chunks/AsensoPro-Android-armv7-v0.5.1.apk.part00",
+        "/releases/chunks/AsensoPro-Android-armv7-v0.5.1.apk.part01"
       ],
       "installHint": "For older 32-bit phones and tablets, Android 8 or newer. Open the file and allow installing from this source."
     }

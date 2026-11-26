@@ -15,6 +15,7 @@ import { manilaToday, peso, toCentavos } from "@/lib/format";
 import { useMe } from "@/components/me";
 import { Badge, Button, Card, Field, Input, PageHeader, Select, Skeleton, Table, useToast } from "@/components/ui";
 import { BarList, Kpi, SERIES } from "@/components/charts";
+import { CpallyPanel } from "@/components/cpally";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmt = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
@@ -129,6 +130,7 @@ export default function TaxPage() {
           </Select>
         }
       />
+      <div id="cpally" className="scroll-mt-20"><CpallyPanel /></div>
       {!d ? (
         <div className="space-y-3"><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-60 rounded-2xl" /></div>
       ) : (

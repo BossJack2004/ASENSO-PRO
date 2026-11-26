@@ -5,4 +5,4 @@
 // Proprietary & Confidential — See LICENSE in repository root.
 
 /// Must match `version:` in pubspec.yaml (a test checks this).
-const appVersion = '0.5.0';
+const appVersion = '0.5.1';

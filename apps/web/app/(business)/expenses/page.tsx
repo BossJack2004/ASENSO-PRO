@@ -14,6 +14,7 @@ import { label, manilaToday, peso, toCentavos } from "@/lib/format";
 import { useBranchRequired } from "@/components/me";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select, Table, useToast } from "@/components/ui";
 import { Donut, Kpi, SERIES, TimeChart } from "@/components/charts";
+import { CpallyStrip } from "@/components/cpally";
 
 /** The usual ones first; owners can type any other. */
 const COMMON = ["Supplies", "Ingredients", "Rent", "Electricity", "Water", "Internet and load", "Salaries and wages", "Gas and transport", "Repairs", "Packaging", "Marketing", "Permits and fees"];
@@ -87,6 +88,7 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Expenses" description="What you spend, by day and by kind. Every edit and void is kept in the audit log." actions={branchId ? <Button onClick={() => start()}>Add expense</Button> : undefined} />
+      <CpallyStrip page="expenses" />
       {prompt}
       <div className="flex items-center gap-2">
         <Button variant="secondary" aria-label="Previous month" onClick={() => setMonth(prevMonth)}>‹</Button>

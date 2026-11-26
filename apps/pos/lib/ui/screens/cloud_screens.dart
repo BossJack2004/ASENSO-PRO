@@ -75,7 +75,7 @@ class CloudViewState<T> extends State<CloudView<T>> {
   @override
   Widget build(BuildContext context) {
     if (offline) {
-      return const EmptyState(icon: Icons.cloud_off_outlined, title: 'Connect to AsensoPro cloud', body: 'Bookings, batches and rooms are shared by every device, so this screen needs the cloud. Connect in Settings, Cloud & sync. Selling keeps working offline.');
+      return const EmptyState(icon: Icons.cloud_off_outlined, title: 'Connect this device first', body: 'Bookings, batches and rooms are shared by every device, so this screen needs the device to be connected. Connect it in Settings, Online. Selling keeps working without internet.');
     }
     if (error != null && data == null) {
       return EmptyState(icon: Icons.wifi_off, title: 'Could not load', body: error, action: OutlinedButton.icon(onPressed: _reload, icon: const Icon(Icons.refresh), label: const Text('Try again')));
